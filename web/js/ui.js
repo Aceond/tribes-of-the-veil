@@ -1,0 +1,752 @@
+/* 种族纷争 · 主持台 UI
+ * 两种模式：
+ *   离线（index.html）  状态在本机，动作直接调引擎，存档在 localStorage
+ *   联机（host.html）   状态来自服务器，动作走 Net.act，主持台拿全量视图
+ */
+(function () {
+  'use strict';
+  const E = window.Engine;
+  const $ = s => document.querySelector(s);
+  const esc = window.CardView.esc;
+  const cardHTML = (c, opts) => window.CardView.cardHTML(c, Object.assign({ game: G }, opts || {}));
+  const indexCards = window.CardView.indexCards;
+
+  let G = null;
+  let sel = { player: 0, minion: null, spell: null };
+  let setup = { count: 3, races: [null, null, null, null], cfg: {} };
+
+  // 逐场揭晓：揭晓后按字母序一场一场亮出来，避免一次全亮
+  let revealStep = 0, revealTimer = null, revealKey = '';
+
+  // ───────── 联机 ─────────
+  let REMOTE = false;
+  let ROOM = null;        // 服务器下发的房间视图（座位 / 房间码 / 规则）
+  let ONLINE = true;      // 与服务器的连接状态
+
+  // 统一动作入口：离线直接调引擎，联机发给服务器
+  function act(type, args) {
+    args = args || {};
+    if (REMOTE) {
+      return Net.act(type, args).then(r => {
+        if (r && r.ok === false && r.msg) alert(r.msg);
+        return r || { ok: false };
+      });
+    }
+    const pid = args.pid === undefined ? sel.player : args.pid;
+    const r = Actions.run(E, G, type, pid, args, { host: true });
+    if (r && r.ok === false && r.msg) alert(r.msg);
+    save(); render();
+    return Promise.resolve(r);
+  }
+
+  // ───────── 存档 ─────────
+  const SAVE_KEY = 'wowtribes.save';
+  function save() { if (REMOTE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { } }
+  function load() {
+    if (REMOTE) return false;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) { G = JSON.parse(raw); return true; }
+    } catch (e) { }
+    return false;
+  }
+
+  // ───────── 顶栏 ─────────
+  function renderTop() {
+    const ph = G ? G.phase : 'setup';
+    const names = { setup: '准备开局', adventure: '① 跑团阶段', prep: '② 备战阶段', duel: '③ 决斗阶段', over: '对局结束' };
+    $('#phaseLabel').textContent = REMOTE && ROOM
+      ? `房间 ${ROOM.code}　${ONLINE ? '● 已连接' : '○ 断线重连中…'}`
+      : (names[ph] || '') + ' · 离线单机';
+    const order = ['adventure', 'prep', 'duel'];
+    $('#steps').innerHTML = order.map(k =>
+      `<span class="step ${ph === k ? 'on' : ''} ${order.indexOf(ph) > order.indexOf(k) ? 'done' : ''}">${names[k]}</span>`
+    ).join('<i>›</i>');
+  }
+
+  // ───────── 玩家侧栏 ─────────
+  function renderPlayers() {
+    if (!G) {
+      // 大厅阶段：显示座位
+      if (REMOTE && ROOM) {
+        $('#players').innerHTML = ROOM.seats.map(s => {
+          const race = (window.RACES || []).find(r => r.id === s.race);
+          return `<div class="pcard">
+  <div class="phead"><b>${esc(s.name)}</b><span class="prace" style="background:${race ? race.color : '#444'}">${race ? race.name : '未选族'}</span></div>
+  <div class="pstats"><span>${s.online ? '● 在线' : s.claimed ? '○ 离线' : '无设备（主持台代操作）'}</span></div>
+</div>`;
+        }).join('') || '<div class="dim">还没有人加入</div>';
+      } else {
+        $('#players').innerHTML = '';
+      }
+      return;
+    }
+    $('#players').innerHTML = G.players.map(p => {
+      const race = (window.RACES || []).find(r => r.id === p.race);
+      const towers = p.towers.map(t => {
+        const d = E.towerById(t.id);
+        return `<span class="tower" title="${esc(d.desc)}">${d.icon} ${esc(d.name)}${t.max ? ' ' + t.uses + '/' + t.max : ''}</span>`;
+      }).join('');
+      const seat = REMOTE && ROOM ? ROOM.seats.find(s => s.pid === p.id) : null;
+      const net = seat ? `<span class="netdot ${seat.online ? 'on' : 'off'}" title="${seat.online ? '在线' : '离线'}"></span>` : '';
+      const ready = G.phase === 'prep' && p.ready ? '<span class="ready">✔ 备战完毕</span>' : '';
+      return `<div class="pcard ${sel.player === p.id ? 'active' : ''} ${p.alive ? '' : 'dead'}" data-pid="${p.id}">
+  <div class="phead"><b>${net}${esc(p.name)}</b><span class="prace" style="background:${race ? race.color : '#444'}">${race ? race.name : '未选族'}</span></div>
+  <div class="pstats">
+    <span title="金币">🪙 ${p.gold}</span>
+    <span title="基地生命">🏰 ${p.hp}</span>
+    <span title="随从">⚔ ${p.minions.length}</span>
+    <span title="法术">✦ ${p.spells.length}</span>
+    <span title="装备">⛨ ${p.equips.length}</span>
+    ${ready}
+  </div>
+  <div class="hpline"><i style="width:${Math.max(0, Math.min(100, p.hp / p.maxHp * 100))}%"></i></div>
+  <div class="towers">${towers || '<span class="dim">无防御塔</span>'}</div>
+</div>`;
+    }).join('');
+    document.querySelectorAll('.pcard').forEach(el => el.onclick = () => {
+      sel.player = +el.dataset.pid; sel.minion = null; sel.spell = null; render();
+    });
+  }
+
+  function renderLog() {
+    if (!G) { $('#hLog').innerHTML = ''; return; }
+    $('#hLog').innerHTML = G.log.slice(-120).reverse().map(l => `<div class="lline">${l}</div>`).join('');
+  }
+
+  // ───────── 主区路由 ─────────
+  function renderMain() {
+    const m = $('#hMain');
+    if (REMOTE && !G) return renderLobby(m);
+    if (!G) return renderSetup(m);
+    if (G.phase === 'setup') return renderSetup(m);
+    if (G.phase === 'adventure') return renderAdventure(m);
+    if (G.phase === 'prep') return renderPrep(m);
+    if (G.phase === 'duel') return renderDuel(m);
+    if (G.phase === 'over') return renderOver(m);
+  }
+
+  // ───────── 规则参数表单（离线开局与联机大厅共用） ─────────
+  function cfgHTML(cfg) {
+    return `<div class="cfg">
+    <label>初始金币 <input type="number" id="cGold" value="${cfg.startGold}"></label>
+    <label>初始基地生命 <input type="number" id="cHp" value="${cfg.startHp}"></label>
+    <label>抽卡费用 <input type="number" id="cDraw" value="${cfg.drawCost}"></label>
+    <label>跑团事件数 <input type="number" id="cEv" value="${cfg.eventCount}"></label>
+    <label>每大回合小回合数 <input type="number" id="cSub" value="${cfg.subRounds}"></label>
+    <label>保底随从数 <input type="number" id="cMin" value="${cfg.minMinions}"></label>
+    <label>决胜期起始大回合 <input type="number" id="cSudden" value="${cfg.suddenFrom}" min="2"></label>
+    <label>随从 / 法术冷却
+      <select id="cCd">
+        <option value="round" selected>大回合内不可复用，大回合结束刷新</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="cEmpty" ${cfg.allowEmpty ? 'checked' : ''}> 允许空场弃权</label>
+    <label class="chk"><input type="checkbox" id="cLanes" ${cfg.twoPlayerThreeLanes ? 'checked' : ''}> 2 人时开三线</label>
+  </div>`;
+  }
+
+  function readCfg() {
+    return {
+      startGold: +$('#cGold').value || 20,
+      startHp: +$('#cHp').value || 20,
+      drawCost: +$('#cDraw').value || 2,
+      eventCount: +$('#cEv').value || 10,
+      subRounds: +$('#cSub').value || 3,
+      minMinions: +$('#cMin').value || 10,
+      suddenFrom: Math.max(2, +$('#cSudden').value || 6),
+      cooldownMode: $('#cCd').value,
+      allowEmpty: $('#cEmpty').checked,
+      twoPlayerThreeLanes: $('#cLanes').checked,
+    };
+  }
+
+  // ───────── 联机大厅 ─────────
+  function renderLobby(m) {
+    const seats = (ROOM && ROOM.seats) || [];
+    const races = (window.RACES || []).filter(r => r.id !== 'neutral' && r.playable !== false);
+    const cfg = (ROOM && ROOM.cfg) || {};
+    const path = location.pathname.replace(/[^/]*$/, '') + 'index.html#play';
+    // 服务器会告诉主持台本机的局域网地址；主持台自己可能是从 localhost 打开的，那个别人用不了
+    const lans = (ROOM && ROOM.lanUrls && ROOM.lanUrls.length) ? ROOM.lanUrls : [location.origin];
+    const pubUrl = ROOM && ROOM.publicUrl ? ROOM.publicUrl.replace(/\/$/, '') + path : '';
+    const allRace = seats.length >= 2 && seats.every(s => s.race);
+    const urlRow = (label, url) => `<div class="urlrow"><span class="ulbl">${label}</span><b class="url">${esc(url)}</b><button class="btn sm" data-copy="${esc(url)}">复制</button></div>`;
+    m.innerHTML = `<div class="panel">
+  <div class="lobbyhead">
+    <h2>联机大厅</h2>
+    <div class="roomcode">房间码 <b>${esc(ROOM ? ROOM.code : '----')}</b></div>
+  </div>
+  <div class="howto">
+    ${lans.map(u => urlRow('局域网', u + path)).join('')}
+    ${pubUrl ? urlRow('公网穿透', pubUrl) : '<div class="dim">公网穿透未开启（需要时在主机上用 <code>start-tunnel.bat</code> 启动）。</div>'}
+    <div class="dim">玩家用手机 / 电脑浏览器打开上面任一地址，填名字和<b>房间码</b>加入。没设备的玩家可以由主持台「加一个座位」，开局后在左侧点选该玩家代为操作。</div>
+  </div>
+  <h3>座位（${seats.length}/4）</h3>
+  <div class="seats">
+    ${seats.map(s => `<div class="seatrow">
+      <span class="sname">${esc(s.name)}<i class="${s.online ? 'on' : s.claimed ? 'off' : 'ghost'}">${s.online ? '在线' : s.claimed ? '离线' : '无设备'}</i></span>
+      <span class="srace">${races.map(r => `<button class="racebtn sm ${s.race === r.id ? 'on' : ''}" data-seat-race="${s.pid}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}</span>
+      <button class="btn sm danger" data-seat-del="${s.pid}">移除</button>
+    </div>`).join('') || '<div class="dim">还没有人加入</div>'}
+  </div>
+  <div class="row"><button class="btn" id="btnAddSeat">+ 加一个座位（主持台代操作）</button></div>
+  <h3>规则参数</h3>
+  ${cfgHTML(cfg)}
+  <div class="warn">⚠ 严格冷却模式下，每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次（每人恒定 3 个战场）。保底 10 张随从刚好卡线，建议调到 18+，或开启「允许空场」。</div>
+  <div class="row end"><button class="btn primary big" id="btnStart" ${allRace ? '' : 'disabled'}>开始对局</button></div>
+  ${allRace ? '' : '<div class="hint">所有座位都选好种族后才能开局。</div>'}
+</div>`;
+
+    m.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      const u = b.dataset.copy;
+      const done = () => { b.textContent = '已复制'; setTimeout(() => { b.textContent = '复制'; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(u).then(done, () => prompt('手动复制这个地址：', u));
+      } else prompt('手动复制这个地址：', u);
+    });
+    m.querySelectorAll('[data-seat-race]').forEach(b => b.onclick = () => {
+      act('setSeat', { pid: +b.dataset.seatRace, race: b.dataset.race });
+    });
+    m.querySelectorAll('[data-seat-del]').forEach(b => b.onclick = () => {
+      if (confirm('移除这个座位？')) act('removeSeat', { pid: +b.dataset.seatDel });
+    });
+    $('#btnAddSeat').onclick = () => act('addSeat', {});
+    m.querySelectorAll('.cfg input,.cfg select').forEach(el => el.onchange = () => act('setCfg', readCfg()));
+    $('#btnStart').onclick = () => act('startGame', {});
+  }
+
+  // ───────── 开局设置 ─────────
+  function renderSetup(m) {
+    const races = (window.RACES || []).filter(r => r.id !== 'neutral' && r.playable !== false);
+    const cfg = Object.assign({
+      playerCount: setup.count, startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
+      subRounds: 3, cooldownMode: 'round', allowEmpty: true, minMinions: 10,
+      twoPlayerThreeLanes: true, suddenFrom: 6, suddenStep: 1,
+    }, setup.cfg);
+    m.innerHTML = `<div class="panel">
+  <h2>开局设置</h2>
+  <div class="row">
+    <label>玩家数</label>
+    ${[2, 3, 4].map(n => `<button class="btn ${setup.count === n ? 'primary' : ''}" data-count="${n}">${n} 人</button>`).join('')}
+    <span class="hint">${setup.count === 3 ? '4 个战场：A/B/C 两两决斗 + F 三人单向循环' : setup.count === 4 ? '5 个战场：A/B/C/D 四条边 + F 四人循环（每人 3 场）' : '1 个战场（可开三线）'}</span>
+  </div>
+  <h3>选择种族</h3>
+  <div class="raceset">
+    ${Array.from({ length: setup.count }).map((_, i) => `
+      <div class="raceslot">
+        <div class="slotname">玩家${i + 1}</div>
+        <div class="racegrid">
+          ${races.map(r => `<button class="racebtn ${setup.races[i] === r.id ? 'on' : ''}" data-pid="${i}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}
+        </div>
+      </div>`).join('')}
+  </div>
+  <h3>规则参数</h3>
+  ${cfgHTML(cfg)}
+  <div class="warn">⚠ 严格冷却模式下，每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次（每人恒定 3 个战场）。保底 10 张随从刚好卡线，建议调到 18+，或开启「允许空场」。</div>
+  <div class="row end"><button class="btn primary big" id="btnStart">开始对局</button></div>
+</div>`;
+
+    m.querySelectorAll('[data-count]').forEach(b => b.onclick = () => { setup.count = +b.dataset.count; render(); });
+    m.querySelectorAll('.racebtn').forEach(b => b.onclick = () => { setup.races[+b.dataset.pid] = b.dataset.race; render(); });
+    $('#btnStart').onclick = () => {
+      const missing = Array.from({ length: setup.count }).some((_, i) => !setup.races[i]);
+      if (missing) return alert('请先为所有玩家选择种族');
+      const c = readCfg();
+      setup.cfg = c;
+      const seats = Array.from({ length: setup.count }).map((_, i) => ({ name: '玩家' + (i + 1), race: setup.races[i] }));
+      const r = Actions.run(E, null, 'startGame', null, { seats, cfg: c }, { host: true });
+      if (!r.ok) return alert(r.msg);
+      G = r.game;
+      sel.player = 0;
+      save(); render();
+    };
+  }
+
+  // ───────── 跑团 ─────────
+  function renderAdventure(m) {
+    const a = G.adventure;
+    const ev = E.currentEvent(G, sel.player);
+    if (!ev) { if (!REMOTE) { E.nextEvent(G); } return render(); }
+    const p = G.players[sel.player];
+    const mine = a.choices[p.id];
+    m.innerHTML = `<div class="panel">
+  <div class="evhead">事件 ${a.idx + 1} / ${a.deck.length}<span class="theme">${esc(ev.theme)}</span></div>
+  <h2 class="evtitle">${esc(ev.title)}</h2>
+  <p class="evtext">${esc(ev.text)}</p>
+  <div class="opts">
+    ${ev.options.map((o, i) => `
+      <button class="opt ${mine === i ? 'on' : ''}" data-i="${i}" ${a.revealed || o.locked ? 'disabled' : ''}>
+        <b>${'ABCD'[i]}</b> ${esc(o.label)}${o.locked ? '（条件未满足）' : ''}
+      </button>`).join('')}
+  </div>
+  <div class="selrow">当前操作：<b>${esc(p.name)}</b>${mine !== undefined ? '（已暗置选择）' : '（未选择）'}</div>
+  <div class="picktable">
+    ${G.players.map(pl => {
+      const r = a.revealed && a.results ? a.results[pl.id] : null;
+      const picked = a.choices[pl.id] !== undefined;
+      let txt = picked ? '✔ 已选择' : '<span class="dim">未选择</span>';
+      if (r) {
+        if (r.skipped) txt = '未参与';
+        else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${r.bonus ? ' 隐藏奖励：' + esc(r.bonus) : ''}`;
+      }
+      return `<div class="pickrow ${r && !r.skipped ? 'ok' : ''}"><b>${esc(pl.name)}</b><span>${txt}</span></div>`;
+    }).join('')}
+  </div>
+  <div class="row end">
+    ${a.revealed
+      ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>`
+      : `<button class="btn primary big" id="btnReveal" ${E.allChosen(G) ? '' : 'disabled'}>揭晓结算</button>`}
+  </div>
+</div>`;
+
+    m.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      act('choose', { pid: sel.player, optIdx: +b.dataset.i });
+    });
+    const rv = $('#btnReveal');
+    if (rv) rv.onclick = () => act('revealEvent', {});
+    const nx = $('#btnNext');
+    if (nx) nx.onclick = () => act('nextEvent', {});
+  }
+
+  // ───────── 备战 ─────────
+  function renderPrep(m) {
+    const p = G.players[sel.player];
+    const cost = E.drawCost(G, p);
+    m.innerHTML = `<div class="panel">
+  <div class="prephead">
+    <h2>备战 · ${esc(p.name)}</h2>
+    <div class="res">🪙 ${p.gold}　🏰 ${p.hp}　${p.freeDraws ? `<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
+  </div>
+  <div class="drawbar">
+    <span class="lbl">抽卡（每次 ${cost} 金）</span>
+    <button class="btn primary" data-pool="minion">种族随从</button>
+    <button class="btn primary" data-pool="neutral">中立随从</button>
+    <button class="btn primary" data-pool="equip">装备</button>
+    <button class="btn primary" data-pool="spell">法术</button>
+    <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
+  </div>
+  <h3>随从（${p.minions.length}）<small>卡牌下方只有「升级」「出售」两个操作</small></h3>
+  <div class="grid">
+    ${p.minions.map(mn => {
+      const c = window.CARD_BY_ID[mn.cardId];
+      const uc = E.upgradeCost(mn);
+      return `<div class="slot">
+        ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid })}
+        <div class="acts">
+          <button class="btn sm" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>升级${uc === null ? '（满）' : ' ' + uc + '金'}</button>
+          <button class="btn sm danger" data-sell="${mn.uid}">出售</button>
+        </div>
+      </div>`;
+    }).join('') || '<div class="dim">还没有随从</div>'}
+  </div>
+  <h3>装备（${p.equips.length}）<small>先点装备，再点随从装上；每名随从只能带 1 件，装上永久绑定，不可更换或脱下</small></h3>
+  <div class="grid small">
+    ${p.equips.map(e => `<div class="slot">
+        ${cardHTML(window.CARD_BY_ID[e.cardId], { inst: e, pid: p.id, sel: sel.spell === e.uid })}
+        <div class="acts"><button class="btn sm danger" data-sell="${e.uid}">出售</button></div>
+      </div>`).join('') || '<div class="dim">还没有装备</div>'}
+  </div>
+  <h3>法术（${p.spells.length}）</h3>
+  <div class="grid small">
+    ${p.spells.map(s => `<div class="slot">
+        ${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id })}
+        <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
+      </div>`).join('') || '<div class="dim">还没有法术</div>'}
+  </div>
+  <div class="row end"><button class="btn primary big" id="btnToDuel">结束备战，进入决斗 →</button></div>
+</div>`;
+
+    m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
+      act('draw', { pid: p.id, pool: b.dataset.pool });
+    });
+    m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      act('upgrade', { pid: p.id, uid: b.dataset.up });
+    });
+    m.querySelectorAll('[data-sell]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (!confirm('确定出售这张卡？')) return;
+      sel.minion = null; sel.spell = null;
+      act('sell', { pid: p.id, uid: b.dataset.sell });
+    });
+    // 装备：点装备选中 → 点随从装上
+    m.querySelectorAll('.grid.small .card').forEach(el => el.onclick = () => {
+      const uidv = el.dataset.uid;
+      const eq = p.equips.find(x => x.uid === uidv);
+      if (!eq) return;
+      sel.spell = sel.spell === uidv ? null : uidv;
+      render();
+    });
+    m.querySelectorAll('.grid:not(.small) .card').forEach(el => el.onclick = () => {
+      const uidv = el.dataset.uid;
+      if (sel.spell) {
+        const eqUid = sel.spell;
+        sel.spell = null;
+        act('equip', { pid: p.id, equipUid: eqUid, minionUid: uidv });
+        return;
+      }
+      // 装备永久绑定，没有「脱下 / 更换」这回事
+      sel.minion = sel.minion === uidv ? null : uidv;
+      render();
+    });
+    $('#btnToDuel').onclick = () => {
+      if (!confirm('结束备战？未满保底的玩家会自动补齐随从。')) return;
+      act('startDuel', {});
+    };
+  }
+
+  // ───────── 决斗 ─────────
+  function renderDuel(m) {
+    const d = G.duel;
+    const p = G.players[sel.player];
+    // 逐场揭晓节奏：每 650ms 亮一个战场，顺序与引擎结算一致（A→B→C→D→F）
+    const duelKey = d.round + '-' + d.sub;
+    if (!d.revealed) {
+      revealStep = 0; revealKey = duelKey;
+      if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+    } else {
+      if (revealKey !== duelKey) { revealKey = duelKey; revealStep = 0; }
+      if (!revealTimer && revealStep < d.fields.length) {
+        revealTimer = setInterval(() => {
+          revealStep++;
+          if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
+          if (G && G.duel && G.duel.revealed) renderMain();
+        }, 650);
+      }
+    }
+    const revealOrder = d.fields.map(f => f.id).slice().sort();
+    if (!p.alive) {
+      m.innerHTML = `<div class="panel center"><h2>${esc(p.name)} 已出局</h2>
+  <p class="dim">在左侧选择其他玩家继续操作。</p></div>`;
+      return;
+    }
+    const myFields = E.fieldsOf(G, p.id);
+    const cost = E.drawCost(G, p);
+    m.innerHTML = `<div class="panel">
+  <div class="duelhead">
+    <h2>决斗 · 大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</h2>
+    <div class="res">当前操作：<b>${esc(p.name)}</b></div>
+  </div>
+  ${d.round >= G.cfg.suddenFrom ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${(d.round - G.cfg.suddenFrom + 1) * G.cfg.suddenStep}</div>` : ''}
+  <div class="howto">① 先在下方点选随从　② 再点上方己方战场槽位派遣　③ 撤回：点已派遣的槽位。法术同理（每战场至多 1 个）。</div>
+  <div class="fields">
+    ${d.fields.map(f => {
+      const fIdx = revealOrder.indexOf(f.id);
+      const shown = d.revealed && revealStep > fIdx;
+      const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
+      const alivePlayers = f.players.filter(pid => G.players[pid].alive);
+      if (alivePlayers.length < 2) return '';
+      return `<div class="field ${f.melee ? 'melee' : ''}">
+        <div class="fid">战场 ${f.id}${f.cycle ? ' · 循环' : f.melee ? ' · 混战' : ''}</div>
+        <div class="slots">
+          ${alivePlayers.map(pid => {
+            const pl = G.players[pid];
+            const pk = d.picks[f.id][pid] || {};
+            const mn = pk.minion ? pl.minions.find(x => x.uid === pk.minion) : null;
+            const sp = pk.spell ? pl.spells.find(x => x.uid === pk.spell) : null;
+            const mine = pid === p.id;
+            const r = res && res.units ? res.units[pid] : null;
+            let inner;
+            if (d.revealed) {
+              if (!shown) inner = '<div class="hidden">结算中…</div>';
+              else if (r) inner = `<div class="rv ${r.dead ? 'dead' : ''}"><b>${esc(r.name)}</b><span>${r.dead ? '阵亡' : '存活 ' + r.hp}</span></div>`;
+              else inner = '<div class="rv none">未派遣</div>';
+              if (shown && pk.spell && sp) inner += `<div class="rvsp">✦ ${esc(sp.name)}</div>`;
+            } else if (mine) {
+              inner = mn ? `<div class="hidden">✔ 已派遣${sp ? ' + 法术' : ''}</div>` : '<div class="empty">点击派遣</div>';
+            } else {
+              // 别人派了什么、派没派，在揭晓前一律不可见
+              inner = '<div class="hidden">暗置中</div>';
+            }
+            return `<div class="fslot ${mine ? 'mine' : ''} ${mn ? 'filled' : ''}" data-fid="${f.id}" data-pid="${pid}">
+              <div class="who">${esc(pl.name)}</div>${inner}
+            </div>`;
+          }).join('')}
+        </div>
+        ${res ? `<div class="fres ${res.winner != null ? 'win' : 'draw'}">${res.winner != null ? esc(G.players[res.winner].name) + ' 胜，基地 -' + res.dmg : '平局'}</div>` : ''}
+      </div>`;
+    }).join('')}
+  </div>
+
+  <h3>待命随从 <small>冷却中的随从置灰；同一小回合不可重复派遣</small></h3>
+  <div class="tray">
+    ${p.minions.map(mn => {
+      const usable = E.minionUsable(G, p.id, mn);
+      return `<div class="tslot ${usable ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}</div>`;
+    }).join('')}
+  </div>
+  <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新</small></h3>
+  <div class="tray small">
+    ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
+  </div>
+
+  <div class="row end">
+    ${d.revealed
+      ? `<button class="btn primary big" id="btnNextSub">${d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →'}</button>`
+      : `<button class="btn primary big" id="btnResolve">揭晓并结算</button>`}
+  </div>
+</div>`;
+
+    m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
+      const mn = p.minions.find(x => x.uid === el.dataset.uid);
+      if (!mn) return;
+      if (!E.minionUsable(G, p.id, mn)) return alert('该随从冷却中');
+      sel.minion = sel.minion === mn.uid ? null : mn.uid; sel.spell = null; render();
+    });
+    m.querySelectorAll('.tray.small .card').forEach(el => el.onclick = () => {
+      const sp = p.spells.find(x => x.uid === el.dataset.uid);
+      if (!sp) return;
+      if (sp.cdRound === d.round) return alert('该法术本大回合已用过，大回合结束后刷新');
+      sel.spell = sel.spell === sp.uid ? null : sp.uid; sel.minion = null; render();
+    });
+    m.querySelectorAll('.fslot.mine').forEach(el => el.onclick = () => {
+      const fid = el.dataset.fid;
+      if (d.revealed) return;
+      const pk = d.picks[fid][p.id] || {};
+      if (sel.minion) {
+        const uidv = sel.minion; sel.minion = null;
+        act('assign', { pid: p.id, fieldId: fid, minionUid: uidv });
+        return;
+      }
+      if (sel.spell) {
+        const uidv = sel.spell; sel.spell = null;
+        act('cast', { pid: p.id, fieldId: fid, spellUid: uidv });
+        return;
+      }
+      if (pk.minion || pk.spell) {
+        act('assign', { pid: p.id, fieldId: fid, minionUid: null });
+        act('cast', { pid: p.id, fieldId: fid, spellUid: null });
+      } else {
+        alert('请先在下方点选一个随从或法术，再点这个战场槽位。');
+      }
+    });
+    const rs = $('#btnResolve');
+    if (rs) rs.onclick = () => act('resolve', {});
+    const ns = $('#btnNextSub');
+    if (ns) ns.onclick = () => { sel.minion = null; sel.spell = null; act('nextSub', {}); };
+  }
+
+  // ───────── 结束 ─────────
+  function renderOver(m) {
+    const w = G.winner != null ? G.players[G.winner] : null;
+    m.innerHTML = `<div class="panel center">
+  <h2 class="winner">${w ? esc(w.name) + ' 获胜！' : '平局'}</h2>
+  <p>共进行 ${G.duel ? G.duel.round : 0} 个大回合。</p>
+  <div class="row center"><button class="btn primary big" id="btnAgain">再来一局</button></div>
+</div>`;
+    $('#btnAgain').onclick = () => {
+      if (REMOTE) { act('resetRoom', {}); return; }
+      G = null; localStorage.removeItem(SAVE_KEY); render();
+    };
+  }
+
+  // ───────── 图鉴 + 编辑器 ─────────
+  const dex = { race: 'all', type: 'all', rarity: 'all', q: '', editing: null };
+  function openDex() {
+    const m = $('#modal'), body = $('#modalBody');
+    m.hidden = false;
+    const list = (window.CARDS || []).filter(c =>
+      (dex.race === 'all' || c.race === dex.race) &&
+      (dex.type === 'all' || c.type === dex.type) &&
+      (dex.rarity === 'all' || c.rarity === dex.rarity) &&
+      (!dex.q || c.name.includes(dex.q) || (c.text || '').includes(dex.q))
+    ).slice(0, 300);
+    body.innerHTML = `<div class="dexhead">
+  <h2>卡牌图鉴 <small>共 ${(window.CARDS || []).length} 张</small></h2>
+  <button class="btn ghost" id="dexClose">关闭</button>
+</div>
+<div class="dexbar">
+  <select id="dRace"><option value="all">全部种族</option>${(window.RACES || []).map(r => `<option value="${r.id}" ${dex.race === r.id ? 'selected' : ''}>${r.name}</option>`).join('')}</select>
+  <select id="dType"><option value="all">全部类型</option><option value="minion" ${dex.type === 'minion' ? 'selected' : ''}>随从</option><option value="spell" ${dex.type === 'spell' ? 'selected' : ''}>法术</option><option value="equip" ${dex.type === 'equip' ? 'selected' : ''}>装备</option></select>
+  <select id="dRar"><option value="all">全部稀有度</option>${Object.keys(E.RARITY_CN).map(k => `<option value="${k}" ${dex.rarity === k ? 'selected' : ''}>${E.RARITY_CN[k]}</option>`).join('')}</select>
+  <input id="dQ" placeholder="搜索名称/效果" value="${esc(dex.q)}">
+  <button class="btn" id="dExport">导出改动</button>
+  <button class="btn danger" id="dClear">清空改动</button>
+</div>
+<div class="dexnote">点任意卡牌可编辑（名称 / 攻击 / 生命 / 文本 / 稀有度）。改动存在浏览器本地，可导出 JSON。</div>
+<div class="dexgrid">
+  ${list.map(c => cardHTML(c, {})).join('')}
+</div>`;
+    $('#dexClose').onclick = () => { m.hidden = true; };
+    $('#dRace').onchange = e => { dex.race = e.target.value; openDex(); };
+    $('#dType').onchange = e => { dex.type = e.target.value; openDex(); };
+    $('#dRar').onchange = e => { dex.rarity = e.target.value; openDex(); };
+    $('#dQ').oninput = e => { dex.q = e.target.value; openDex(); };
+    $('#dExport').onclick = () => {
+      const blob = new Blob([JSON.stringify(window.CARD_OVERRIDES, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'card-overrides.json'; a.click();
+    };
+    $('#dClear').onclick = () => {
+      if (!confirm('清空所有卡牌改动？')) return;
+      localStorage.removeItem('wowtribes.overrides');
+      location.reload();
+    };
+    body.querySelectorAll('.card').forEach(el => el.onclick = () => openEditor(el.dataset.id));
+  }
+
+  function openEditor(id) {
+    const c = window.CARD_BY_ID[id];
+    if (!c) return;
+    const body = $('#modalBody');
+    body.innerHTML = `<div class="dexhead"><h2>编辑卡牌</h2><button class="btn ghost" id="edBack">返回图鉴</button></div>
+<div class="editor">
+  <div class="edpreview">${cardHTML(c, {})}</div>
+  <div class="edform">
+    <label>名称 <input id="eName" value="${esc(c.name)}"></label>
+    <label>稀有度 <select id="eRar">${Object.keys(E.RARITY_CN).map(k => `<option value="${k}" ${c.rarity === k ? 'selected' : ''}>${E.RARITY_CN[k]}</option>`).join('')}</select></label>
+    ${c.type === 'minion' ? `<label>攻击 <input type="number" id="eAtk" value="${c.atk}"></label><label>生命 <input type="number" id="eHp" value="${c.hp}"></label>` : ''}
+    <label>效果文本 <textarea id="eText" rows="5">${esc(c.text || '')}</textarea></label>
+    <label>美术路径 <input id="eArt" value="${esc(c.art || '')}"></label>
+    <div class="row"><button class="btn primary" id="eSave">保存</button><button class="btn danger" id="eReset">还原此卡</button></div>
+    <div class="dim">卡牌 ID：${c.id}　｜　改动只保存在本机浏览器，导出 JSON 后可并回 data/src。</div>
+  </div>
+</div>`;
+    $('#edBack').onclick = openDex;
+    $('#eSave').onclick = () => {
+      const o = { name: $('#eName').value, rarity: $('#eRar').value, text: $('#eText').value, art: $('#eArt').value };
+      if (c.type === 'minion') { o.atk = +$('#eAtk').value; o.hp = +$('#eHp').value; }
+      window.CARD_OVERRIDES[id] = Object.assign(window.CARD_OVERRIDES[id] || {}, o);
+      localStorage.setItem('wowtribes.overrides', JSON.stringify(window.CARD_OVERRIDES));
+      Object.assign(c, o);
+      openDex(); render();
+    };
+    $('#eReset').onclick = () => {
+      delete window.CARD_OVERRIDES[id];
+      localStorage.setItem('wowtribes.overrides', JSON.stringify(window.CARD_OVERRIDES));
+      alert('已移除本卡改动，刷新页面后恢复原始数据。');
+      openDex();
+    };
+  }
+
+  // ───────── 规则弹窗 ─────────
+  function openRules() {
+    $('#modal').hidden = false;
+    $('#modalBody').innerHTML = `<div class="dexhead"><h2>规则速查</h2><button class="btn ghost" id="rClose">关闭</button></div>
+<div class="rules">
+  <h3>三大阶段</h3>
+  <p>① <b>跑团</b>：10 个事件，暗置选择后同时揭晓，结算金币 / 基地生命 / 防御塔 / 卡牌。<br>
+  ② <b>备战</b>：2 金抽 1 次（种族随从 / 中立随从 / 装备 / 法术），装备、升级、出售。保底补齐 10 张随从。<br>
+  ③ <b>决斗</b>：大回合 = 3 小回合；每小回合每战场必派 1 随从，至多 1 法术。<br>
+  随从与法术**同一大回合内不可重复使用**，大回合结束全部刷新（10 张随从 → 每大回合上 9 张不重复的）。<br>
+  派遣是暗置的：别人派了什么、派没派，都要等该战场结算才亮出来。</p>
+  <h3>战场配对</h3>
+  <p>3 人：A/B/C 两两决斗 + F 三人单向循环（每人正好 3 个战场）<br>
+  4 人：正方形排布 —— 甲(左上) 乙(左下) 丙(右下) 丁(右上)，四条边 A 甲乙 / B 乙丙 / C 丙丁 / D 丁甲，中央 F 四人循环（每人 3 个战场）<br>
+  战场结算顺序：全部按字母 A→B→C→D→F 依次结算，F 排在最后。<br>
+  F 循环：每人只打「下一个」，单向下手，先手击杀对方则后手本轮出不了手；
+  起始下单者每小回合轮换（三人 甲乙丙 → 乙丙甲 → 丙甲乙；四人 甲乙丙丁 → 乙丙丁甲 → 丙丁甲乙 → 丁甲乙丙）。
+  击杀者胜，对其余所有玩家基地各造成攻击力伤害；两人以上存活则平局。顺序结算中有人出局，他后面本要参与的场自动跳过，下一小回合按剩余人数重排（4→3→2）。</p>
+  <h3>斗蛐蛐</h3>
+  <p>双方互相造成攻击力伤害；生命 ≤0 死亡；同归于尽为平局。<br>
+  胜者对敌方基地造成攻击力伤害（自杀式），随后进入冷却（本大回合不可再用）。<br>
+  战吼在战斗前触发，亡语在死亡时触发；成长 / 进化在获胜后结算。</p>
+  <h3>冷却</h3>
+  <p>默认「本大回合内不可复用」；可切到「跨 1 个大回合」。严格模式下需把保底随从数提到 18+。</p>
+  <h3>胜负</h3>
+  <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。</p>
+</div>`;
+    $('#rClose').onclick = () => { $('#modal').hidden = true; };
+  }
+
+  // ───────── 渲染 ─────────
+  let MASK = false; // 联机主持台的「遮蔽他方信息」：按当前选中玩家的视角渲染
+
+  function render() {
+    let restore = null;
+    if (REMOTE && MASK && G && G.phase !== 'over') {
+      restore = G;
+      G = Actions.mask(G, sel.player);
+    }
+    try {
+      renderTop(); renderPlayers(); renderMain(); renderLog();
+    } finally {
+      if (restore) G = restore;
+    }
+  }
+
+  // ───────── 联机启动 ─────────
+  async function acquireHostToken() {
+    // 服务器可能设了主持密码（公网穿透时必须设）。最多给 3 次机会。
+    for (let i = 0; i < 3; i++) {
+      let pass = '';
+      try { pass = sessionStorage.getItem('wowtribes.hostPass') || ''; } catch (e) { }
+      let r;
+      try {
+        r = await fetch('/api/host', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pass }),
+        }).then(x => x.json());
+      } catch (e) { return null; }
+      if (r && r.ok && r.token) return r.token;
+      if (r && r.needPass) {
+        const p = prompt('这台主机设置了主持密码：');
+        if (p === null) return null;
+        try { sessionStorage.setItem('wowtribes.hostPass', p); } catch (e) { }
+        continue;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  async function bootRemote() {
+    REMOTE = true;
+    let token = null;
+    try { token = localStorage.getItem('wowtribes.hostToken'); } catch (e) { }
+    if (token) {
+      const st = await Net.get('/api/state');
+      if (!st || st.you === undefined) token = null; // 令牌失效（服务器换过房间）
+    }
+    if (!token) {
+      token = await acquireHostToken();
+      if (!token) {
+        $('#hMain').innerHTML = '<div class="panel center"><h2>进不了主持台</h2><p class="dim">密码不对，或连不上服务器。检查后刷新页面重试。</p></div>';
+        return;
+      }
+      try { localStorage.setItem('wowtribes.hostToken', token); } catch (e) { }
+    }
+    Net.connect(token, {
+      onState: s => {
+        ROOM = s;
+        G = s.game || null;
+        if (G && sel.player >= G.players.length) sel.player = 0;
+        render();
+      },
+      onStatus: ok => { ONLINE = ok; renderTop(); },
+    });
+  }
+
+  function init() {
+    indexCards();
+    E.applyOverrides();
+    $('#btnDex').onclick = openDex;
+    $('#btnRules').onclick = openRules;
+    $('#btnReset').onclick = () => {
+      if (REMOTE) {
+        if (!confirm('结束当前对局回到大厅？座位和种族会保留。')) return;
+        act('resetRoom', {});
+        return;
+      }
+      if (!confirm('放弃当前对局并重新开局？')) return;
+      G = null; localStorage.removeItem(SAVE_KEY); render();
+    };
+    const bm = $('#btnMask');
+    if (bm) bm.onclick = () => {
+      MASK = !MASK;
+      bm.textContent = MASK ? '👁 显示全部' : '🙈 遮蔽他方';
+      bm.classList.toggle('on', MASK);
+      render();
+    };
+    const bg = $('#btnGate');
+    if (bg) bg.onclick = () => { location.hash = 'gate'; location.reload(); };
+    $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
+    if (window.UI_REMOTE) { bootRemote(); return; }
+    load();
+    render();
+  }
+
+  // 由 boot.js 决定何时启动（离线 / 联机主持台）
+  window.UI = { init, render, getGame: () => G, setGame: g => { G = g; render(); } };
+})();

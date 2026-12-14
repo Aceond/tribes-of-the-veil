@@ -1,0 +1,277 @@
+// tools/build-cards.js
+// 读取 data/src/*.js（可手工编辑的卡牌源文件）→ 校验 → 产出 web/data/cards.json
+// 用法：node tools/build-cards.js
+const fs = require('fs');
+const path = require('path');
+
+const SRC = path.join(__dirname, '..', 'data', 'src');
+const OUT = path.join(__dirname, '..', 'web', 'data');
+
+const RACES = ['orc', 'human', 'undead', 'elf', 'naga', 'dragon', 'demon', 'troll', 'dwarf', 'elemental', 'neutral'];
+// 玩家开局可选的种族（ac 最初给的那 7 个）。其余种族仍保留完整卡池与图鉴，
+// 但不进种族选择器 —— 只能通过事件奖励等特殊途径拿到。改这里即可增减可选种族。
+const PLAYABLE = ['orc', 'human', 'undead', 'elf', 'naga', 'dragon', 'demon'];
+for (const r of PLAYABLE) if (!RACES.includes(r)) throw new Error(`PLAYABLE 里的 ${r} 不在 RACES 中`);
+const RARITY = { c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' };
+const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
+const CAP = { common: 5, rare: 7, epic: 9, legend: 11, mythic: 13 };
+// 适度放宽攻击上限：不超过卡牌原始设计值，普通 1 攻卡仍保留。
+const NERF_ATK = { common: 2, rare: 3, epic: 3, legend: 4, mythic: 5 };
+// 装备永久绑定且每随从限一件：提高部分稀有及以上装备的攻血上限。
+const NERF_EQUIP_ATK = { common: 1, rare: 2, epic: 2, legend: 3, mythic: 4 };
+const NERF_EQUIP_HP = { common: 2, rare: 3, epic: 4, legend: 4, mythic: 5 };
+
+function tuneCombatEffects(mods, type, rarity) {
+  const premium = ['epic', 'legend', 'mythic'].includes(rarity);
+  // 多效果牌只增强一项。优先强化场内交锋和防守，不放大可反复施放的攻城、抽牌或金币。
+  const candidates = type === 'spell'
+    ? { dmg: premium ? 4 : 2, hp: premium ? 4 : 2, atk: premium ? 3 : 2, heal: premium ? 4 : 3 }
+    : type === 'minion' && premium ? { dmg: 4, heal: 4 } : {};
+  const fx = mods.fx.find(f => f.n > 0 && f.n < (candidates[f.op] || 0));
+  if (fx) fx.n++;
+}
+const KW_COST = {
+  first: 1.5, shield: 1.5, poison: 2, lifesteal: 1.5, rebirth: 2, tough: 1.5,
+  enrage1: 1, enrage2: 1.5, wind: 2, guard: 1.5, sac1: 1, sac2: 1.5, sac3: 2,
+  grow1_1: 1.5, grow1_2: 1.5, grow2_1: 2, grow2_2: 2,
+};
+
+const errors = [];
+const warns = [];
+function err(m) { errors.push(m); }
+function warn(m) { warns.push(m); }
+
+// ---------- 关键字 / 效果 解析 ----------
+const OPS = {
+  dmg: /^dmg(\d+)$/, siege: /^siege(\d+)$/, heal: /^heal(\d+)$/,
+  atk: /^atk([+-]\d+)$/, hp: /^hp([+-]\d+)$/,
+  gold: /^gold(\d+)$/, draw: /^draw(\d+)$/, weak: /^weak(\d+)$/,
+};
+const GRANT = ['shield', 'poison', 'first', 'lifesteal', 'rebirth', 'wind', 'tough', 'guard'];
+const PLAIN = ['freeze', 'nullify'];
+
+function pushOp(list, op, trigger) {
+  const o = op.trim();
+  if (!o) return true;
+  for (const [name, re] of Object.entries(OPS)) {
+    const m = o.match(re);
+    if (m) { list.push({ trigger, op: name, n: +m[1] }); return true; }
+  }
+  if (GRANT.includes(o)) { list.push({ trigger, op: o, n: 1 }); return true; }
+  if (PLAIN.includes(o)) { list.push({ trigger, op: o, n: 1 }); return true; }
+  return false;
+}
+
+function parseMods(str, type) {
+  const kw = [];
+  const fx = [];
+  let evo = null;
+  let grow = null;
+  if (!str) return { kw, fx, evo, grow };
+  const bareTrigger = type === 'spell' ? 'cast' : type === 'equip' ? 'aura' : null;
+
+  for (const raw of String(str).split(',')) {
+    const t = raw.trim();
+    if (!t) continue;
+    let m;
+    if ((m = t.match(/^evo(\d+):(.+)$/))) { evo = { wins: +m[1], to: m[2].trim() }; kw.push('evo'); continue; }
+    if ((m = t.match(/^grow(\d+)\/(\d+)$/))) { grow = { a: +m[1], h: +m[2] }; kw.push('grow'); continue; }
+    if ((m = t.match(/^(kb|dr):(.+)$/))) {
+      const trigger = m[1] === 'kb' ? 'battlecry' : 'deathrattle';
+      for (const op of m[2].split('|')) {
+        if (!pushOp(fx, op, trigger)) err(`未知效果操作 "${op}"`);
+      }
+      kw.push(trigger);
+      continue;
+    }
+    if ((m = t.match(/^enrage(\d+)$/))) { kw.push('enrage'); fx.push({ trigger: 'passive', op: 'enrage', n: +m[1] }); continue; }
+    if ((m = t.match(/^sac(\d+)$/))) { kw.push('sac'); fx.push({ trigger: 'deathrattle', op: 'siege', n: +m[1] }); continue; }
+    if (GRANT.includes(t)) {
+      if (bareTrigger) fx.push({ trigger: bareTrigger, op: t, n: 1 });
+      else kw.push(t);
+      continue;
+    }
+    if (bareTrigger) {
+      if (!pushOp(fx, t, bareTrigger)) err(`未知${type}效果 "${t}"`);
+      continue;
+    }
+    err(`未知关键字 "${t}"`);
+  }
+  return { kw, fx, evo, grow };
+}
+
+const KW_TEXT = {
+  first: '先攻', shield: '圣盾', poison: '剧毒', lifesteal: '吸血', rebirth: '复生',
+  tough: '坚韧', wind: '风怒', guard: '护卫', battlecry: '战吼', deathrattle: '亡语',
+  enrage: '激怒', sac: '献祭', grow: '成长', evo: '进化',
+};
+const OP_TEXT = {
+  dmg: n => `对敌方随从造成 ${n} 点伤害`,
+  siege: n => `对敌方基地造成 ${n} 点伤害`,
+  heal: n => `为己方基地恢复 ${n} 点生命`,
+  atk: n => n > 0 ? `攻击力 +${n}` : `攻击力 ${n}`,
+  hp: n => n > 0 ? `生命 +${n}` : `生命 ${n}`,
+  weak: n => `敌方随从攻击力 -${n}`,
+  gold: n => `获得 ${n} 金币`,
+  draw: n => `抽 ${n} 张牌`,
+  shield: () => '获得圣盾',
+  poison: () => '获得剧毒',
+  first: () => '获得先攻',
+  lifesteal: () => '获得吸血',
+  rebirth: () => '获得复生',
+  wind: () => '获得风怒',
+  tough: () => '获得坚韧',
+  guard: () => '获得护卫',
+  freeze: () => '冻结敌方随从（本场无法攻击）',
+  nullify: () => '无效化敌方本场法术',
+  enrage: n => `受伤后攻击力 +${n}`,
+};
+
+function buildText(mods) {
+  const parts = [];
+  const grouped = {};
+  for (const f of mods.fx) {
+    const key = f.trigger === 'battlecry' ? '战吼' : f.trigger === 'deathrattle' ? '亡语' : null;
+    if (key) (grouped[key] = grouped[key] || []).push(OP_TEXT[f.op](f.n));
+    else parts.push(OP_TEXT[f.op](f.n));
+  }
+  for (const k of ['战吼', '亡语']) if (grouped[k]) parts.push(`${k}：${grouped[k].join('，')}`);
+  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'sac', 'grow', 'evo'].includes(k));
+  for (const k of simple) parts.push(KW_TEXT[k] || k);
+  if (mods.grow) parts.push(`成长：每获胜一次，永久 +${mods.grow.a}/+${mods.grow.h}`);
+  if (mods.evo) parts.push(`进化：累计获胜 ${mods.evo.wins} 场后进化为「${mods.evo.to}」`);
+  return parts.join('。') + (parts.length ? '。' : '');
+}
+
+// ---------- 读取源文件 ----------
+const all = [];
+const byName = new Map();
+
+for (const race of RACES) {
+  const file = path.join(SRC, race + '.js');
+  if (!fs.existsSync(file)) { err(`缺少源文件 ${race}.js`); continue; }
+  const mod = require(file);
+  const meta = mod.meta || {};
+  if (meta.id !== race) err(`${race}.js 的 meta.id 应为 "${race}"，实际 "${meta.id}"`);
+
+  const sections = [
+    { key: 'minions', type: 'minion', want: 100 },
+    { key: 'spells', type: 'spell', want: 30 },
+    { key: 'equips', type: 'equip', want: 30 },
+  ];
+
+  for (const sec of sections) {
+    const list = mod[sec.key] || [];
+    if (list.length !== sec.want) err(`${race}.${sec.key} 应有 ${sec.want} 张，实际 ${list.length}`);
+    const rarityCount = { common: 0, rare: 0, epic: 0, legend: 0, mythic: 0 };
+    list.forEach((row, i) => {
+      const [name, rar, rawA, h, modsStr, extra] = row;
+      let a = rawA;
+      const id = `${race}_${sec.type[0]}${String(i + 1).padStart(3, '0')}`;
+      if (typeof name !== 'string' || !name) { err(`${id} 名称无效`); return; }
+      if (byName.has(name)) err(`卡牌重名「${name}」（${byName.get(name)} 与 ${id}）`);
+      byName.set(name, id);
+      const rarity = RARITY[rar];
+      if (!rarity) { err(`${id}「${name}」稀有度代码无效: ${rar}`); return; }
+      rarityCount[rarity]++;
+
+      const mods = parseMods(modsStr, sec.type);
+      tuneCombatEffects(mods, sec.type, rarity);
+      let card;
+      if (sec.type === 'minion') {
+        if (typeof a !== 'number' || typeof h !== 'number') { err(`${id}「${name}」缺少攻/血`); return; }
+        const cap = CAP[rarity];
+        const rawAtk = a;
+        if (NERF_ATK && a > NERF_ATK[rarity]) a = NERF_ATK[rarity];
+        if (rawAtk + h > cap) warn(`${id}「${name}」原始攻血合计 ${rawAtk + h} 超过 ${RARITY_CN[rarity]}上限 ${cap}`);
+        if (a < 0 || h < 1) err(`${id}「${name}」数值非法 a=${a} h=${h}`);
+        card = { id, name, race, type: 'minion', rarity, atk: a, hp: h, cost: 0 };
+        if (rawAtk !== a) card.nerfedFrom = rawAtk;
+      } else {
+        card = { id, name, race, type: sec.type, rarity, atk: 0, hp: 0, cost: 0 };
+      }
+      card.kw = [...new Set(mods.kw)];
+      card.fx = mods.fx;
+      if (sec.type === 'equip') {
+        card.fx.forEach(f => {
+          if (f.op === 'atk' && f.n > NERF_EQUIP_ATK[rarity]) f.n = NERF_EQUIP_ATK[rarity];
+          if (f.op === 'hp' && f.n > NERF_EQUIP_HP[rarity]) f.n = NERF_EQUIP_HP[rarity];
+        });
+      }
+      if (mods.grow) card.grow = mods.grow;
+      if (mods.evo) card.evo = mods.evo;
+      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, grow: mods.grow, evo: mods.evo });
+      if (extra && extra.tribe) card.tribe = extra.tribe;
+      card.art = `assets/cards/${id}.png`;
+      all.push(card);
+    });
+
+    if (sec.type === 'minion') {
+      const want = { common: 40, rare: 30, epic: 20, legend: 8, mythic: 2 };
+      for (const k of Object.keys(want)) {
+        if (rarityCount[k] !== want[k]) err(`${race}.minions ${RARITY_CN[k]} 应 ${want[k]} 张，实际 ${rarityCount[k]}`);
+      }
+    } else {
+      const want = { common: 12, rare: 9, epic: 6, legend: 2, mythic: 1 };
+      for (const k of Object.keys(want)) {
+        if (rarityCount[k] !== want[k]) err(`${race}.${sec.key} ${RARITY_CN[k]} 应 ${want[k]} 张，实际 ${rarityCount[k]}`);
+      }
+    }
+  }
+
+  // 记录种族元数据（美术风格等）
+  all.push({ __meta: true, race, playable: PLAYABLE.includes(race), ...meta });
+}
+
+// ---------- 进化链引用校验 ----------
+for (const c of all) {
+  if (c.__meta || !c.evo) continue;
+  const target = byName.get(c.evo.to);
+  if (!target) err(`${c.id}「${c.name}」进化目标「${c.evo.to}」不存在`);
+  else c.evo.toId = target;
+}
+
+const cards = all.filter(c => !c.__meta);
+const metas = all.filter(c => c.__meta);
+
+// ---------- 统计 ----------
+const stats = {};
+for (const c of cards) {
+  const k = `${c.race}.${c.type}`;
+  stats[k] = (stats[k] || 0) + 1;
+}
+const evoCount = cards.filter(c => c.evo).length;
+const growCount = cards.filter(c => c.grow).length;
+
+console.log('—— 构建统计 ——');
+console.log('卡牌总数:', cards.length, '(应为 1760)');
+console.log('种族数:', metas.length);
+console.log('进化卡:', evoCount, '｜成长卡:', growCount);
+const rarityTotal = {};
+for (const c of cards) rarityTotal[c.rarity] = (rarityTotal[c.rarity] || 0) + 1;
+console.log('稀有度分布:', JSON.stringify(rarityTotal));
+
+if (cards.length !== 1760) err(`卡牌总数应为 1760，实际 ${cards.length}`);
+
+// ---------- 输出 ----------
+fs.mkdirSync(OUT, { recursive: true });
+fs.writeFileSync(path.join(OUT, 'cards.json'), JSON.stringify(cards));
+fs.writeFileSync(path.join(OUT, 'races.json'), JSON.stringify(metas, null, 2));
+// 同时产出可直接 file:// 加载的 JS 包装（避免 fetch 在本地协议下失败）
+fs.writeFileSync(path.join(OUT, 'cards.js'), 'window.CARDS=' + JSON.stringify(cards) + ';');
+fs.writeFileSync(path.join(OUT, 'races.js'), 'window.RACES=' + JSON.stringify(metas) + ';');
+const towers = require(path.join(SRC, 'towers.js'));
+fs.writeFileSync(path.join(OUT, 'towers.js'), 'window.TOWERS=' + JSON.stringify(towers) + ';');
+
+if (warns.length) {
+  console.log(`\n⚠ 警告 ${warns.length} 条：`);
+  warns.slice(0, 40).forEach(w => console.log('  ' + w));
+  if (warns.length > 40) console.log(`  ... 其余 ${warns.length - 40} 条省略`);
+}
+if (errors.length) {
+  console.log(`\n✗ 错误 ${errors.length} 条：`);
+  errors.slice(0, 60).forEach(e => console.log('  ' + e));
+  if (errors.length > 60) console.log(`  ... 其余 ${errors.length - 60} 条省略`);
+  process.exit(1);
+}
+console.log('\n✓ 构建成功 → web/data/cards.json');

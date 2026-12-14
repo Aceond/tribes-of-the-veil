@@ -1,0 +1,85 @@
+# 种族纷争 · Tribes of the Shattered Veil
+
+3–4 人的卡牌桌游，网页运行。三个章节：跑团抉择 → 抽卡备战 → 斗蛐蛐决斗，摧毁敌方基地者胜。
+
+## 快速开始
+
+```bash
+node server/server.js
+```
+
+打开终端打印的地址：
+
+- 本机：`http://localhost:8377/`
+- 局域网：同一 Wi-Fi 的手机 / 电脑直接打开打印的 IP 地址
+
+入口页选「我是主持人」或「我是玩家」。玩家需要填房间码，玩家端地址是同一网址 + `#play`。
+角色数据与规则全在浏览器里跑，服务器只做权威状态与暗置脱敏，不需要数据库。
+
+跨网段 / 外网联机：
+
+```bash
+node server/server.js --tunnel
+```
+
+需要本机有 `cloudflared`；也可以用 `server/start-tunnel.bat`。
+
+## 玩法概要
+
+| 阶段 | 内容 |
+|---|---|
+| ① 跑团 | 从 20 个事件组抽一组，10 个事件按序进行。每个事件四个选项，全员暗置选择后揭晓，直接结算，不掷骰 |
+| ② 备战 | 2 金抽 1 次（种族随从 / 中立随从 / 装备 / 法术）。装备每随从限 1 件且永久绑定；升级 4 金/级，最多 3 级 |
+| ③ 决斗 | 大回合 = 3 小回合。战场 A/B/C/D 按字母序结算，中央 F 为循环场，起始下单者每小回合轮换 |
+
+三人局：A/B/C 两两 + F 三人循环，每人 3 个战场。
+四人局：正方形四条边 A/B/C/D + F 四人循环，每人 3 个战场。
+
+随从和法术在同一个大回合内都只能用一次，大回合结束全部刷新。
+
+完整规则见 [`docs/规则书.md`](docs/规则书.md)。
+
+## 目录
+
+```
+data/src/           卡牌源数据（每个种族一个文件，可手工编辑）
+data/src/groups/    20 组事件数据，每组 10 个事件
+docs/               规则书 / 世界观 / 事件体系 / 事件组全览
+server/             零依赖联机服务器（SSE + 暗置脱敏）
+tools/              构建器与测试
+web/                前端（index.html 主持台 + 玩家端）
+web/data/           构建产物，已随仓库提交，克隆即可运行
+```
+
+## 构建与测试
+
+```bash
+node tools/build-cards.js     # 校验并生成 web/data/cards.json（1760 张）
+node tools/build-groups.js    # 校验并生成 web/data/groups.json + docs/事件组全览.md
+node tools/test-engine.js     # 引擎回归
+node tools/test-server.js     # 联机服务器回归
+node tools/balance-sim.js     # 对局长度模拟
+```
+
+UI 冒烟需要 playwright-core 与本机 Edge：
+
+```bash
+node tools/ui-smoke.js        # 3 人局全流程
+node tools/ui-smoke-4p.js     # 4 人局战场布局
+node tools/ui-smoke-net.js    # 联机脱敏
+```
+
+## 卡牌
+
+1760 张：10 个种族 × (100 随从 + 30 法术 + 30 装备) + 中立 160。
+开局可选 7 个种族（兽族 / 人族 / 亡灵 / 精灵 / 娜迦 / 巨龙 / 恶魔）；巨魔、矮人、元素保留卡池与图鉴，只能通过事件奖励获取。
+
+美术尚未生成，`web/assets/cards/` 为空，卡面走占位图。生成管线见 `tools/`（待补）。
+
+## 文档
+
+- [规则书](docs/规则书.md)
+- [世界观](docs/世界观.md)
+- [事件体系](docs/事件体系.md)
+- [事件组全览](docs/事件组全览.md)（自动生成）
+- [内网穿透](docs/内网穿透.md)

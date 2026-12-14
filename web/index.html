@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>种族纷争</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ───────── 入口选择（联机时才显示） ───────── -->
+<div id="gate" class="gate" hidden>
+  <div class="gatebox">
+    <div class="gatelogo">⚔</div>
+    <h1>种族纷争</h1>
+    <p class="dim" id="gateSub">连接中…</p>
+    <div class="gatebtns">
+      <button class="btn primary big" id="gateHost">
+        <b>我是主持人</b>
+        <small>主持台 · 看全量信息 · 控制流程</small>
+      </button>
+      <button class="btn big" id="gatePlay">
+        <b>我是玩家</b>
+        <small>加入房间 · 只看得到自己的牌</small>
+      </button>
+    </div>
+    <button class="btn ghost sm" id="gateOffline">不联机，用本机离线单机版</button>
+  </div>
+</div>
+
+<!-- ───────── 主持台 shell（离线单机 / 联机主持台共用） ───────── -->
+<div id="shellHost" hidden>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">⚔</span>
+      <div>
+        <h1>种族纷争</h1>
+        <small id="phaseLabel">准备开局</small>
+      </div>
+    </div>
+    <nav class="steps" id="steps"></nav>
+    <div class="top-actions">
+      <button class="btn ghost" id="btnMask" title="按当前选中玩家的视角渲染，投影时防止泄露手牌和暗置选择">🙈 遮蔽他方</button>
+      <button class="btn ghost" id="btnDex">卡牌图鉴</button>
+      <button class="btn ghost" id="btnRules">规则</button>
+      <button class="btn ghost" id="btnReset">重开</button>
+      <button class="btn ghost" id="btnGate" title="回到入口选择">⇄ 切换</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side" id="players"></aside>
+    <main class="main" id="hMain"></main>
+    <aside class="logbox">
+      <h3>战报</h3>
+      <div id="hLog"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ───────── 玩家端 shell（手机优先） ───────── -->
+<div id="shellPlay" hidden>
+  <header class="ptop">
+    <span class="logo">⚔</span>
+    <b id="pTitle">种族纷争</b>
+    <span id="pStatus"></span>
+    <button class="btn ghost sm" id="btnPGate" title="回到入口选择">⇄</button>
+  </header>
+
+  <main class="pmain" id="pMain"></main>
+
+  <section class="plog">
+    <h3>战报</h3>
+    <div id="pLog"></div>
+  </section>
+</div>
+
+<div class="modal" id="modal" hidden><div class="modal-body" id="modalBody"></div></div>
+
+<script src="data/cards.js"></script>
+<script src="data/races.js"></script>
+<script src="data/towers.js"></script>
+<script src="data/events.js"></script>
+<script src="data/groups.js"></script>
+<script src="js/overrides.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/cardview.js"></script>
+<script src="js/net.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

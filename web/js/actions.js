@@ -1,0 +1,203 @@
+/* 种族纷争 · 动作表
+ * 服务器（权威）与离线主持台共用同一份，保证两边规则完全一致。
+ * 浏览器里挂 window.Actions，Node 里 module.exports。
+ */
+(function (root) {
+  'use strict';
+
+  // 阶段守卫：返回 null 表示放行，否则返回错误信息
+  const PHASE = {
+    adventure: g => g.phase === 'adventure' ? null : '当前不是跑团阶段',
+    prep: g => g.phase === 'prep' ? null : '当前不是备战阶段',
+    duel: g => g.phase === 'duel' ? null : '当前不是决斗阶段',
+  };
+
+  const ok = extra => Object.assign({ ok: true }, extra || {});
+
+  // run(E, G, pid, a) —— pid：动作归属的玩家；主持台可指定任意 pid
+  const TABLE = {
+    // ───── 主持台专属 ─────
+    startGame: {
+      host: true,
+      run(E, G, pid, a) {
+        const seats = a.seats || [];
+        const cfg = Object.assign({}, a.cfg || {});
+        cfg.playerCount = seats.length;
+        const g = E.newGame(cfg);
+        seats.forEach((s, i) => {
+          g.players[i].name = s.name || ('玩家' + (i + 1));
+          E.setRace(g, i, s.race);
+        });
+        E.startAdventure(g);
+        return ok({ game: g });
+      },
+    },
+    revealEvent: {
+      host: true, phase: 'adventure',
+      run(E, G) {
+        if (G.adventure.revealed) return { ok: false, msg: '本事件已揭晓' };
+        if (!E.allChosen(G)) return { ok: false, msg: '还有玩家没选' };
+        E.revealEvent(G);
+        return ok();
+      },
+    },
+    nextEvent: {
+      host: true, phase: 'adventure',
+      run(E, G) {
+        if (!G.adventure.revealed) return { ok: false, msg: '请先揭晓本事件' };
+        E.nextEvent(G);
+        return ok();
+      },
+    },
+    startDuel: {
+      host: true, phase: 'prep',
+      run(E, G) { E.startDuel(G); return ok(); },
+    },
+    resolve: {
+      host: true, phase: 'duel',
+      run(E, G) {
+        if (G.duel.revealed) return { ok: false, msg: '本小回合已结算' };
+        E.revealAndResolve(G);
+        return ok();
+      },
+    },
+    nextSub: {
+      host: true, phase: 'duel',
+      run(E, G) {
+        if (!G.duel.revealed) return { ok: false, msg: '请先结算本小回合' };
+        E.nextSub(G);
+        return ok();
+      },
+    },
+
+    // ───── 玩家动作 ─────
+    choose: {
+      phase: 'adventure',
+      run(E, G, pid, a) {
+        if (G.adventure.revealed) return { ok: false, msg: '本事件已揭晓' };
+        return E.choose(G, pid, a.optIdx);
+      },
+    },
+    draw: {
+      phase: 'prep',
+      run(E, G, pid, a) { return E.draw(G, pid, a.pool); },
+    },
+    upgrade: {
+      phase: 'prep',
+      run(E, G, pid, a) { return E.upgrade(G, pid, a.uid); },
+    },
+    sell: {
+      phase: 'prep',
+      run(E, G, pid, a) { return E.sell(G, pid, a.uid); },
+    },
+    equip: {
+      phase: 'prep',
+      run(E, G, pid, a) { return E.equip(G, pid, a.equipUid, a.minionUid); },
+    },
+    unequip: {
+      phase: 'prep',
+      run(E, G, pid, a) { return E.unequip(G, pid, a.minionUid, a.equipUid); },
+    },
+    setReady: {
+      phase: 'prep',
+      run(E, G, pid, a) {
+        const p = G.players[pid];
+        p.ready = !!a.ready;
+        return ok();
+      },
+    },
+    assign: {
+      phase: 'duel',
+      run(E, G, pid, a) { return E.assign(G, pid, a.fieldId, a.minionUid || null); },
+    },
+    cast: {
+      phase: 'duel',
+      run(E, G, pid, a) { return E.cast(G, pid, a.fieldId, a.spellUid || null); },
+    },
+  };
+
+  // 执行动作。opts.host=true 表示调用方是主持台（可执行 host 专属动作、可指定任意 pid）
+  function run(E, G, name, pid, args, opts) {
+    const def = TABLE[name];
+    if (!def) return { ok: false, msg: '未知动作：' + name };
+    if (def.host && !(opts && opts.host)) return { ok: false, msg: '只有主持台能执行此操作' };
+    if (def.phase && G && PHASE[def.phase]) {
+      const err = PHASE[def.phase](G);
+      if (err) return { ok: false, msg: err };
+    }
+    try {
+      const r = def.run(E, G, pid, args || {});
+      return r && typeof r === 'object' ? r : ok();
+    } catch (e) {
+      return { ok: false, msg: '执行出错：' + (e && e.message || e) };
+    }
+  }
+
+  const isHostOnly = name => !!(TABLE[name] && TABLE[name].host);
+
+  /* ───── 脱敏 ─────
+   * 给某位玩家看的对局快照：别人的手牌、暗置选择、派遣全部抹掉。
+   * 主持台（viewerPid = null）拿全量。
+   */
+  function mask(G, viewerPid) {
+    if (viewerPid === null || viewerPid === undefined) return G;
+    const g = JSON.parse(JSON.stringify(G));
+
+    g.players.forEach(p => {
+      if (p.id === viewerPid) return;
+      p.minionCount = p.minions.length;
+      p.spellCount = p.spells.length;
+      p.equipCount = p.equips.length;
+      p.minions = []; p.spells = []; p.equips = [];
+      p.pity = 0; p.freeDraws = 0;
+      delete p.flags; delete p.rep;
+    });
+
+    if (g.adventure) {
+      const a = g.adventure;
+      // 未来事件不可见：只留当前事件的 id
+      a.deck = a.deck.map((id, i) => (i === a.idx ? id : null));
+      a.chosen = {};
+      g.players.forEach(p => { a.chosen[p.id] = a.choices[p.id] !== undefined; });
+      const mine = a.choices[viewerPid];
+      a.choices = {};
+      if (mine !== undefined) a.choices[viewerPid] = mine;
+      if (!a.revealed) a.results = null;
+    }
+
+    if (g.duel) {
+      const d = g.duel;
+      const picks = {};
+      d.fields.forEach(f => {
+        picks[f.id] = {};
+        const cur = (d.picks && d.picks[f.id]) || {};
+        f.players.forEach(pid => {
+          const pk = cur[pid];
+          if (pid === viewerPid) { picks[f.id][pid] = pk || {}; return; }
+          if (!pk) { picks[f.id][pid] = {}; return; }
+          // 只告诉「派了没」，不告诉派了什么
+          picks[f.id][pid] = { hidden: true, hasMinion: !!pk.minion, hasSpell: !!pk.spell };
+        });
+      });
+      d.picks = picks;
+      if (!d.revealed) d.results = null;
+      // history 里是已揭晓的结果，保留
+    }
+
+    // 战报：私有条目只给归属玩家
+    const meta = g.logMeta || [];
+    const keep = [];
+    g.log.forEach((line, i) => {
+      const owner = meta[i];
+      if (owner === null || owner === undefined || owner === viewerPid) keep.push(line);
+    });
+    g.log = keep;
+    delete g.logMeta;
+
+    return g;
+  }
+
+  const api = { TABLE, run, mask, isHostOnly };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.Actions = api;
+})(typeof window !== 'undefined' ? window : globalThis);

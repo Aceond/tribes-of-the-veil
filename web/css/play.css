@@ -1,0 +1,70 @@
+/* 种族纷争 · 玩家端样式（手机优先，单列） */
+body.play{display:block;min-height:100%}
+.ptop{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+  padding:10px 14px;background:linear-gradient(#232838,#1a1d26);border-bottom:1px solid var(--line);
+}
+.ptop b{font-size:16px;letter-spacing:1px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptop .logo{font-size:22px;color:var(--gold)}
+#pStatus{font-size:12px;color:var(--dim)}
+#pStatus.on{color:var(--green)}
+#pStatus.off{color:#e74c3c}
+
+.pmain{padding:12px;max-width:760px;margin:0 auto}
+.plog{max-width:760px;margin:0 auto 40px;padding:0 12px}
+.plog h3{font-size:13px;color:var(--dim);margin:14px 0 8px}
+.plog .lline{font-size:12px;padding:3px 0;border-bottom:1px dashed #262b38;color:#c6cbda}
+
+.panel{padding:14px}
+.ptitle{font-size:26px;color:var(--gold);letter-spacing:2px;margin-bottom:6px}
+.wait{margin-top:14px;text-align:center;font-size:13px}
+
+/* 加入 */
+.joinform{display:grid;gap:10px;max-width:320px;margin:18px auto}
+.joinform input{
+  background:#181c26;border:1px solid var(--line);color:var(--txt);
+  padding:12px;border-radius:8px;font-size:16px;font-family:inherit;
+}
+
+/* 大厅 */
+.racegrid.big{grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.racegrid.big .racebtn{padding:12px 8px;font-size:15px}
+.raceDesc{background:var(--bg2);border-left:3px solid var(--gold);padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px;color:#c6cbda;margin:0 0 12px}
+.seatlist{display:grid;gap:6px;margin:10px 0}
+.seatrow{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.seatrow.me{border-color:var(--gold)}
+.seatrow .sname{flex:1;font-weight:700}
+.snet{font-size:12px;color:var(--dim)}
+.snet.on{color:var(--green)}
+
+/* 卡牌：手机上放大一点 */
+.grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.grid.small{grid-template-columns:repeat(auto-fill,minmax(116px,1fr))}
+.tray{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.tray.small{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+.card .cname{font-size:12px}
+.card .ctext{font-size:10px;padding:5px 6px}
+
+/* 按钮与选项：加大点击区 */
+.btn{padding:9px 14px;font-size:14px}
+.btn.sm{padding:6px 8px;font-size:12px}
+.btn.big{padding:13px 22px;font-size:16px;width:100%}
+.opt{padding:14px 12px;font-size:15px}
+.drawbar{gap:6px}
+.drawbar .btn{flex:1 1 40%}
+.fslot{min-height:58px;padding:10px}
+
+/* 提示条 */
+#toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+  background:#3a2a12;color:#f1c40f;border:1px solid #6b4c14;border-radius:8px;
+  padding:10px 16px;font-size:14px;z-index:99;opacity:0;pointer-events:none;transition:.2s;
+  max-width:86vw;text-align:center;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (min-width:720px){
+  .racegrid.big{grid-template-columns:repeat(5,1fr)}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .btn.big{width:auto}
+}
