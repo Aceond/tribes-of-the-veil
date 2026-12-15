@@ -12,7 +12,7 @@
   let G = null;              // S.game（已脱敏）
   let ME = 0;                // 我的 pid
   let ONLINE = true;
-  let sel = { minion: null, equip: null, spell: null };
+  let sel = { minion: null, equip: null, spell: null, replace: null, replaceMode: false };
   // 逐场揭晓节奏（和主持台一致）
   let revealStep = 0, revealTimer = null, revealKey = '';
 
@@ -166,6 +166,11 @@
     <button class="btn primary" data-pool="equip">装备</button>
     <button class="btn primary" data-pool="spell">法术</button>
     <span class="hint">保底 ${p.pity}/9</span>
+    ${p.minions.length >= E.MINION_CAP
+      ? (sel.replaceMode
+        ? `<span class="hint warn">点下方要替换的随从<button class="btn sm" data-rep="none">取消</button></span>`
+        : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-rep="on">选替换目标</button></span>`)
+      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
   </div>
   <h3>随从（${p.minions.length}）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
@@ -201,7 +206,19 @@
   <div class="dim wait">标记完毕后等主持台进入决斗。</div>
 </div>`;
 
-    m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => act('draw', { pool: b.dataset.pool }));
+    m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
+      const full = p.minions.length >= E.MINION_CAP;
+      const pool = b.dataset.pool;
+      if (full && (pool === 'minion' || pool === 'neutral') && !sel.replace)
+        return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
+      act('draw', { pool, replaceUid: full ? sel.replace : null });
+      sel.replace = null; sel.replaceMode = false;
+    });
+    m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => {
+      sel.replaceMode = b.dataset.rep === 'on';
+      if (!sel.replaceMode) sel.replace = null;
+      render();
+    });
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.stopPropagation(); act('upgrade', { uid: b.dataset.up }); });
     m.querySelectorAll('[data-sell]').forEach(b => b.onclick = e => {
       e.stopPropagation();
@@ -220,6 +237,11 @@
     // 点随从：装装备 / 选中（装备永久绑定，没有拆除）
     m.querySelectorAll('.grid:not(.small) .card').forEach(el => el.onclick = () => {
       const uidv = el.dataset.uid;
+      if (sel.replaceMode) {
+        sel.replace = sel.replace === uidv ? null : uidv;
+        render();
+        return;
+      }
       if (sel.equip) {
         const eq = sel.equip; sel.equip = null;
         act('equip', { equipUid: eq, minionUid: uidv });
@@ -296,23 +318,57 @@
       </div>`;
     }).join('')}
   </div>
-  <h3>待命随从 <small>冷却中的置灰；同一小回合不可重复派遣</small></h3>
+  <h3>待命随从 <small>${p.minions.length}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
   <div class="tray">
     ${p.minions.map(mn => {
       const usable = E.minionUsable(G, ME, mn);
-      return `<div class="tslot ${usable ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: ME, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}</div>`;
+      const rep = sel.replace === mn.uid;
+      return `<div class="tslot ${usable ? '' : 'cooling'} ${rep ? 'repl' : ''}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: ME, sel: sel.minion === mn.uid || rep, cls: usable ? '' : 'cooling' })}</div>`;
     }).join('')}
   </div>
-  <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新</small></h3>
+  <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
   <div class="tray small">
     ${p.spells.map(s => { const ready = s.cdRound !== G.duel.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: ME, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
   </div>
+  ${d.revealed ? '' : `<div class="drawbar">
+    <span class="lbl">决斗中抽卡（每次 ${E.drawCost(G, p)} 金）</span>
+    <button class="btn primary" data-dd="minion">种族随从</button>
+    <button class="btn primary" data-dd="neutral">中立随从</button>
+    <button class="btn primary" data-dd="equip">装备</button>
+    <button class="btn primary" data-dd="spell">法术</button>
+    ${p.minions.length >= E.MINION_CAP
+      ? (sel.replaceMode
+        ? `<span class="hint warn">点下方要替换的随从${sel.replace ? '（已选）' : ''}<button class="btn sm" data-dd="none">取消</button></span>`
+        : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-dd="rep">选替换目标</button></span>`)
+      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
+  </div>`}
+  ${d.revealed ? '' : `<div class="drawbar">
+    <span class="lbl">升级随从（每名限一次）</span>
+    ${p.minions.filter(mn => E.upgradeCost(mn) !== null).length
+      ? p.minions.filter(mn => E.upgradeCost(mn) !== null).map(mn =>
+          `<button class="btn sm ${E.isSkillRarity(mn) ? 'gold' : ''}" data-up="${mn.uid}">${E.isSkillRarity(mn) ? '强化' : '升级'}「${esc(mn.name)}」${E.upgradeCost(mn)}金</button>`).join('')
+      : `<span class="dim">没有可升级的随从</span>`}
+  </div>`}
   <div class="dim wait">${d.revealed ? '本小回合已结算，等主持台推进。' : '全员派遣后由主持台揭晓结算。'}</div>
 </div>`;
 
+    m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
+      const pool = b.dataset.dd;
+      if (pool === 'none') { sel.replaceMode = false; sel.replace = null; render(); return; }
+      if (pool === 'rep') { sel.replaceMode = true; sel.minion = null; sel.spell = null; render(); return; }
+      const full = p.minions.length >= E.MINION_CAP;
+      if (full && !sel.replace) return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
+      act('draw', { pool, replaceUid: full ? sel.replace : null });
+      sel.replace = null; sel.replaceMode = false;
+    });
+    m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      act('upgrade', { uid: b.dataset.up });
+    });
     m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
       const mn = p.minions.find(x => x.uid === el.dataset.uid);
       if (!mn) return;
+      if (sel.replaceMode) { sel.replace = sel.replace === mn.uid ? null : mn.uid; render(); return; }
       if (!E.minionUsable(G, ME, mn)) return toast('该随从冷却中');
       sel.minion = sel.minion === mn.uid ? null : mn.uid; sel.spell = null; render();
     });

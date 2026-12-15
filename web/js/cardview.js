@@ -27,6 +27,9 @@ window.CardView = (function () {
     const cds = inst && opts.game && opts.game.phase === 'duel' && !E.minionUsable(opts.game, opts.pid, inst);
     const kwBadges = ((inst ? inst.kw : c.kw) || []).filter(k => !['battlecry', 'deathrattle', 'grow', 'evo'].includes(k))
       .map(k => `<span class="kw">${esc(E.KW_CN[k] || k)}</span>`).join('');
+    const speed = c.type === 'spell' ? (inst && inst.speed ? inst.speed : c.speed) : null;
+    const speedBadge = speed
+      ? `<span class="spd s${speed}" title="法术速度：数字越小越先结算">速${speed} ${esc(E.SPEED_CN[speed] || '')}</span>` : '';
     const eq = inst && inst.equips && inst.equips.length
       ? `<div class="eq">${inst.equips.map(e => `<span title="${esc(e.text)}">${esc(e.name)}</span>`).join('')}</div>` : '';
     return `<div class="card r-${c.rarity} t-${c.type || 'minion'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}">
@@ -37,6 +40,7 @@ window.CardView = (function () {
   <div class="cmeta">
     <span class="tag" style="background:${race ? race.color : '#555'}">${race ? race.name : ''}</span>
     <span class="rar">${E.RARITY_CN[c.rarity] || ''}</span>
+    ${speedBadge}
     ${stars ? `<span class="stars">${stars}</span>` : ''}
     ${wins ? `<span class="wins">${wins}</span>` : ''}
     <span class="ctype">${E.TYPE_CN[c.type || 'minion'] || ''}</span>

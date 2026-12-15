@@ -391,6 +391,105 @@ console.log('· 升级规则');
 }
 
 // 决胜期
+console.log('· 法术速度');
+{
+  // 速度档位：无效化 / 冻结最快，伤害次之，增益居中，治疗再次，攻城 / 资源最慢
+  const byName = n => window.CARDS.find(c => c.name === n);
+  const sp = window.CARDS.filter(c => c.type === 'spell');
+  ok(sp.every(c => c.speed >= 1 && c.speed <= 5), '每张法术都应有 1~5 的速度');
+  const nullify = sp.find(c => c.fx.some(f => f.op === 'nullify'));
+  const siege = sp.find(c => fxs(c).some(f => f.op === 'siege'));
+  function fxs(c) { return c.fx || []; }
+  if (nullify && siege) ok(nullify.speed < siege.speed, '无效化应快于攻城类法术');
+
+  // 同一战场：低速先结算。用两个不同速度的伤害/增益法术验证出手顺序
+  const G = E.newGame({ playerCount: 2, minMinions: 2, allowEmpty: true });
+  for (let i = 0; i < 2; i++) E.setRace(G, i, races[i]);
+  E.startAdventure(G);
+  while (G.phase === 'adventure') {
+    G.players.forEach(p => {
+      const opts = E.currentEvent(G, p.id).options;
+      E.choose(G, p.id, opts.findIndex(o => !o.locked));
+    });
+    E.revealEvent(G); E.nextEvent(G);
+  }
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.towers = []; });
+
+  // 手动放一张快法术和一张慢法术，检查结算日志里快的在前
+  const fast = sp.find(c => c.speed === 1 && c.fx.some(f => f.op === 'freeze'))
+    || sp.find(c => c.speed === 1);
+  const slow = sp.find(c => c.speed === 5 && c.fx.some(f => f.op === 'siege'))
+    || sp.find(c => c.speed === 5);
+  ok(fast && slow && fast.speed < slow.speed, '应能找到一快一慢两张法术');
+  const p0 = G.players[0], p1 = G.players[1];
+  const f0 = E.makeInstance(fast), s1 = E.makeInstance(slow);
+  p0.spells.push(f0); p1.spells.push(s1);
+  const fid = G.duel.fields[0].id;
+  G.duel.picks[fid] = { 0: { spell: f0.uid }, 1: { spell: s1.uid } };
+  const before = G.log.length;
+  E.revealAndResolve(G);
+  const lines = G.log.slice(before).filter(l => l.includes('施放'));
+  ok(lines.length === 2, '两张法术都应施放，实际 ' + lines.length);
+  if (lines.length === 2) {
+    const iFast = lines.findIndex(l => l.includes(fast.name));
+    const iSlow = lines.findIndex(l => l.includes(slow.name));
+    ok(iFast < iSlow, `慢速法术应在快速之后结算（快 ${iFast} / 慢 ${iSlow}）`);
+  }
+}
+
+console.log('· 决斗期抽卡与满员替换');
+{
+  const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startGold: 60 });
+  for (let i = 0; i < 2; i++) E.setRace(G, i, races[i]);
+  E.startAdventure(G);
+  while (G.phase === 'adventure') {
+    G.players.forEach(p => E.choose(G, p.id, E.currentEvent(G, p.id).options.findIndex(o => !o.locked)));
+    E.revealEvent(G); E.nextEvent(G);
+  }
+  G.players.forEach(pp => { pp.towers = []; });
+  E.startDuel(G);
+  const p = G.players[0];
+  ok(p.gold > 0, '决斗期应保留金币');
+
+  // 进入决斗时已保底补满 10 张，所以满员抽卡必须先给替换目标
+  ok(p.minions.length === E.MINION_CAP, '进决斗应已补满 10 张，实际 ' + p.minions.length);
+  const g0 = p.gold;
+  const r2 = E.draw(G, 0, 'minion');
+  ok(!r2.ok && /替换/.test(r2.msg || ''), '满员抽随从应要求指定替换目标');
+  ok(p.gold === g0, '被拒的抽卡不应扣钱');
+
+  // 给了替换目标 → 成功，且总数仍是 10
+  const victim = p.minions[0];
+  const r3 = E.draw(G, 0, 'minion', victim.uid);
+  ok(r3.ok, '指定替换目标后应能抽卡');
+  ok(p.minions.length === E.MINION_CAP, '替换后随从数应仍为 ' + E.MINION_CAP);
+  ok(!p.minions.some(x => x.uid === victim.uid), '被替换的随从应离场');
+  ok(r3.replaced && r3.replaced.uid === victim.uid, '返回值应带被替换者');
+
+  // 非法替换目标（不存在）应被拒
+  const rBad = E.draw(G, 0, 'minion', 'not-a-real-uid');
+  ok(!rBad.ok, '不存在的替换目标应被拒绝');
+
+  // 装备 / 法术池不受随从上限限制
+  const rEq = E.draw(G, 0, 'spell');
+  ok(rEq.ok, '法术池抽卡不应受随从上限限制，实际 ' + (rEq.msg || ''));
+
+  // 已派上场的随从不能当替换目标
+  const onField = p.minions[1];
+  const fid = G.duel.fields.find(f => f.players.includes(0)).id;
+  E.assign(G, 0, fid, onField.uid);
+  const r4 = E.draw(G, 0, 'minion', onField.uid);
+  ok(!r4.ok && /已派出/.test(r4.msg || ''), '已派出的随从不应能当替换目标，实际 ' + (r4.msg || 'ok'));
+
+  // 决斗期升级
+  const fresh = p.minions.find(m => E.upgradeCost(m) !== null);
+  ok(!!fresh, '应还有没升级的随从');
+  const r5 = E.upgrade(G, 0, fresh.uid);
+  ok(r5.ok, '决斗期应能升级随从，实际 ' + (r5.msg || ''));
+  ok(!E.upgrade(G, 0, fresh.uid).ok, '同一随从不能升级两次');
+}
+
 console.log('· 决胜期');
 {
   const G = E.newGame({ playerCount: 3, suddenFrom: 6 });

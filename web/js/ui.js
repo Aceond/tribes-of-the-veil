@@ -12,7 +12,28 @@
   const indexCards = window.CardView.indexCards;
 
   let G = null;
-  let sel = { player: 0, minion: null, spell: null };
+  let sel = { player: 0, minion: null, spell: null, replace: null };
+
+  // 决斗期的抽卡 / 升级入口。随从满 10 张时点「选替换目标」，再点要换掉的随从，然后抽。
+  function duelDrawBar(p, d) {
+    const cost = E.drawCost(G, p);
+    const full = p.minions.length >= E.MINION_CAP;
+    const rep = sel.replace ? p.minions.find(x => x.uid === sel.replace) : null;
+    if (d.revealed) return `<div class="drawbar dim">本小回合已结算，下一个小回合开始前可以继续抽卡。</div>`;
+    return `<div class="drawbar">
+    <span class="lbl">决斗中抽卡（每次 ${cost} 金）</span>
+    <button class="btn primary" data-dd="minion">种族随从</button>
+    <button class="btn primary" data-dd="neutral">中立随从</button>
+    <button class="btn primary" data-dd="equip">装备</button>
+    <button class="btn primary" data-dd="spell">法术</button>
+    ${full
+      ? (sel.replaceMode
+        ? `<span class="hint warn">点下方要替换掉的随从${rep ? `（已选「${esc(rep.name)}」）` : ''}<button class="btn sm" data-dd="none">取消</button></span>`
+        : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-dd="rep">选替换目标</button></span>`)
+      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
+    <span class="hint">保底 ${p.pity}/9</span>
+  </div>`;
+  }
   let setup = { count: 3, races: [null, null, null, null], cfg: {} };
 
   // 逐场揭晓：揭晓后按字母序一场一场亮出来，避免一次全亮
@@ -193,7 +214,7 @@
   <div class="row"><button class="btn" id="btnAddSeat">+ 加一个座位（主持台代操作）</button></div>
   <h3>规则参数</h3>
   ${cfgHTML(cfg)}
-  <div class="warn">⚠ 严格冷却模式下，每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次（每人恒定 3 个战场）。保底 10 张随从刚好卡线，建议调到 18+，或开启「允许空场」。</div>
+  <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员需先指定替换目标）。</div>
   <div class="row end"><button class="btn primary big" id="btnStart" ${allRace ? '' : 'disabled'}>开始对局</button></div>
   ${allRace ? '' : '<div class="hint">所有座位都选好种族后才能开局。</div>'}
 </div>`;
@@ -243,7 +264,7 @@
   </div>
   <h3>规则参数</h3>
   ${cfgHTML(cfg)}
-  <div class="warn">⚠ 严格冷却模式下，每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次（每人恒定 3 个战场）。保底 10 张随从刚好卡线，建议调到 18+，或开启「允许空场」。</div>
+  <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员需先指定替换目标）。</div>
   <div class="row end"><button class="btn primary big" id="btnStart">开始对局</button></div>
 </div>`;
 
@@ -325,6 +346,11 @@
     <button class="btn primary" data-pool="equip">装备</button>
     <button class="btn primary" data-pool="spell">法术</button>
     <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
+    ${p.minions.length >= E.MINION_CAP
+      ? (sel.replaceMode
+        ? `<span class="hint warn">点下方要替换掉的随从${sel.replace ? `（已选「${esc((p.minions.find(x => x.uid === sel.replace) || {}).name || '')}」）` : ''}<button class="btn sm" data-rep="none">取消</button></span>`
+        : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-rep="on">选替换目标</button></span>`)
+      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
   </div>
   <h3>随从（${p.minions.length}）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
@@ -359,7 +385,17 @@
 </div>`;
 
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
-      act('draw', { pid: p.id, pool: b.dataset.pool });
+      const full = p.minions.length >= E.MINION_CAP;
+      const pool = b.dataset.pool;
+      if (full && (pool === 'minion' || pool === 'neutral') && !sel.replace)
+        return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
+      act('draw', { pid: p.id, pool, replaceUid: full ? sel.replace : null });
+      sel.replace = null; sel.replaceMode = false;
+    });
+    m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => {
+      sel.replaceMode = b.dataset.rep === 'on';
+      if (!sel.replaceMode) sel.replace = null;
+      render();
     });
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
@@ -381,6 +417,11 @@
     });
     m.querySelectorAll('.grid:not(.small) .card').forEach(el => el.onclick = () => {
       const uidv = el.dataset.uid;
+      if (sel.replaceMode) {
+        sel.replace = sel.replace === uidv ? null : uidv;
+        render();
+        return;
+      }
       if (sel.spell) {
         const eqUid = sel.spell;
         sel.spell = null;
@@ -470,14 +511,23 @@
     }).join('')}
   </div>
 
-  <h3>待命随从 <small>冷却中的随从置灰；同一小回合不可重复派遣</small></h3>
+  <h3>待命随从 <small>${p.minions.length}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
   <div class="tray">
     ${p.minions.map(mn => {
       const usable = E.minionUsable(G, p.id, mn);
-      return `<div class="tslot ${usable ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}</div>`;
+      const rep = sel.replace === mn.uid;
+      return `<div class="tslot ${usable ? '' : 'cooling'} ${rep ? 'repl' : ''}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid || rep, cls: usable ? '' : 'cooling' })}</div>`;
     }).join('')}
   </div>
-  <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新</small></h3>
+  ${duelDrawBar(p, d)}
+  ${d.revealed ? '' : `<div class="drawbar">
+    <span class="lbl">升级随从（每名限一次）</span>
+    ${p.minions.filter(mn => E.upgradeCost(mn) !== null).length
+      ? p.minions.filter(mn => E.upgradeCost(mn) !== null).map(mn =>
+          `<button class="btn sm ${E.isSkillRarity(mn) ? 'gold' : ''}" data-up="${mn.uid}">${E.isSkillRarity(mn) ? '强化' : '升级'}「${esc(mn.name)}」${E.upgradeCost(mn)}金</button>`).join('')
+      : `<span class="dim">没有可升级的随从</span>`}
+  </div>`}
+  <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
   <div class="tray small">
     ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
   </div>
@@ -489,9 +539,25 @@
   </div>
 </div>`;
 
+    // 决斗期抽卡：满员时必须先选好替换目标
+    m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
+      const pool = b.dataset.dd;
+      if (pool === 'none') { sel.replaceMode = false; sel.replace = null; render(); return; }
+      if (pool === 'rep') { sel.replaceMode = true; sel.minion = null; sel.spell = null; render(); return; }
+      const full = p.minions.length >= E.MINION_CAP;
+      if (full && !sel.replace) return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
+      act('draw', { pid: p.id, pool, replaceUid: full ? sel.replace : null });
+      sel.replace = null; sel.replaceMode = false;
+    });
     m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
       const mn = p.minions.find(x => x.uid === el.dataset.uid);
       if (!mn) return;
+      // 「替换模式」下点击随从 = 选为抽卡替换目标，不参与派遣
+      if (sel.replaceMode) {
+        sel.replace = sel.replace === mn.uid ? null : mn.uid;
+        render();
+        return;
+      }
       if (!E.minionUsable(G, p.id, mn)) return alert('该随从冷却中');
       sel.minion = sel.minion === mn.uid ? null : mn.uid; sel.spell = null; render();
     });
@@ -645,7 +711,7 @@
   胜者对敌方基地造成攻击力伤害（自杀式），随后进入冷却（本大回合不可再用）。<br>
   战吼在战斗前触发，亡语在死亡时触发；成长 / 进化在获胜后结算。</p>
   <h3>冷却</h3>
-  <p>默认「本大回合内不可复用」；可切到「跨 1 个大回合」。严格模式下需把保底随从数提到 18+。</p>
+  <p>默认「本大回合内不可复用」，大回合结束刷新。每人每大回合要派 9 次，10 张随从刚好够。</p>
   <h3>胜负</h3>
   <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。</p>
 </div>`;

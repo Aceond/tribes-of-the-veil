@@ -11,6 +11,9 @@ window.Engine = (function () {
   const UP_ATK = 2, UP_HP = 2;
   const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
   const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
+  const SPEED_CN = { 1: '瞬发', 2: '快速', 3: '中速', 4: '缓速', 5: '蓄力' };
+  // 随从上限：固定 10 张。备战期靠抽卡补到 10，决斗期满员就只能替换。
+  const MINION_CAP = 10;
 
   const KW_CN = {
     first: '先攻', shield: '圣盾', poison: '剧毒', lifesteal: '吸血', rebirth: '复生',
@@ -59,7 +62,11 @@ window.Engine = (function () {
     };
   }
   function makeSpell(card) {
-    return { uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'spell', fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '' };
+    return {
+      uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'spell',
+      fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '',
+      speed: card.speed || 3,
+    };
   }
   function makeEquip(card) {
     return { uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'equip', fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '' };
@@ -314,9 +321,21 @@ window.Engine = (function () {
     return watch ? 1 : g.cfg.drawCost;
   }
 
-  function draw(g, pid, pool) {
+  // 抽卡。决斗期也能抽；随从数已满 10 时，抽到的随从要替换掉指定的旧随从。
+  // replaceUid：要被替换掉的随从 uid（不传则满员时拒抽，除非是中立 / 装备 / 法术池）
+  function draw(g, pid, pool, replaceUid) {
     const p = g.players[pid];
     const cost = drawCost(g, p);
+    const poolIsMinion = pool === 'minion' || pool === 'neutral' || pool === 'any';
+    if (poolIsMinion && p.minions.length >= MINION_CAP) {
+      if (!replaceUid) return { ok: false, msg: `随从已满 ${MINION_CAP} 张，请先选择要替换的随从` };
+      if (!p.minions.some(x => x.uid === replaceUid)) return { ok: false, msg: '要替换的随从不存在' };
+      // 正在战场上的随从不能当替换目标，否则会把已派出的兵抽走
+      if (g.duel && !g.duel.revealed) {
+        const onField = Object.values(g.duel.picks).some(o => o[pid] && o[pid].minion === replaceUid);
+        if (onField) return { ok: false, msg: '该随从本小回合已派出，换一个' };
+      }
+    }
     if (p.freeDraws > 0) p.freeDraws--;
     else if (p.gold >= cost) p.gold -= cost;
     else return { ok: false, msg: '金币不足' };
@@ -331,11 +350,22 @@ window.Engine = (function () {
     if (!card) return { ok: false, msg: '该卡池为空' };
 
     if (['epic', 'legend', 'mythic'].includes(card.rarity)) p.pity = 0; else p.pity++;
+    let replaced = null;
+    if (card.type === 'minion' && p.minions.length >= MINION_CAP) {
+      replaced = p.minions.find(x => x.uid === replaceUid) || null;
+      if (replaced) {
+        // 被替换掉的随从如果带着装备，装备退回装备栏（与出售一致）
+        if (replaced.equips && replaced.equips.length) replaced.equips.forEach(e => p.equips.push(e));
+        p.minions.splice(p.minions.indexOf(replaced), 1);
+      }
+    }
     const inst = pushCard(p, card);
     const watch = p.towers.find(t => t.id === 'watch' && t.uses > 0);
     if (watch) watch.uses--;
-    log(g, `${p.name} 抽到「${card.name}」（${RARITY_CN[card.rarity]}）`, pid);
-    return { ok: true, card: inst };
+    log(g, replaced
+      ? `${p.name} 抽到「${card.name}」，替换掉「${replaced.name}」（${RARITY_CN[card.rarity]}）`
+      : `${p.name} 抽到「${card.name}」（${RARITY_CN[card.rarity]}）`, pid);
+    return { ok: true, card: inst, replaced: replaced ? { uid: replaced.uid, name: replaced.name } : null };
   }
 
   function upgradeCost(m) { return m.level >= 1 ? null : (UPGRADE_COST[m.rarity] || 4); }
@@ -771,16 +801,26 @@ window.Engine = (function () {
           m._owner = pid;
         }
       }
-      // 法术
-      for (const pid of ctx.fieldPlayers) {
-        const p = g.players[pid];
+      // 法术：同战场按速度从低到高依次结算。同速双方一起结算，
+      // 所以「无效化」这类先手牌必须速度更低，才真的抢在对手前面。
+      const casters = ctx.fieldPlayers.map(pid => {
         const pk = d.picks[f.id][pid] || {};
-        if (!pk.spell) continue;
-        const sp = p.spells.find(x => x.uid === pk.spell);
-        if (!sp) continue;
-        log(g, `${p.name} 施放「${sp.name}」`);
-        runSpell(g, sp, p, ctx);
-        sp.cdRound = d.round;   // 不消耗：本大回合锁定，下个大回合刷新
+        const sp = pk.spell ? g.players[pid].spells.find(x => x.uid === pk.spell) : null;
+        return sp ? { pid, sp } : null;
+      }).filter(Boolean).sort((a, b) => (a.sp.speed || 3) - (b.sp.speed || 3));
+      for (let i = 0; i < casters.length;) {
+        const speed = casters[i].sp.speed || 3;
+        let j = i;
+        while (j < casters.length && (casters[j].sp.speed || 3) === speed) j++;
+        for (const c of casters.slice(i, j)) {
+          const p = g.players[c.pid];
+          // 同速对手可能已把这张牌无效化掉
+          if (!p.spells.some(x => x.uid === c.sp.uid)) continue;
+          log(g, `${p.name} 施放「${c.sp.name}」（${SPEED_CN[c.sp.speed] || '中速'}）`);
+          runSpell(g, c.sp, p, ctx);
+          c.sp.cdRound = d.round;   // 不消耗：本大回合锁定，下个大回合刷新
+        }
+        i = j;
       }
       // 战吼
       for (const pid of ctx.fieldPlayers) {
@@ -955,7 +995,7 @@ window.Engine = (function () {
   }
 
   return {
-    RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST,
+    RARITY_CN, TYPE_CN, KW_CN, SPEED_CN, SELL, UPGRADE_COST, MINION_CAP,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,

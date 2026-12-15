@@ -79,12 +79,20 @@
       },
     },
     draw: {
-      phase: 'prep',
-      run(E, G, pid, a) { return E.draw(G, pid, a.pool); },
+      // 备战期和决斗期都能抽卡；决斗期满员要带 replaceUid 指定替换目标
+      phase: null,
+      run(E, G, pid, a) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能抽卡' };
+        return E.draw(G, pid, a.pool, a.replaceUid || null);
+      },
     },
     upgrade: {
-      phase: 'prep',
-      run(E, G, pid, a) { return E.upgrade(G, pid, a.uid); },
+      phase: null,
+      run(E, G, pid, a) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能升级' };
+        if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已结算，下一小回合再操作' };
+        return E.upgrade(G, pid, a.uid);
+      },
     },
     sell: {
       phase: 'prep',

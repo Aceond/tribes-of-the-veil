@@ -153,6 +153,14 @@ small{color:var(--dim);font-weight:400}
 .card .stars{color:var(--gold)}
 .card .wins{color:var(--green)}
 .card .ctype{margin-left:auto;flex-shrink:0;color:#e2e8f8;background:#3a4562;border-radius:3px;padding:0 4px;white-space:nowrap}
+.card .spd{flex-shrink:0;border-radius:3px;padding:0 4px;white-space:nowrap;font-weight:700;color:#101623}
+.card .spd.s1{background:#7ef0ff}
+.card .spd.s2{background:#9bdcff}
+.card .spd.s3{background:#c9c9dd}
+.card .spd.s4{background:#f0c674}
+.card .spd.s5{background:#e08a6a}
+.tray .tslot.repl .card{outline:2px solid #e74c3c;outline-offset:-2px}
+.card.repl{outline:2px solid #e74c3c;outline-offset:-2px}
 .card .atk,.card .hp{
   position:absolute;bottom:22px;width:30px;height:30px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;

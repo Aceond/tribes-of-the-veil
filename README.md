@@ -59,6 +59,7 @@ node tools/build-groups.js    # 校验并生成 web/data/groups.json + docs/事�
 node tools/test-engine.js     # 引擎回归
 node tools/test-server.js     # 联机服务器回归
 node tools/balance-sim.js     # 对局长度模拟
+node tools/export-cards.js    # 导出全部卡牌到 docs/cards/（CSV / Markdown / JSON）
 ```
 
 UI 冒烟需要 playwright-core 与本机 Edge：

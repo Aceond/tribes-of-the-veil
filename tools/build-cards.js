@@ -36,6 +36,26 @@ const KW_COST = {
   grow1_1: 1.5, grow1_2: 1.5, grow2_1: 2, grow2_2: 2,
 };
 
+// 法术速度（1 最快，5 最慢）。同战场按速度从低到高依次结算。
+// 设计原则：能改变结算结果的（无效化 / 冻结）必须先手；伤害次之，先于增益；
+// 增益居中；治疗再次；纯资源型（攻城 / 金币 / 抽牌）最慢，让它们吃不到先手便宜。
+const SPEED_BY_OP = {
+  nullify: 1, freeze: 1,
+  dmg: 2, weak: 2,
+  atk: 3, hp: 3,
+  shield: 3, poison: 3, first: 3, lifesteal: 3, rebirth: 3, wind: 3, tough: 3, guard: 3,
+  heal: 4,
+  siege: 5, gold: 5, draw: 5,
+};
+const SPEED_CN = { 1: '瞬发', 2: '快速', 3: '中速', 4: '缓速', 5: '蓄力' };
+
+function spellSpeed(mods) {
+  const speeds = mods.fx.map(f => SPEED_BY_OP[f.op]).filter(x => x);
+  if (!speeds.length) return 3;
+  // 多效果取最慢的那一项：一张牌不能靠附带一条快效果就整体变快
+  return Math.max(...speeds);
+}
+
 const errors = [];
 const warns = [];
 function err(m) { errors.push(m); }
@@ -200,6 +220,7 @@ for (const race of RACES) {
       }
       if (mods.grow) card.grow = mods.grow;
       if (mods.evo) card.evo = mods.evo;
+      if (sec.type === 'spell') { card.speed = spellSpeed(mods); card.speedCn = SPEED_CN[card.speed]; }
       card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, grow: mods.grow, evo: mods.evo });
       if (extra && extra.tribe) card.tribe = extra.tribe;
       card.art = `assets/cards/${id}.png`;
