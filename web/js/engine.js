@@ -6,7 +6,9 @@ window.Engine = (function () {
 
   const RARITY_W = { common: 60, rare: 25, epic: 10, legend: 4, mythic: 1 };
   const SELL = { common: 1, rare: 2, epic: 3, legend: 5, mythic: 8 };
-  const UPGRADE_COST = [4, 4, 4];
+  // 每名随从一生只能升一次「一级」。传说 / 神话额外强化技能，所以价钱更高。
+  const UPGRADE_COST = { common: 4, rare: 4, epic: 4, legend: 6, mythic: 6 };
+  const UP_ATK = 2, UP_HP = 2;
   const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
   const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
 
@@ -257,8 +259,8 @@ window.Engine = (function () {
           break;
         }
         case 'lvl': {
-          const ms = p.minions.filter(m => m.level < 3);
-          if (ms.length) { const m = pick(ms); upgradeMinion(m, true); out.push(`「${m.name}」升至 ${m.level} 级`); }
+          const ms = p.minions.filter(m => m.level < 1);
+          if (ms.length) { const m = pick(ms); upgradeMinion(m); if (isSkillRarity(m)) upgradeSkill(m); out.push(`「${m.name}」已升级`); }
           break;
         }
         case 'free':
@@ -336,24 +338,84 @@ window.Engine = (function () {
     return { ok: true, card: inst };
   }
 
-  function upgradeCost(m) { return m.level >= 3 ? null : UPGRADE_COST[m.level]; }
+  function upgradeCost(m) { return m.level >= 1 ? null : (UPGRADE_COST[m.rarity] || 4); }
+  function isSkillRarity(m) { return m.rarity === 'legend' || m.rarity === 'mythic'; }
 
-  function upgradeMinion(m, free) {
-    if (m.level >= 3) return false;
-    m.level++; m.atk += 1; m.hp += 1; m.maxHp += 1;
+  // 只升一级。所有稀有度都是 +2/+2；传说 / 神话多付 2 金换技能强化。
+  // 如果给它们减半属性，每金收益只有普通的 1/3，高稀有度随从反而没人愿意升。
+  function upgradeMinion(m) {
+    if (m.level >= 1) return false;
+    m.level = 1;
+    m.atk += UP_ATK; m.hp += UP_HP; m.maxHp += UP_HP;
+    m.upBonus = { a: UP_ATK, h: UP_HP };   // 进化时要把这份升级加成带过去
     return true;
   }
+
+  // 传说 / 神话的技能强化：战吼、亡语、激怒、光环三类都抬一档。
+  // 纯 keyword（先攻 / 圣盾 / 剧毒…）的随从换成等值的先攻 + 坚韧，保证「升了就变强」。
+  function upgradeSkill(m) {
+    const bumpable = ['atk', 'hp', 'heal', 'gold', 'draw', 'free', 'siege', 'dmg', 'weak', 'enrage'];
+    let touched = false;
+    for (const fx of m.fx) {
+      if (!bumpable.includes(fx.op)) continue;
+      fx.n += 1;
+      touched = true;
+    }
+    if (!touched) {
+      // 纯关键字随从：按强度顺位补一个还没有的强力关键字
+      const pickOne = ['shield', 'lifesteal', 'rebirth', 'poison', 'first', 'tough'].find(k => !m.kw.includes(k));
+      if (pickOne) m.kw.push(pickOne);
+    }
+    m.text = skillText(m);
+  }
+
+  // 按当前 fx / kw / grow / evo 重新生成卡面文案。
+  // 不能用全局替换数字 —— 那会把「成长 +2/+2」也改掉，与真实数值对不上。
+  const OP_TEXT = {
+    dmg: n => `对敌方随从造成 ${n} 点伤害`,
+    siege: n => `对敌方基地造成 ${n} 点伤害`,
+    heal: n => `为己方基地恢复 ${n} 点生命`,
+    atk: n => `攻击力 ${n > 0 ? '+' : ''}${n}`,
+    hp: n => `生命 ${n > 0 ? '+' : ''}${n}`,
+    weak: n => `敌方随从攻击力 -${n}`,
+    gold: n => `获得 ${n} 金币`,
+    draw: n => `抽 ${n} 张牌`,
+    enrage: n => `受伤后攻击力 +${n}`,
+    shield: () => '获得圣盾', poison: () => '获得剧毒', first: () => '获得先攻',
+    lifesteal: () => '获得吸血', rebirth: () => '获得复生', wind: () => '获得风怒',
+    tough: () => '获得坚韧', guard: () => '获得护卫',
+    freeze: () => '冻结敌方随从（本场无法攻击）',
+    nullify: () => '无效化敌方本场法术',
+  };
+  function skillText(m) {
+    const parts = [];
+    const grouped = { 战吼: [], 亡语: [] };
+    for (const f of m.fx) {
+      const label = f.trigger === 'battlecry' ? '战吼' : f.trigger === 'deathrattle' ? '亡语' : null;
+      const txt = OP_TEXT[f.op] ? OP_TEXT[f.op](f.n) : null;
+      if (!txt) continue;
+      if (label) grouped[label].push(txt); else parts.push(txt);
+    }
+    for (const k of ['战吼', '亡语']) if (grouped[k].length) parts.push(`${k}：${grouped[k].join('，')}`);
+    const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'sac', 'grow', 'evo'].includes(k));
+    for (const k of simple) parts.push(KW_CN[k] || k);
+    if (m.grow) parts.push(`成长：每获胜一次，永久 +${m.grow.a}/+${m.grow.h}`);
+    if (m.evo) parts.push(`进化：累计获胜 ${m.evo.wins} 场后进化为「${m.evo.to}」`);
+    return parts.join('。') + (parts.length ? '。' : '');
+  }
+
   function upgrade(g, pid, minionUid) {
     const p = g.players[pid];
     const m = p.minions.find(x => x.uid === minionUid);
     if (!m) return { ok: false, msg: '随从不存在' };
     const cost = upgradeCost(m);
-    if (cost === null) return { ok: false, msg: '已满级' };
+    if (cost === null) return { ok: false, msg: '每个随从只能升级一次' };
     if (p.gold < cost) return { ok: false, msg: '金币不足' };
     p.gold -= cost;
     upgradeMinion(m);
-    log(g, `${p.name} 将「${m.name}」升至 ${m.level} 级`, pid);
-    return { ok: true };
+    if (isSkillRarity(m)) upgradeSkill(m);
+    log(g, `${p.name} 将「${m.name}」升级${isSkillRarity(m) ? '，技能同步强化' : ''}（${cost} 金）`, pid);
+    return { ok: true, skill: isSkillRarity(m), cost };
   }
 
   function sell(g, pid, uidStr) {
@@ -845,9 +907,9 @@ window.Engine = (function () {
     if (m.evo && m.wins >= m.evo.wins) {
       const target = byId(m.evo.toId || m.evo.to);
       if (target && target.type === 'minion') {
-        const keepEquips = m.equips, keepLevel = m.level;
+        const keepEquips = m.equips, keepLevel = m.level, up = m.upBonus || { a: 0, h: 0 };
         m.cardId = target.id; m.name = target.name; m.rarity = target.rarity;
-        m.atk = target.atk + keepLevel; m.hp = target.hp + keepLevel; m.maxHp = m.hp;
+        m.atk = target.atk + up.a; m.hp = target.hp + up.h; m.maxHp = m.hp;
         m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(f => ({ ...f }));
         m.grow = target.grow || null; m.evo = target.evo || null; m.text = target.text || '';
         m.equips = keepEquips; m.level = keepLevel; m.wins = 0;
@@ -895,7 +957,7 @@ window.Engine = (function () {
   return {
     RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
-    startPrep, draw, drawCost, upgrade, upgradeCost, sell, equip, unequip, topUpMinions,
+    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, towerById, pick, shuffle, makeInstance, removeCard,
     applyOverrides, applyEffects, checkWinner, log, syncUidSeq,

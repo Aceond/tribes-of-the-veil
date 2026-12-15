@@ -22,7 +22,7 @@ window.CardView = (function () {
     const atk = inst ? inst.atk : c.atk;
     const hp = inst ? inst.hp : c.hp;
     const maxHp = inst ? inst.maxHp : c.hp;
-    const stars = inst && inst.level ? '★'.repeat(inst.level) : '';
+    const stars = inst && inst.level ? (E.isSkillRarity && E.isSkillRarity(inst) ? '✦' : '★') : '';
     const wins = inst && inst.wins ? `胜${inst.wins}` : '';
     const cds = inst && opts.game && opts.game.phase === 'duel' && !E.minionUsable(opts.game, opts.pid, inst);
     const kwBadges = ((inst ? inst.kw : c.kw) || []).filter(k => !['battlecry', 'deathrattle', 'grow', 'evo'].includes(k))

@@ -32,7 +32,14 @@ function sim(n, cfg, prepDraw) {
       let g = 0;
       const pools = prepDraw || ['minion', 'minion', 'neutral', 'equip', 'spell'];
       while (p.gold >= E.drawCost(G, p) && g++ < 40) E.draw(G, p.id, pools[g % pools.length]);
-      p.equips.slice().forEach(e => { const m = p.minions.find(x => x.equips.length < 2); if (m) E.equip(G, p.id, e.uid, m.uid); });
+      p.equips.slice().forEach(e => { const m = p.minions.find(x => x.equips.length < 1); if (m) E.equip(G, p.id, e.uid, m.uid); });
+      // 有钱就把没升过的随从升级（每名随从只升一次）
+      for (let k = 0; k < 3; k++) {
+        const cand = p.minions.filter(m => E.upgradeCost(m) !== null && p.gold >= E.upgradeCost(m));
+        if (!cand.length) break;
+        const best = cand.sort((a, b) => (b.rarity === 'mythic' || b.rarity === 'legend' ? 1 : 0) - (a.rarity === 'mythic' || a.rarity === 'legend' ? 1 : 0))[0];
+        E.upgrade(G, p.id, best.uid);
+      }
     });
     E.startDuel(G);
     let guard = 0;

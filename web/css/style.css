@@ -41,6 +41,9 @@ small{color:var(--dim);font-weight:400}
 .btn.ghost{background:transparent}
 .btn.big{padding:10px 26px;font-size:15px}
 .btn.sm{padding:3px 9px;font-size:12px}
+.btn.gold{background:#6b5312;border-color:#c9a227;color:#ffe9a3}
+.btn.gold:hover:not(:disabled){background:#836617}
+.btn.gold:disabled{opacity:.5}
 
 /* ── 布局 ── */
 .layout{flex:1;display:grid;grid-template-columns:250px 1fr 300px;min-height:0}

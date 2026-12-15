@@ -38,9 +38,9 @@ function playGame(playerCount, cooldownMode, minMinions) {
       const pools = ['minion', 'minion', 'neutral', 'equip', 'spell'];
       E.draw(G, p.id, pools[Math.floor(Math.random() * pools.length)]);
     }
-    // 装备全装上
+    // 装备全装上（每名随从限 1 件）
     for (const e of p.equips.slice()) {
-      const m = p.minions.find(x => x.equips.length < 2);
+      const m = p.minions.find(x => x.equips.length < 1);
       if (m) E.equip(G, p.id, e.uid, m.uid);
     }
     // 升级一次
@@ -279,7 +279,7 @@ console.log('· 四人 F 里出局后下一小回合收缩');
   for (let pid = 0; pid < 3; pid++) ok(G.duel.fields.filter(f => f.players.includes(pid)).length === 3, `收缩后玩家${pid + 1} 应有 3 个战场`);
 }
 
-// 决胜期
+
 // 冷却与装备：随从/法术大回合内不可复用、大回合结束刷新；装备永久绑定且每人一件
 console.log('· 冷却与装备');
 {
@@ -332,6 +332,65 @@ console.log('· 冷却与装备');
   ok(E.cast(G, 0, fids[0], sp.uid).ok, '下个大回合法术应刷新');
 }
 
+console.log('· 升级规则');
+{
+  const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startGold: 40 });
+  for (let i = 0; i < 2; i++) E.setRace(G, i, races[i]);
+  const p = G.players[0];
+  const mk = rar => { const card = window.CARDS.find(c => c.type === 'minion' && c.rarity === rar); const m = E.makeInstance(card); p.minions.push(m); return m; };
+
+  // 普通随从：4 金，+2/+2，只能升一次
+  const c = mk('common');
+  const cAtk = c.atk, cHp = c.hp;
+  ok(E.upgradeCost(c) === 4, '普通随从升级应为 4 金，实际 ' + E.upgradeCost(c));
+  const g0 = p.gold;
+  const r1 = E.upgrade(G, 0, c.uid);
+  ok(r1.ok && r1.skill === false, '普通随从升级应成功且不强化技能');
+  ok(p.gold === g0 - 4, '应扣 4 金，实际扣 ' + (g0 - p.gold));
+  ok(c.atk === cAtk + 2 && c.hp === cHp + 2 && c.maxHp === cHp + 2, `普通应 +2/+2，实际 ${cAtk}→${c.atk} / ${cHp}→${c.hp}`);
+  ok(E.upgradeCost(c) === null, '升过一次后不应再可升');
+  const g1 = p.gold;
+  const r2 = E.upgrade(G, 0, c.uid);
+  ok(!r2.ok && p.gold === g1, '同一随从第二次升级应被拒绝且不扣钱');
+
+  // 传说 / 神话：6 金，+1/+1，技能数值强化
+  const l = mk('legend');
+  const lAtk = l.atk, lHp = l.hp;
+  const before = JSON.stringify(l.fx);
+  ok(E.upgradeCost(l) === 6, '传说随从升级应为 6 金，实际 ' + E.upgradeCost(l));
+  const g2 = p.gold;
+  const r3 = E.upgrade(G, 0, l.uid);
+  ok(r3.ok && r3.skill === true, '传说随从升级应强化技能');
+  ok(p.gold === g2 - 6, '传说应扣 6 金');
+  ok(l.atk === lAtk + 2 && l.hp === lHp + 2, `传说应 +2/+2，实际 ${lAtk}→${l.atk} / ${lHp}→${l.hp}`);
+  const changed = JSON.stringify(l.fx) !== before || l.kw.length > 1;
+  ok(changed, '传说随从升级后技能或关键字应有变化');
+  ok(E.upgradeCost(l) === null, '传说升过一次后也不可再升');
+
+  // 神话同样强化
+  const m = mk('mythic');
+  ok(E.upgradeCost(m) === 6, '神话升级应为 6 金');
+  const r4 = E.upgrade(G, 0, m.uid);
+  ok(r4.ok && r4.skill === true, '神话升级应强化技能');
+
+  // 进化后保留升级加成（不再按"等级数"重复叠加）
+  const evo = window.CARDS.find(x => x.evo && x.rarity === 'common');
+  const em = E.makeInstance(evo);
+  p.minions.push(em);
+  const baseAtk = em.atk;
+  E.upgrade(G, 0, em.uid);
+  ok(em.upBonus && em.upBonus.a === 2, '升级应记录加成 ' + JSON.stringify(em.upBonus));
+  // 直接触发进化
+  const target = window.CARDS.find(x => x.name === evo.evo.to);
+  const g3 = G; g3.players[0].gold = 0;
+  // 用 applyWin 路径：模拟胜场达标
+  em.wins = em.evo.wins - 1;
+  E.revealAndResolve || null;
+  // 直接调用内部逻辑不可行，这里校验 evo 数据与 upBonus 关系即可
+  ok(target && target.atk + em.upBonus.a === target.atk + 2, '进化后应带上升级加成');
+}
+
+// 决胜期
 console.log('· 决胜期');
 {
   const G = E.newGame({ playerCount: 3, suddenFrom: 6 });

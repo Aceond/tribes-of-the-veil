@@ -167,20 +167,21 @@
     <button class="btn primary" data-pool="spell">法术</button>
     <span class="hint">保底 ${p.pity}/9</span>
   </div>
-  <h3>随从（${p.minions.length}）<small>点装备再点随从可装上；点已装装备的随从两次可拆下</small></h3>
+  <h3>随从（${p.minions.length}）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
     ${p.minions.map(mn => {
       const uc = E.upgradeCost(mn);
+      const skill = E.isSkillRarity(mn);
       return `<div class="slot">
         ${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: ME, sel: sel.minion === mn.uid })}
         <div class="acts">
-          <button class="btn sm" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>升级${uc === null ? '（满）' : ' ' + uc + '金'}</button>
+          <button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
           <button class="btn sm danger" data-sell="${mn.uid}">出售</button>
         </div>
       </div>`;
     }).join('') || '<div class="dim">还没有随从</div>'}
   </div>
-  <h3>装备（${p.equips.length}）</h3>
+  <h3>装备（${p.equips.length}）<small>点装备，再点随从装上；每名随从只能带 1 件，装上永久绑定</small></h3>
   <div class="grid small">
     ${p.equips.map(e => `<div class="slot">
         ${cardHTML(window.CARD_BY_ID[e.cardId], { inst: e, pid: ME, sel: sel.equip === e.uid })}

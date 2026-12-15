@@ -326,15 +326,16 @@
     <button class="btn primary" data-pool="spell">法术</button>
     <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
   </div>
-  <h3>随从（${p.minions.length}）<small>卡牌下方只有「升级」「出售」两个操作</small></h3>
+  <h3>随从（${p.minions.length}）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
     ${p.minions.map(mn => {
       const c = window.CARD_BY_ID[mn.cardId];
       const uc = E.upgradeCost(mn);
+      const skill = E.isSkillRarity(mn);
       return `<div class="slot">
         ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid })}
         <div class="acts">
-          <button class="btn sm" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>升级${uc === null ? '（满）' : ' ' + uc + '金'}</button>
+          <button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
           <button class="btn sm danger" data-sell="${mn.uid}">出售</button>
         </div>
       </div>`;
@@ -628,6 +629,7 @@
   <h3>三大阶段</h3>
   <p>① <b>跑团</b>：10 个事件，暗置选择后同时揭晓，结算金币 / 基地生命 / 防御塔 / 卡牌。<br>
   ② <b>备战</b>：2 金抽 1 次（种族随从 / 中立随从 / 装备 / 法术），装备、升级、出售。保底补齐 10 张随从。<br>
+  升级每名随从只能一次：普通到史诗 4 金 +2/+2，传说 / 神话 6 金同样 +2/+2，并强化技能。<br>
   ③ <b>决斗</b>：大回合 = 3 小回合；每小回合每战场必派 1 随从，至多 1 法术。<br>
   随从与法术**同一大回合内不可重复使用**，大回合结束全部刷新（10 张随从 → 每大回合上 9 张不重复的）。<br>
   派遣是暗置的：别人派了什么、派没派，都要等该战场结算才亮出来。</p>
