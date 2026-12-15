@@ -27,9 +27,15 @@ window.CardView = (function () {
     const cds = inst && opts.game && opts.game.phase === 'duel' && !E.minionUsable(opts.game, opts.pid, inst);
     const kwBadges = ((inst ? inst.kw : c.kw) || []).filter(k => !['battlecry', 'deathrattle', 'grow', 'evo'].includes(k))
       .map(k => `<span class="kw">${esc(E.KW_CN[k] || k)}</span>`).join('');
-    const speed = c.type === 'spell' ? (inst && inst.speed ? inst.speed : c.speed) : null;
-    const speedBadge = speed
-      ? `<span class="spd s${speed}" title="法术速度：数字越小越先结算">速${speed} ${esc(E.SPEED_CN[speed] || '')}</span>` : '';
+    const speed = c.type === 'spell' ? (inst && inst.speed != null ? inst.speed : c.speed) : null;
+    // 速度 0~100，越小越快。用色相从青蓝（快）过渡到橙红（慢）表示先后，不再分档。
+    const speedBadge = (speed != null)
+      ? (() => {
+          const t = Math.max(0, Math.min(100, speed)) / 100;
+          const hue = Math.round(185 - 165 * t); // 185° 青 → 20° 橙
+          return `<span class="spd" style="background:hsl(${hue},78%,72%)" title="法术速度：数字越小越先结算，同速同时">速 ${speed}</span>`;
+        })()
+      : '';
     const eq = inst && inst.equips && inst.equips.length
       ? `<div class="eq">${inst.equips.map(e => `<span title="${esc(e.text)}">${esc(e.name)}</span>`).join('')}</div>` : '';
     return `<div class="card r-${c.rarity} t-${c.type || 'minion'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}">

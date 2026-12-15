@@ -36,24 +36,31 @@ const KW_COST = {
   grow1_1: 1.5, grow1_2: 1.5, grow2_1: 2, grow2_2: 2,
 };
 
-// 法术速度（1 最快，5 最慢）。同战场按速度从低到高依次结算。
-// 设计原则：能改变结算结果的（无效化 / 冻结）必须先手；伤害次之，先于增益；
-// 增益居中；治疗再次；纯资源型（攻城 / 金币 / 抽牌）最慢，让它们吃不到先手便宜。
-const SPEED_BY_OP = {
-  nullify: 1, freeze: 1,
-  dmg: 2, weak: 2,
-  atk: 3, hp: 3,
-  shield: 3, poison: 3, first: 3, lifesteal: 3, rebirth: 3, wind: 3, tough: 3, guard: 3,
-  heal: 4,
-  siege: 5, gold: 5, draw: 5,
+// 法术速度（0~100，数字越小越先结算）。同战场按速度从低到高依次出手；同速则同时结算。
+// 设计原则：能改变结算结果的（无效化 / 冻结）必须先手；伤害次之，先削再打；
+// 增益居中；治疗再次；纯资源型（攻城 / 金币 / 抽牌）最慢，让它们拿不到先手便宜。
+// 同一类效果里数值越大越慢（强势效果需要更久准备），所以速度 = 基础值 + 强度偏移。
+const SPEED_BASE = {
+  nullify: 0, freeze: 10,
+  dmg: 20, weak: 38,
+  atk: 45, hp: 47,
+  shield: 50, first: 50, poison: 50, lifesteal: 50, rebirth: 50, wind: 50, tough: 50, guard: 50,
+  heal: 62,
+  siege: 78, gold: 90, draw: 94,
 };
-const SPEED_CN = { 1: '瞬发', 2: '快速', 3: '中速', 4: '缓速', 5: '蓄力' };
+// 数值型效果的强度偏移：每多 1 点强度，往后挪几格
+const SPEED_PER_POWER = { dmg: 4, heal: 3, siege: 3, atk: 2, hp: 2, gold: 2 };
 
 function spellSpeed(mods) {
-  const speeds = mods.fx.map(f => SPEED_BY_OP[f.op]).filter(x => x);
-  if (!speeds.length) return 3;
-  // 多效果取最慢的那一项：一张牌不能靠附带一条快效果就整体变快
-  return Math.max(...speeds);
+  const speeds = mods.fx.map(f => {
+    const base = SPEED_BASE[f.op];
+    if (base === undefined) return null;
+    const per = SPEED_PER_POWER[f.op] || 0;
+    return base + Math.max(0, (f.n || 1) - 1) * per;
+  }).filter(x => x !== null && x !== undefined);
+  if (!speeds.length) return 50;
+  // 多效果取最慢的那一项：一张牌不能靠附带一条快效果就整体提速
+  return Math.min(100, Math.max(0, Math.max(...speeds)));
 }
 
 const errors = [];
@@ -220,7 +227,7 @@ for (const race of RACES) {
       }
       if (mods.grow) card.grow = mods.grow;
       if (mods.evo) card.evo = mods.evo;
-      if (sec.type === 'spell') { card.speed = spellSpeed(mods); card.speedCn = SPEED_CN[card.speed]; }
+      if (sec.type === 'spell') card.speed = spellSpeed(mods);
       card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, grow: mods.grow, evo: mods.evo });
       if (extra && extra.tribe) card.tribe = extra.tribe;
       card.art = `assets/cards/${id}.png`;

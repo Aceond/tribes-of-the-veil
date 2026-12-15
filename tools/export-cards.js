@@ -18,7 +18,6 @@ races.forEach(r => { raceName[r.id] = r.name; });
 
 const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
 const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
-const SPEED_CN = { 1: '瞬发', 2: '快速', 3: '中速', 4: '缓速', 5: '蓄力' };
 const KW_CN = {
   first: '先攻', shield: '圣盾', poison: '剧毒', lifesteal: '吸血', rebirth: '复生',
   tough: '坚韧', wind: '风怒', guard: '护卫', enrage: '激怒', sac: '献祭', grow: '成长', evo: '进化',
@@ -46,13 +45,13 @@ function upgradeNote(c) {
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- cards-all.csv ----------
-const HEAD = ['卡牌ID', '名称', '种族', '类型', '稀有度', '攻击力', '生命值', '法术速度', '速度档', '关键字', '效果文本', '升级'];
+const HEAD = ['卡牌ID', '名称', '种族', '类型', '稀有度', '攻击力', '生命值', '法术速度', '关键字', '效果文本', '升级'];
 const rowsAll = [HEAD];
 for (const c of cards) {
   rowsAll.push([
     c.id, c.name, raceName[c.race] || c.race, TYPE_CN[c.type] || c.type, RARITY_CN[c.rarity] || c.rarity,
     c.type === 'minion' ? c.atk : '', c.type === 'minion' ? c.hp : '',
-    c.type === 'spell' ? c.speed : '', c.type === 'spell' ? (SPEED_CN[c.speed] || '') : '',
+    c.type === 'spell' ? c.speed : '',
     keywords(c), c.text || '', upgradeNote(c),
   ]);
 }
@@ -60,16 +59,16 @@ fs.writeFileSync(path.join(OUT, 'cards-all.csv'), '\uFEFF' + toCSV(rowsAll), 'ut
 
 // ---------- cards-spells.csv ----------
 const spells = cards.filter(c => c.type === 'spell').sort((a, b) => (a.speed - b.speed) || a.race.localeCompare(b.race));
-const rowsSpell = [['速度', '速度档', '卡牌ID', '名称', '种族', '稀有度', '效果文本']];
+const rowsSpell = [['速度', '卡牌ID', '名称', '种族', '稀有度', '效果文本']];
 for (const c of spells) {
-  rowsSpell.push([c.speed, SPEED_CN[c.speed] || '', c.id, c.name, raceName[c.race] || c.race, RARITY_CN[c.rarity] || c.rarity, c.text || '']);
+  rowsSpell.push([c.speed, c.id, c.name, raceName[c.race] || c.race, RARITY_CN[c.rarity] || c.rarity, c.text || '']);
 }
 fs.writeFileSync(path.join(OUT, 'cards-spells.csv'), '\uFEFF' + toCSV(rowsSpell), 'utf8');
 
 // ---------- cards.json（便于后续程序处理）----------
 fs.writeFileSync(path.join(OUT, 'cards-export.json'), JSON.stringify(cards.map(c => ({
   ...c, raceName: raceName[c.race] || c.race, typeName: TYPE_CN[c.type] || c.type,
-  rarityName: RARITY_CN[c.rarity] || c.rarity, speedName: c.type === 'spell' ? SPEED_CN[c.speed] : undefined,
+  rarityName: RARITY_CN[c.rarity] || c.rarity,
 })), null, 2), 'utf8');
 
 // ---------- cards.md ----------
@@ -96,7 +95,7 @@ for (const rid of order) {
   md += `## ${raceName[rid] || rid}（${list.length}）\n\n`;
   const groups = [
     ['随从', list.filter(c => c.type === 'minion'), c => `${c.atk}/${c.hp}`],
-    ['法术', list.filter(c => c.type === 'spell'), c => `${SPEED_CN[c.speed] || ''}（${c.speed}）`],
+    ['法术', list.filter(c => c.type === 'spell'), c => `速 ${c.speed}`],
     ['装备', list.filter(c => c.type === 'equip'), () => '—'],
   ];
   for (const [label, arr, col] of groups) {
@@ -122,6 +121,5 @@ console.log(`  cards-all.csv     ${cards.length} 行`);
 console.log(`  cards-spells.csv  ${spells.length} 行（按速度排序）`);
 console.log(`  cards-export.json ${cards.length} 条`);
 console.log(`  cards.md          ${cards.length} 张，按 ${order.length} 个种族分组`);
-const bySpeed = {};
-spells.forEach(c => { bySpeed[c.speed] = (bySpeed[c.speed] || 0) + 1; });
-console.log('  法术速度分布：' + [1, 2, 3, 4, 5].map(k => `${SPEED_CN[k]}(${k}) ${bySpeed[k] || 0}`).join(' · '));
+const speeds = spells.map(c => c.speed).sort((a, b) => a - b);
+console.log(`  法术速度范围：${speeds[0]} ~ ${speeds[speeds.length - 1]}（中位 ${speeds[Math.floor(speeds.length / 2)]}）`);

@@ -2220,14 +2220,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/orc_s001.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s002",
@@ -2246,14 +2244,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/orc_s002.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s003",
@@ -2272,14 +2268,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/orc_s003.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s004",
@@ -2298,14 +2292,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/orc_s004.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s005",
@@ -2324,14 +2316,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/orc_s005.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s006",
@@ -2350,14 +2340,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/orc_s006.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s007",
@@ -2376,14 +2364,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/orc_s007.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s008",
@@ -2402,14 +2388,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/orc_s008.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s009",
@@ -2428,14 +2412,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得先攻。",
     "art": "assets/cards/orc_s009.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s010",
@@ -2454,14 +2436,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/orc_s010.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s011",
@@ -2480,14 +2460,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 78,
     "text": "对敌方基地造成 1 点伤害。",
     "art": "assets/cards/orc_s011.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s012",
@@ -2506,14 +2484,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/orc_s012.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "orc_s013",
@@ -2532,14 +2508,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/orc_s013.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s014",
@@ -2558,14 +2532,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/orc_s014.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s015",
@@ -2584,14 +2556,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/orc_s015.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s016",
@@ -2610,14 +2580,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/orc_s016.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s017",
@@ -2636,14 +2604,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/orc_s017.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s018",
@@ -2662,14 +2628,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/orc_s018.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s019",
@@ -2688,14 +2652,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/orc_s019.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s020",
@@ -2714,14 +2676,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/orc_s020.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s021",
@@ -2740,14 +2700,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/orc_s021.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "orc_s022",
@@ -2771,14 +2729,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得先攻。",
     "art": "assets/cards/orc_s022.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "orc_s023",
@@ -2797,14 +2753,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/orc_s023.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "orc_s024",
@@ -2823,14 +2777,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/orc_s024.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "orc_s025",
@@ -2849,14 +2801,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/orc_s025.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "orc_s026",
@@ -2875,14 +2825,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/orc_s026.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "orc_s027",
@@ -2906,14 +2854,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得圣盾。",
     "art": "assets/cards/orc_s027.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "orc_s028",
@@ -2937,14 +2883,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得风怒。",
     "art": "assets/cards/orc_s028.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "orc_s029",
@@ -2968,14 +2912,12 @@
         "n": 4
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 71,
     "text": "获得复生。为己方基地恢复 4 点生命。",
     "art": "assets/cards/orc_s029.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "缓速"
+    "rarityName": "传说"
   },
   {
     "id": "orc_s030",
@@ -2994,14 +2936,12 @@
         "n": 6
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。",
     "art": "assets/cards/orc_s030.png",
     "raceName": "兽族",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "orc_e001",
@@ -5940,14 +5880,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/human_s001.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s002",
@@ -5966,14 +5904,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/human_s002.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s003",
@@ -5992,14 +5928,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/human_s003.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s004",
@@ -6018,14 +5952,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/human_s004.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s005",
@@ -6044,14 +5976,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/human_s005.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s006",
@@ -6070,14 +6000,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得先攻。",
     "art": "assets/cards/human_s006.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s007",
@@ -6096,14 +6024,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/human_s007.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s008",
@@ -6122,14 +6048,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/human_s008.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "human_s009",
@@ -6148,14 +6072,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/human_s009.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s010",
@@ -6179,14 +6101,12 @@
         "n": 1
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 65,
     "text": "为己方基地恢复 2 点生命。对敌方随从造成 1 点伤害。",
     "art": "assets/cards/human_s010.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "human_s011",
@@ -6205,14 +6125,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/human_s011.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "human_s012",
@@ -6231,14 +6149,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/human_s012.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "human_s013",
@@ -6257,14 +6173,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/human_s013.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s014",
@@ -6283,14 +6197,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/human_s014.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s015",
@@ -6314,14 +6226,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。获得坚韧。",
     "art": "assets/cards/human_s015.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s016",
@@ -6340,14 +6250,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/human_s016.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s017",
@@ -6366,14 +6274,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/human_s017.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s018",
@@ -6392,14 +6298,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/human_s018.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s019",
@@ -6418,14 +6322,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/human_s019.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s020",
@@ -6444,14 +6346,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/human_s020.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "瞬发"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s021",
@@ -6470,14 +6370,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 2 张牌。",
     "art": "assets/cards/human_s021.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "human_s022",
@@ -6496,14 +6394,12 @@
         "n": 5
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 74,
     "text": "为己方基地恢复 5 点生命。",
     "art": "assets/cards/human_s022.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "human_s023",
@@ -6522,14 +6418,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/human_s023.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "human_s024",
@@ -6553,14 +6447,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "对敌方随从造成 4 点伤害。为己方基地恢复 3 点生命。",
     "art": "assets/cards/human_s024.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "human_s025",
@@ -6584,14 +6476,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/human_s025.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "human_s026",
@@ -6615,14 +6505,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得圣盾。",
     "art": "assets/cards/human_s026.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "human_s027",
@@ -6641,14 +6529,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/human_s027.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "human_s028",
@@ -6672,14 +6558,12 @@
         "n": 1
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 77,
     "text": "为己方基地恢复 6 点生命。获得圣盾。",
     "art": "assets/cards/human_s028.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "缓速"
+    "rarityName": "传说"
   },
   {
     "id": "human_s029",
@@ -6703,14 +6587,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/human_s029.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "human_s030",
@@ -6739,14 +6621,12 @@
         "n": 4
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 71,
     "text": "攻击力 +4。获得圣盾。为己方基地恢复 4 点生命。",
     "art": "assets/cards/human_s030.png",
     "raceName": "人族",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "缓速"
+    "rarityName": "神话"
   },
   {
     "id": "human_e001",
@@ -9646,14 +9526,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/undead_s001.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s002",
@@ -9672,14 +9550,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/undead_s002.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s003",
@@ -9698,14 +9574,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/undead_s003.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s004",
@@ -9724,14 +9598,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/undead_s004.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s005",
@@ -9750,14 +9622,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/undead_s005.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s006",
@@ -9776,14 +9646,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/undead_s006.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s007",
@@ -9802,14 +9670,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 78,
     "text": "对敌方基地造成 1 点伤害。",
     "art": "assets/cards/undead_s007.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s008",
@@ -9828,14 +9694,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/undead_s008.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s009",
@@ -9854,14 +9718,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/undead_s009.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s010",
@@ -9880,14 +9742,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/undead_s010.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s011",
@@ -9906,14 +9766,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/undead_s011.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s012",
@@ -9932,14 +9790,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/undead_s012.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "undead_s013",
@@ -9958,14 +9814,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/undead_s013.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s014",
@@ -9984,14 +9838,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/undead_s014.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s015",
@@ -10010,14 +9862,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/undead_s015.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s016",
@@ -10041,14 +9891,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "获得吸血。为己方基地恢复 3 点生命。",
     "art": "assets/cards/undead_s016.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s017",
@@ -10067,14 +9915,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/undead_s017.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s018",
@@ -10093,14 +9939,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/undead_s018.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s019",
@@ -10119,14 +9963,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/undead_s019.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s020",
@@ -10145,14 +9987,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/undead_s020.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s021",
@@ -10171,14 +10011,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/undead_s021.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "undead_s022",
@@ -10202,14 +10040,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得剧毒。",
     "art": "assets/cards/undead_s022.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "undead_s023",
@@ -10233,14 +10069,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "对敌方随从造成 4 点伤害。获得吸血。",
     "art": "assets/cards/undead_s023.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "undead_s024",
@@ -10259,14 +10093,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/undead_s024.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "undead_s025",
@@ -10285,14 +10117,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/undead_s025.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "undead_s026",
@@ -10316,14 +10146,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/undead_s026.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "undead_s027",
@@ -10347,14 +10175,12 @@
         "n": 4
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 71,
     "text": "获得复生。为己方基地恢复 4 点生命。",
     "art": "assets/cards/undead_s027.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "undead_s028",
@@ -10378,14 +10204,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/undead_s028.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "undead_s029",
@@ -10414,14 +10238,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。攻击力 +3。获得风怒。",
     "art": "assets/cards/undead_s029.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "undead_s030",
@@ -10445,14 +10267,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。获得剧毒。",
     "art": "assets/cards/undead_s030.png",
     "raceName": "亡灵",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "undead_e001",
@@ -13365,14 +13185,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/elf_s001.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s002",
@@ -13391,14 +13209,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/elf_s002.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s003",
@@ -13417,14 +13233,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/elf_s003.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s004",
@@ -13443,14 +13257,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/elf_s004.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s005",
@@ -13469,14 +13281,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/elf_s005.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s006",
@@ -13495,14 +13305,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/elf_s006.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s007",
@@ -13521,14 +13329,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/elf_s007.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s008",
@@ -13547,14 +13353,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/elf_s008.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s009",
@@ -13573,14 +13377,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/elf_s009.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s010",
@@ -13599,14 +13401,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/elf_s010.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s011",
@@ -13625,14 +13425,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/elf_s011.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s012",
@@ -13651,14 +13449,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/elf_s012.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "elf_s013",
@@ -13677,14 +13473,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/elf_s013.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s014",
@@ -13703,14 +13497,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/elf_s014.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s015",
@@ -13729,14 +13521,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/elf_s015.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s016",
@@ -13755,14 +13545,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/elf_s016.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s017",
@@ -13781,14 +13569,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/elf_s017.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s018",
@@ -13807,14 +13593,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/elf_s018.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s019",
@@ -13838,14 +13622,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。获得吸血。",
     "art": "assets/cards/elf_s019.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s020",
@@ -13864,14 +13646,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得先攻。",
     "art": "assets/cards/elf_s020.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s021",
@@ -13890,14 +13670,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/elf_s021.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elf_s022",
@@ -13916,14 +13694,12 @@
         "n": 5
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 74,
     "text": "为己方基地恢复 5 点生命。",
     "art": "assets/cards/elf_s022.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "elf_s023",
@@ -13942,14 +13718,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/elf_s023.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "elf_s024",
@@ -13973,14 +13747,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "对敌方随从造成 4 点伤害。为己方基地恢复 3 点生命。",
     "art": "assets/cards/elf_s024.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "elf_s025",
@@ -14004,14 +13776,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/elf_s025.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "elf_s026",
@@ -14035,14 +13805,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得先攻。",
     "art": "assets/cards/elf_s026.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "elf_s027",
@@ -14061,14 +13829,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/elf_s027.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "elf_s028",
@@ -14092,14 +13858,12 @@
         "n": 1
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 77,
     "text": "为己方基地恢复 6 点生命。获得圣盾。",
     "art": "assets/cards/elf_s028.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "缓速"
+    "rarityName": "传说"
   },
   {
     "id": "elf_s029",
@@ -14123,14 +13887,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/elf_s029.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "elf_s030",
@@ -14159,14 +13921,12 @@
         "n": 4
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 71,
     "text": "攻击力 +4。获得风怒。为己方基地恢复 4 点生命。",
     "art": "assets/cards/elf_s030.png",
     "raceName": "精灵",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "缓速"
+    "rarityName": "神话"
   },
   {
     "id": "elf_e001",
@@ -17064,14 +16824,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/naga_s001.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s002",
@@ -17090,14 +16848,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/naga_s002.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s003",
@@ -17116,14 +16872,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/naga_s003.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s004",
@@ -17142,14 +16896,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/naga_s004.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s005",
@@ -17168,14 +16920,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/naga_s005.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s006",
@@ -17194,14 +16944,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/naga_s006.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s007",
@@ -17220,14 +16968,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/naga_s007.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s008",
@@ -17246,14 +16992,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/naga_s008.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s009",
@@ -17272,14 +17016,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得先攻。",
     "art": "assets/cards/naga_s009.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s010",
@@ -17298,14 +17040,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/naga_s010.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s011",
@@ -17324,14 +17064,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/naga_s011.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s012",
@@ -17350,14 +17088,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/naga_s012.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "naga_s013",
@@ -17376,14 +17112,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/naga_s013.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s014",
@@ -17402,14 +17136,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/naga_s014.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s015",
@@ -17428,14 +17160,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/naga_s015.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s016",
@@ -17459,14 +17189,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/naga_s016.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s017",
@@ -17485,14 +17213,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/naga_s017.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s018",
@@ -17511,14 +17237,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/naga_s018.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s019",
@@ -17537,14 +17261,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/naga_s019.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s020",
@@ -17563,14 +17285,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/naga_s020.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s021",
@@ -17589,14 +17309,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/naga_s021.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "naga_s022",
@@ -17615,14 +17333,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/naga_s022.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "naga_s023",
@@ -17641,14 +17357,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/naga_s023.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "naga_s024",
@@ -17672,14 +17386,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "对敌方随从造成 4 点伤害。为己方基地恢复 3 点生命。",
     "art": "assets/cards/naga_s024.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "naga_s025",
@@ -17703,14 +17415,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/naga_s025.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "naga_s026",
@@ -17734,14 +17444,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得风怒。",
     "art": "assets/cards/naga_s026.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "naga_s027",
@@ -17765,14 +17473,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "冻结敌方随从（本场无法攻击）。攻击力 +3。",
     "art": "assets/cards/naga_s027.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "naga_s028",
@@ -17796,14 +17502,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/naga_s028.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "naga_s029",
@@ -17827,14 +17531,12 @@
         "n": 1
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 77,
     "text": "为己方基地恢复 6 点生命。获得风怒。",
     "art": "assets/cards/naga_s029.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "缓速"
+    "rarityName": "传说"
   },
   {
     "id": "naga_s030",
@@ -17858,14 +17560,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。获得风怒。",
     "art": "assets/cards/naga_s030.png",
     "raceName": "娜迦",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "naga_e001",
@@ -20743,14 +20443,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/dragon_s001.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s002",
@@ -20769,14 +20467,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 78,
     "text": "对敌方基地造成 1 点伤害。",
     "art": "assets/cards/dragon_s002.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s003",
@@ -20795,14 +20491,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/dragon_s003.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s004",
@@ -20821,14 +20515,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/dragon_s004.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s005",
@@ -20847,14 +20539,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/dragon_s005.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s006",
@@ -20873,14 +20563,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/dragon_s006.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s007",
@@ -20899,14 +20587,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/dragon_s007.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s008",
@@ -20925,14 +20611,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/dragon_s008.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s009",
@@ -20951,14 +20635,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/dragon_s009.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s010",
@@ -20977,14 +20659,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/dragon_s010.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s011",
@@ -21003,14 +20683,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/dragon_s011.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s012",
@@ -21029,14 +20707,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/dragon_s012.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "dragon_s013",
@@ -21055,14 +20731,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/dragon_s013.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s014",
@@ -21081,14 +20755,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/dragon_s014.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s015",
@@ -21107,14 +20779,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/dragon_s015.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s016",
@@ -21133,14 +20803,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "生命 +3。",
     "art": "assets/cards/dragon_s016.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s017",
@@ -21159,14 +20827,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/dragon_s017.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s018",
@@ -21185,14 +20851,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/dragon_s018.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s019",
@@ -21211,14 +20875,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/dragon_s019.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s020",
@@ -21242,14 +20904,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/dragon_s020.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s021",
@@ -21268,14 +20928,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/dragon_s021.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dragon_s022",
@@ -21299,14 +20957,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 4 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/dragon_s022.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "dragon_s023",
@@ -21330,14 +20986,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得风怒。",
     "art": "assets/cards/dragon_s023.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "dragon_s024",
@@ -21356,14 +21010,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/dragon_s024.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "dragon_s025",
@@ -21387,14 +21039,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。获得坚韧。",
     "art": "assets/cards/dragon_s025.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "dragon_s026",
@@ -21418,14 +21068,12 @@
         "n": 4
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 71,
     "text": "获得复生。为己方基地恢复 4 点生命。",
     "art": "assets/cards/dragon_s026.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "dragon_s027",
@@ -21449,14 +21097,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得先攻。",
     "art": "assets/cards/dragon_s027.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "dragon_s028",
@@ -21480,14 +21126,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/dragon_s028.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "dragon_s029",
@@ -21511,14 +21155,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得风怒。",
     "art": "assets/cards/dragon_s029.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "dragon_s030",
@@ -21542,14 +21184,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。对敌方随从造成 4 点伤害。",
     "art": "assets/cards/dragon_s030.png",
     "raceName": "巨龙",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "dragon_e001",
@@ -24474,14 +24114,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/demon_s001.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s002",
@@ -24500,14 +24138,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 78,
     "text": "对敌方基地造成 1 点伤害。",
     "art": "assets/cards/demon_s002.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s003",
@@ -24526,14 +24162,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/demon_s003.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s004",
@@ -24552,14 +24186,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/demon_s004.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s005",
@@ -24578,14 +24210,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/demon_s005.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s006",
@@ -24604,14 +24234,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/demon_s006.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s007",
@@ -24630,14 +24258,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/demon_s007.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s008",
@@ -24656,14 +24282,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/demon_s008.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s009",
@@ -24682,14 +24306,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/demon_s009.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s010",
@@ -24708,14 +24330,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/demon_s010.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s011",
@@ -24734,14 +24354,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/demon_s011.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s012",
@@ -24760,14 +24378,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/demon_s012.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "demon_s013",
@@ -24786,14 +24402,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/demon_s013.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s014",
@@ -24812,14 +24426,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/demon_s014.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s015",
@@ -24838,14 +24450,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/demon_s015.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s016",
@@ -24864,14 +24474,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "生命 +3。",
     "art": "assets/cards/demon_s016.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s017",
@@ -24895,14 +24503,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "获得吸血。为己方基地恢复 3 点生命。",
     "art": "assets/cards/demon_s017.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s018",
@@ -24921,14 +24527,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/demon_s018.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s019",
@@ -24947,14 +24551,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/demon_s019.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s020",
@@ -24978,14 +24580,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/demon_s020.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s021",
@@ -25004,14 +24604,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/demon_s021.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "demon_s022",
@@ -25035,14 +24633,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 4 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/demon_s022.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "demon_s023",
@@ -25066,14 +24662,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得风怒。",
     "art": "assets/cards/demon_s023.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "demon_s024",
@@ -25092,14 +24686,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/demon_s024.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "demon_s025",
@@ -25123,14 +24715,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/demon_s025.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "demon_s026",
@@ -25149,14 +24739,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/demon_s026.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "demon_s027",
@@ -25180,14 +24768,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得吸血。",
     "art": "assets/cards/demon_s027.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "demon_s028",
@@ -25211,14 +24797,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/demon_s028.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "demon_s029",
@@ -25242,14 +24826,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得风怒。",
     "art": "assets/cards/demon_s029.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "demon_s030",
@@ -25273,14 +24855,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。对敌方随从造成 4 点伤害。",
     "art": "assets/cards/demon_s030.png",
     "raceName": "恶魔",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "demon_e001",
@@ -28212,14 +27792,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/troll_s001.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s002",
@@ -28238,14 +27816,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/troll_s002.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s003",
@@ -28264,14 +27840,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/troll_s003.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s004",
@@ -28290,14 +27864,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/troll_s004.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s005",
@@ -28316,14 +27888,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得先攻。",
     "art": "assets/cards/troll_s005.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s006",
@@ -28342,14 +27912,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/troll_s006.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s007",
@@ -28368,14 +27936,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/troll_s007.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s008",
@@ -28394,14 +27960,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/troll_s008.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s009",
@@ -28420,14 +27984,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/troll_s009.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s010",
@@ -28446,14 +28008,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/troll_s010.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s011",
@@ -28472,14 +28032,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/troll_s011.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s012",
@@ -28498,14 +28056,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/troll_s012.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "troll_s013",
@@ -28524,14 +28080,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/troll_s013.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s014",
@@ -28550,14 +28104,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/troll_s014.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s015",
@@ -28576,14 +28128,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/troll_s015.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s016",
@@ -28602,14 +28152,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/troll_s016.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s017",
@@ -28628,14 +28176,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方基地造成 2 点伤害。",
     "art": "assets/cards/troll_s017.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s018",
@@ -28654,14 +28200,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/troll_s018.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s019",
@@ -28680,14 +28224,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/troll_s019.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s020",
@@ -28711,14 +28253,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/troll_s020.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s021",
@@ -28737,14 +28277,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/troll_s021.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "troll_s022",
@@ -28768,14 +28306,12 @@
         "n": 1
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 74,
     "text": "为己方基地恢复 5 点生命。获得复生。",
     "art": "assets/cards/troll_s022.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "troll_s023",
@@ -28794,14 +28330,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/troll_s023.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "troll_s024",
@@ -28825,14 +28359,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "对敌方随从造成 4 点伤害。为己方基地恢复 3 点生命。",
     "art": "assets/cards/troll_s024.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "缓速"
+    "rarityName": "史诗"
   },
   {
     "id": "troll_s025",
@@ -28856,14 +28388,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/troll_s025.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "troll_s026",
@@ -28887,14 +28417,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得风怒。",
     "art": "assets/cards/troll_s026.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "troll_s027",
@@ -28913,14 +28441,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/troll_s027.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "troll_s028",
@@ -28944,14 +28470,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/troll_s028.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "troll_s029",
@@ -28975,14 +28499,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得风怒。",
     "art": "assets/cards/troll_s029.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "troll_s030",
@@ -29006,14 +28528,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。攻击力 +3。",
     "art": "assets/cards/troll_s030.png",
     "raceName": "巨魔",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "troll_e001",
@@ -31929,14 +31449,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/dwarf_s001.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s002",
@@ -31955,14 +31473,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/dwarf_s002.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s003",
@@ -31981,14 +31497,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/dwarf_s003.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s004",
@@ -32007,14 +31521,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/dwarf_s004.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s005",
@@ -32033,14 +31545,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 78,
     "text": "对敌方基地造成 1 点伤害。",
     "art": "assets/cards/dwarf_s005.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s006",
@@ -32059,14 +31569,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/dwarf_s006.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s007",
@@ -32085,14 +31593,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/dwarf_s007.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s008",
@@ -32111,14 +31617,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/dwarf_s008.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s009",
@@ -32137,14 +31641,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/dwarf_s009.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s010",
@@ -32163,14 +31665,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/dwarf_s010.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s011",
@@ -32189,14 +31689,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/dwarf_s011.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s012",
@@ -32215,14 +31713,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/dwarf_s012.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "dwarf_s013",
@@ -32241,14 +31737,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/dwarf_s013.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s014",
@@ -32267,14 +31761,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/dwarf_s014.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s015",
@@ -32293,14 +31785,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/dwarf_s015.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s016",
@@ -32319,14 +31809,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/dwarf_s016.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s017",
@@ -32345,14 +31833,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/dwarf_s017.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s018",
@@ -32371,14 +31857,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/dwarf_s018.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s019",
@@ -32397,14 +31881,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/dwarf_s019.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s020",
@@ -32428,14 +31910,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/dwarf_s020.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s021",
@@ -32454,14 +31934,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/dwarf_s021.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "dwarf_s022",
@@ -32485,14 +31963,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 4 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/dwarf_s022.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "dwarf_s023",
@@ -32516,14 +31992,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得坚韧。",
     "art": "assets/cards/dwarf_s023.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "dwarf_s024",
@@ -32542,14 +32016,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/dwarf_s024.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "dwarf_s025",
@@ -32573,14 +32045,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/dwarf_s025.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "dwarf_s026",
@@ -32604,14 +32074,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得圣盾。",
     "art": "assets/cards/dwarf_s026.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "dwarf_s027",
@@ -32630,14 +32098,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/dwarf_s027.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "dwarf_s028",
@@ -32661,14 +32127,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/dwarf_s028.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "dwarf_s029",
@@ -32692,14 +32156,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得坚韧。",
     "art": "assets/cards/dwarf_s029.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "dwarf_s030",
@@ -32723,14 +32185,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。对敌方随从造成 4 点伤害。",
     "art": "assets/cards/dwarf_s030.png",
     "raceName": "矮人",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "dwarf_e001",
@@ -35658,14 +35118,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/elemental_s001.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s002",
@@ -35684,14 +35142,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/elemental_s002.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s003",
@@ -35710,14 +35166,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/elemental_s003.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s004",
@@ -35736,14 +35190,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/elemental_s004.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s005",
@@ -35762,14 +35214,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/elemental_s005.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s006",
@@ -35788,14 +35238,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/elemental_s006.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s007",
@@ -35814,14 +35262,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/elemental_s007.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s008",
@@ -35840,14 +35286,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/elemental_s008.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s009",
@@ -35866,14 +35310,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/elemental_s009.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s010",
@@ -35892,14 +35334,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/elemental_s010.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s011",
@@ -35918,14 +35358,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/elemental_s011.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s012",
@@ -35944,14 +35382,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/elemental_s012.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "elemental_s013",
@@ -35970,14 +35406,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/elemental_s013.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s014",
@@ -35996,14 +35430,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/elemental_s014.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s015",
@@ -36022,14 +35454,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/elemental_s015.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s016",
@@ -36048,14 +35478,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/elemental_s016.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s017",
@@ -36074,14 +35502,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/elemental_s017.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s018",
@@ -36100,14 +35526,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/elemental_s018.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s019",
@@ -36126,14 +35550,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/elemental_s019.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s020",
@@ -36157,14 +35579,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/elemental_s020.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s021",
@@ -36183,14 +35603,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/elemental_s021.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "elemental_s022",
@@ -36214,14 +35632,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 4 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/elemental_s022.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "elemental_s023",
@@ -36245,14 +35661,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得风怒。",
     "art": "assets/cards/elemental_s023.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "elemental_s024",
@@ -36271,14 +35685,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/elemental_s024.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "elemental_s025",
@@ -36302,14 +35714,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/elemental_s025.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "elemental_s026",
@@ -36333,14 +35743,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "冻结敌方随从（本场无法攻击）。攻击力 +3。",
     "art": "assets/cards/elemental_s026.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "elemental_s027",
@@ -36359,14 +35767,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/elemental_s027.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "elemental_s028",
@@ -36390,14 +35796,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/elemental_s028.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "elemental_s029",
@@ -36421,14 +35825,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得风怒。",
     "art": "assets/cards/elemental_s029.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "elemental_s030",
@@ -36452,14 +35854,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。对敌方随从造成 4 点伤害。",
     "art": "assets/cards/elemental_s030.png",
     "raceName": "元素",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "elemental_e001",
@@ -39365,14 +38765,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 47,
     "text": "攻击力 +2。",
     "art": "assets/cards/neutral_s001.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s002",
@@ -39391,14 +38789,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/neutral_s002.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "缓速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s003",
@@ -39417,14 +38813,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得坚韧。",
     "art": "assets/cards/neutral_s003.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s004",
@@ -39443,14 +38837,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "对敌方随从造成 2 点伤害。",
     "art": "assets/cards/neutral_s004.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "快速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s005",
@@ -39469,14 +38861,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得圣盾。",
     "art": "assets/cards/neutral_s005.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s006",
@@ -39495,14 +38885,12 @@
         "n": 2
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "生命 +2。",
     "art": "assets/cards/neutral_s006.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s007",
@@ -39521,14 +38909,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/neutral_s007.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s008",
@@ -39547,14 +38933,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 92,
     "text": "获得 2 金币。",
     "art": "assets/cards/neutral_s008.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s009",
@@ -39573,14 +38957,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得先攻。",
     "art": "assets/cards/neutral_s009.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "中速"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s010",
@@ -39599,14 +38981,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 10,
     "text": "冻结敌方随从（本场无法攻击）。",
     "art": "assets/cards/neutral_s010.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s011",
@@ -39625,14 +39005,12 @@
         "n": 1
       }
     ],
-    "speed": 1,
-    "speedCn": "瞬发",
+    "speed": 0,
     "text": "无效化敌方本场法术。",
     "art": "assets/cards/neutral_s011.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "瞬发"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s012",
@@ -39651,14 +39029,12 @@
         "n": 1
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "抽 1 张牌。",
     "art": "assets/cards/neutral_s012.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "普通",
-    "speedName": "蓄力"
+    "rarityName": "普通"
   },
   {
     "id": "neutral_s013",
@@ -39677,14 +39053,12 @@
         "n": 3
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 28,
     "text": "对敌方随从造成 3 点伤害。",
     "art": "assets/cards/neutral_s013.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s014",
@@ -39703,14 +39077,12 @@
         "n": 3
       }
     ],
-    "speed": 4,
-    "speedCn": "缓速",
+    "speed": 68,
     "text": "为己方基地恢复 3 点生命。",
     "art": "assets/cards/neutral_s014.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "缓速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s015",
@@ -39729,14 +39101,12 @@
         "n": 3
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 49,
     "text": "攻击力 +3。",
     "art": "assets/cards/neutral_s015.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s016",
@@ -39755,14 +39125,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得剧毒。",
     "art": "assets/cards/neutral_s016.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s017",
@@ -39781,14 +39149,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方基地造成 3 点伤害。",
     "art": "assets/cards/neutral_s017.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s018",
@@ -39807,14 +39173,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 94,
     "text": "获得 3 金币。",
     "art": "assets/cards/neutral_s018.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "蓄力"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s019",
@@ -39833,14 +39197,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得复生。",
     "art": "assets/cards/neutral_s019.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s020",
@@ -39864,14 +39226,12 @@
         "n": 2
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 24,
     "text": "冻结敌方随从（本场无法攻击）。对敌方随从造成 2 点伤害。",
     "art": "assets/cards/neutral_s020.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "快速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s021",
@@ -39890,14 +39250,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "获得吸血。",
     "art": "assets/cards/neutral_s021.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "稀有",
-    "speedName": "中速"
+    "rarityName": "稀有"
   },
   {
     "id": "neutral_s022",
@@ -39921,14 +39279,12 @@
         "n": 2
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 81,
     "text": "对敌方随从造成 4 点伤害。对敌方基地造成 2 点伤害。",
     "art": "assets/cards/neutral_s022.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "neutral_s023",
@@ -39952,14 +39308,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得风怒。",
     "art": "assets/cards/neutral_s023.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "neutral_s024",
@@ -39978,14 +39332,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 87,
     "text": "对敌方基地造成 4 点伤害。",
     "art": "assets/cards/neutral_s024.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "蓄力"
+    "rarityName": "史诗"
   },
   {
     "id": "neutral_s025",
@@ -40009,14 +39361,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 53,
     "text": "生命 +4。获得坚韧。",
     "art": "assets/cards/neutral_s025.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "neutral_s026",
@@ -40040,14 +39390,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 50,
     "text": "攻击力 +3。获得复生。",
     "art": "assets/cards/neutral_s026.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "中速"
+    "rarityName": "史诗"
   },
   {
     "id": "neutral_s027",
@@ -40066,14 +39414,12 @@
         "n": 4
       }
     ],
-    "speed": 2,
-    "speedCn": "快速",
+    "speed": 32,
     "text": "对敌方随从造成 4 点伤害。",
     "art": "assets/cards/neutral_s027.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "史诗",
-    "speedName": "快速"
+    "rarityName": "史诗"
   },
   {
     "id": "neutral_s028",
@@ -40097,14 +39443,12 @@
         "n": 3
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 84,
     "text": "对敌方随从造成 5 点伤害。对敌方基地造成 3 点伤害。",
     "art": "assets/cards/neutral_s028.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "蓄力"
+    "rarityName": "传说"
   },
   {
     "id": "neutral_s029",
@@ -40128,14 +39472,12 @@
         "n": 1
       }
     ],
-    "speed": 3,
-    "speedCn": "中速",
+    "speed": 51,
     "text": "攻击力 +4。获得先攻。",
     "art": "assets/cards/neutral_s029.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "传说",
-    "speedName": "中速"
+    "rarityName": "传说"
   },
   {
     "id": "neutral_s030",
@@ -40159,14 +39501,12 @@
         "n": 4
       }
     ],
-    "speed": 5,
-    "speedCn": "蓄力",
+    "speed": 93,
     "text": "对敌方基地造成 6 点伤害。对敌方随从造成 4 点伤害。",
     "art": "assets/cards/neutral_s030.png",
     "raceName": "中立",
     "typeName": "法术",
-    "rarityName": "神话",
-    "speedName": "蓄力"
+    "rarityName": "神话"
   },
   {
     "id": "neutral_e001",

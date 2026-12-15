@@ -390,13 +390,12 @@ console.log('· 升级规则');
   ok(target && target.atk + em.upBonus.a === target.atk + 2, '进化后应带上升级加成');
 }
 
-// 决胜期
 console.log('· 法术速度');
 {
-  // 速度档位：无效化 / 冻结最快，伤害次之，增益居中，治疗再次，攻城 / 资源最慢
+  // 速度：数值越小越快（0~100）；无效化 / 冻结最快，伤害次之，增益居中，治疗再次，攻城 / 资源最慢
   const byName = n => window.CARDS.find(c => c.name === n);
   const sp = window.CARDS.filter(c => c.type === 'spell');
-  ok(sp.every(c => c.speed >= 1 && c.speed <= 5), '每张法术都应有 1~5 的速度');
+  ok(sp.every(c => c.speed >= 0 && c.speed <= 100), '每张法术都应有 0~100 的速度', '速度越界');
   const nullify = sp.find(c => c.fx.some(f => f.op === 'nullify'));
   const siege = sp.find(c => fxs(c).some(f => f.op === 'siege'));
   function fxs(c) { return c.fx || []; }
@@ -417,10 +416,10 @@ console.log('· 法术速度');
   G.players.forEach(pp => { pp.towers = []; });
 
   // 手动放一张快法术和一张慢法术，检查结算日志里快的在前
-  const fast = sp.find(c => c.speed === 1 && c.fx.some(f => f.op === 'freeze'))
-    || sp.find(c => c.speed === 1);
-  const slow = sp.find(c => c.speed === 5 && c.fx.some(f => f.op === 'siege'))
-    || sp.find(c => c.speed === 5);
+  const maxSpeed = Math.max(...sp.map(c => c.speed));
+  // 用冻结（不无效化对方的牌）当快法术，免得把慢法术直接无效化掉
+  const fast = sp.find(c => c.fx.some(f => f.op === 'freeze'));
+  const slow = sp.find(c => c.speed === maxSpeed && c.fx.some(f => f.op === 'gold')) || sp.find(c => c.speed === maxSpeed);
   ok(fast && slow && fast.speed < slow.speed, '应能找到一快一慢两张法术');
   const p0 = G.players[0], p1 = G.players[1];
   const f0 = E.makeInstance(fast), s1 = E.makeInstance(slow);
@@ -435,6 +434,31 @@ console.log('· 法术速度');
     const iFast = lines.findIndex(l => l.includes(fast.name));
     const iSlow = lines.findIndex(l => l.includes(slow.name));
     ok(iFast < iSlow, `慢速法术应在快速之后结算（快 ${iFast} / 慢 ${iSlow}）`);
+  }
+
+  // 0 速的无效化应能抢在慢法术之前把它打掉（之前拾到 bug：检查的是 p.spells 而不是 picks）
+  const G2 = E.newGame({ playerCount: 2, minMinions: 2, allowEmpty: true });
+  for (let i = 0; i < 2; i++) E.setRace(G2, i, races[i]);
+  E.startAdventure(G2);
+  while (G2.phase === 'adventure') {
+    G2.players.forEach(pp => E.choose(G2, pp.id, E.currentEvent(G2, pp.id).options.findIndex(o => !o.locked)));
+    E.revealEvent(G2); E.nextEvent(G2);
+  }
+  E.startDuel(G2);
+  G2.players.forEach(pp => { pp.towers = []; });
+  const nullSp = sp.find(c => c.fx.some(f => f.op === 'nullify'));
+  const goldSp = sp.find(c => c.speed === maxSpeed && c.fx.some(f => f.op === 'gold'));
+  if (nullSp && goldSp) {
+    const n0 = E.makeInstance(nullSp), g1 = E.makeInstance(goldSp);
+    G2.players[0].spells.push(n0); G2.players[1].spells.push(g1);
+    const fid2 = G2.duel.fields[0].id;
+    G2.duel.picks[fid2] = { 0: { spell: n0.uid }, 1: { spell: g1.uid } };
+    const before2 = G2.log.length;
+    E.revealAndResolve(G2);
+    const cast2 = G2.log.slice(before2).filter(l => l.includes('施放'));
+    ok(cast2.some(l => l.includes(nullSp.name)), '无效化应成功施放');
+    ok(!cast2.some(l => l.includes(goldSp.name)), '被无效化的慢法术不应结算');
+    ok(g1.cdRound !== G2.duel.round, '被无效化的法术不应进入冷却');
   }
 }
 

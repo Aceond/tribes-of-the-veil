@@ -11,7 +11,6 @@ window.Engine = (function () {
   const UP_ATK = 2, UP_HP = 2;
   const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
   const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
-  const SPEED_CN = { 1: '瞬发', 2: '快速', 3: '中速', 4: '缓速', 5: '蓄力' };
   // 随从上限：固定 10 张。备战期靠抽卡补到 10，决斗期满员就只能替换。
   const MINION_CAP = 10;
 
@@ -65,7 +64,7 @@ window.Engine = (function () {
     return {
       uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'spell',
       fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '',
-      speed: card.speed || 3,
+      speed: Number.isFinite(card.speed) ? card.speed : 50,
     };
   }
   function makeEquip(card) {
@@ -807,16 +806,16 @@ window.Engine = (function () {
         const pk = d.picks[f.id][pid] || {};
         const sp = pk.spell ? g.players[pid].spells.find(x => x.uid === pk.spell) : null;
         return sp ? { pid, sp } : null;
-      }).filter(Boolean).sort((a, b) => (a.sp.speed || 3) - (b.sp.speed || 3));
+      }).filter(Boolean).sort((a, b) => (a.sp.speed ?? 50) - (b.sp.speed ?? 50));
       for (let i = 0; i < casters.length;) {
-        const speed = casters[i].sp.speed || 3;
+        const speed = casters[i].sp.speed ?? 50;
         let j = i;
-        while (j < casters.length && (casters[j].sp.speed || 3) === speed) j++;
+        while (j < casters.length && (casters[j].sp.speed ?? 50) === speed) j++;
         for (const c of casters.slice(i, j)) {
           const p = g.players[c.pid];
-          // 同速对手可能已把这张牌无效化掉
-          if (!p.spells.some(x => x.uid === c.sp.uid)) continue;
-          log(g, `${p.name} 施放「${c.sp.name}」（${SPEED_CN[c.sp.speed] || '中速'}）`);
+          // 同速对手可能已把这张牌无效化掉（nullify 会把 picks 里的 spell 清空）
+          if (((d.picks[f.id] || {})[c.pid] || {}).spell !== c.sp.uid) continue;
+          log(g, `${p.name} 施放「${c.sp.name}」（速度 ${c.sp.speed}）`);
           runSpell(g, c.sp, p, ctx);
           c.sp.cdRound = d.round;   // 不消耗：本大回合锁定，下个大回合刷新
         }
@@ -995,7 +994,7 @@ window.Engine = (function () {
   }
 
   return {
-    RARITY_CN, TYPE_CN, KW_CN, SPEED_CN, SELL, UPGRADE_COST, MINION_CAP,
+    RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
