@@ -545,7 +545,7 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     G.duel.picks.B = { 0: { minion: m0.uid }, 1: { minion: m1.uid } };
     E.revealAndResolve(G);
     ok(m0.atk === a0 + n, '跨到另一个战场结算时临时属性层仍生效');
-    E.nextSub(G); E.nextSub(G);
+    E.nextSub(G); E.nextSub(G); E.nextSub(G);
     ok(G.duel.round === 2, '应进入第 2 大回合');
     ok(m0.atk === a0, `进入下一大回合临时层应过期，实际 ${m0.atk}（应 ${a0}）`);
   }
@@ -643,6 +643,64 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     ok(E.equip(G4, 0, sp1.uid, sm.uid).ok, '特殊装备应允许占用额外槽位');
     ok(E.equipSlotsOf(sm) === 2, '特殊装备应使槽位变 2');
     ok(!E.equip(G4, 0, n2.uid, sm.uid).ok, '超过槽位上限的第 3 件应被拒绝');
+  }
+}
+
+console.log('· 下一回合生效（临时·挂起→下回合生效）');
+{
+  const mkDuel2 = () => {
+    const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, twoPlayerThreeLanes: true, startHp: 500 });
+    for (let i = 0; i < 2; i++) E.setRace(G, i, i === 0 ? 'orc' : 'human');
+    E.startAdventure(G);
+    while (G.phase === 'adventure') {
+      const ev = E.currentEvent(G);
+      G.players.forEach(p => E.choose(G, p.id, 0));
+      E.revealEvent(G); E.nextEvent(G);
+    }
+    E.startDuel(G);
+    G.players.forEach(pp => {
+      pp.towers = [];
+      pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
+    });
+    return G;
+  };
+  // 法术：施放当回合不生效，下个大回合开始生效，只持续那个大回合
+  {
+    const G = mkDuel2(), p0 = G.players[0], p1 = G.players[1], m0 = p0.minions[0], m1 = p1.minions[0];
+    const c = window.CARDS.find(x => x.type === 'spell' && x.fx.some(f => f.op === 'atk' && f.dur === 'next' && f.n > 0));
+    ok(!!c, '应存在下一回合生效的攻击法术');
+    const n = c.fx.find(f => f.op === 'atk' && f.dur === 'next').n;
+    const sp = E.makeInstance(c); p0.spells.push(sp);
+    const a0 = m0.atk;
+    ok(E.cast(G, 0, 'A', sp.uid).ok, '下一回合法术应可派遣');
+    G.duel.picks.A = { 0: { minion: m0.uid, spell: sp.uid }, 1: { minion: m1.uid } };
+    E.revealAndResolve(G);
+    ok(m0.atk === a0, `下一回合法术不应立刻生效，实际攻击力 ${m0.atk}（应仍 ${a0}）`);
+    ok((m0.pendingMods || []).length === 1 && m0.pendingMods[0].applyRound === 2, '应挂起到第 2 大回合');
+    E.nextSub(G); E.nextSub(G); E.nextSub(G);
+    ok(G.duel.round === 2, '应进入第 2 大回合');
+    ok(m0.atk === a0 + n, `第 2 大回合开始应生效 +${n}，实际 ${m0.atk}（应 ${a0 + n}）`);
+    ok((m0.pendingMods || []).length === 0, '生效后应清掉挂起项');
+    ok((m0.mods || []).some(x => x.tag === 'round' && String(x.id).startsWith('next:')), '应作为本大回合临时层生效');
+    E.nextSub(G); E.nextSub(G); E.nextSub(G);
+    ok(G.duel.round === 3, '应进入第 3 大回合');
+    ok(m0.atk === a0, `只持续生效那一个大回合，第 3 回合应过期，实际 ${m0.atk}（应 ${a0}）`);
+  }
+  // 装备：装备时挂起，下一大回合开始判定并生效一次
+  {
+    const G = mkDuel2(), p0 = G.players[0], m0 = p0.minions[0];
+    const ec = window.CARDS.find(x => x.type === 'equip' && x.fx.some(f => ['atk','hp'].includes(f.op) && f.dur === 'next' && f.n > 0));
+    ok(!!ec, '应存在下一回合生效的攻击装备');
+    const e = E.makeInstance(ec); p0.equips.push(e);
+    const ef = ec.fx.find(f => ['atk','hp'].includes(f.op) && f.dur === 'next');
+    const stat = () => ef.op === 'atk' ? m0.atk : m0.maxHp;
+    const base = stat();
+    ok(E.equip(G, 0, e.uid, m0.uid).ok, '下一回合装备应能装备');
+    ok(stat() === base, '装备当回合不应立刻生效');
+    E.nextSub(G); E.nextSub(G); E.nextSub(G);
+    ok(G.duel.round === 2 && stat() === base + ef.n, `下一大回合开始装备应生效 +${ef.n}，实际 ${stat()}（应 ${base + ef.n}）`);
+    E.nextSub(G); E.nextSub(G); E.nextSub(G);
+    ok(G.duel.round === 3 && stat() === base, `下一回合装备只持续一个大回合，第 3 回合应过期，实际 ${stat()}（应 ${base}）`);
   }
 }
 

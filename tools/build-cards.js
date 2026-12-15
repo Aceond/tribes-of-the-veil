@@ -69,14 +69,14 @@ function warn(m) { warns.push(m); }
 
 // ---------- 关键字 / 效果 解析 ----------
 // 效果对象：{ trigger, op, n, dur?, p? }
-//   dur: battle = 临时（仅本战场）｜round = 临时（本大回合，跨战场生效）｜perm = 永久
+//   dur: battle = 临时（仅本战场）｜round = 临时（本大回合，跨战场生效）｜next = 临时（下一回合生效，持续该回合）｜perm = 永久
 //   p:   触发概率 0~1（不写 = 1）
 // atk/hp/weak 支持后缀：atk+2@round / hp+2@perm / atk+2~70（70% 概率）/ atk+2@round~70
 const OPS = {
   dmg: /^dmg(\d+)$/, siege: /^siege(\d+)$/, heal: /^heal(\d+)$/,
   gold: /^gold(\d+)$/, draw: /^draw(\d+)$/,
 };
-const STAT_RE = /^(atk|hp|weak)([+-]?\d+)(?:@(battle|round|perm))?(?:~(\d+))?$/;
+const STAT_RE = /^(atk|hp|weak)([+-]?\d+)(?:@(battle|round|next|perm))?(?:~(\d+))?$/;
 const PLAIN = ['freeze', 'nullify'];
 
 function pushOp(list, raw, trigger) {
@@ -155,7 +155,7 @@ function parseMods(str, type) {
 const KW_TEXT = {
   battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化',
 };
-const DUR_TEXT = { battle: '（临时）', round: '（本大回合）', perm: '（永久）' };
+const DUR_TEXT = { battle: '（临时）', round: '（本大回合）', next: '（下一回合生效）', perm: '（永久）' };
 const OP_TEXT = {
   dmg: n => `对敌方随从造成 ${n} 点伤害`,
   siege: n => `对敌方基地造成 ${n} 点伤害`,

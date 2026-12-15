@@ -509,7 +509,7 @@ window.Engine = (function () {
     return { ok: true, gain };
   }
 
-  const DUR_CN = { battle: '临时', round: '本大回合', perm: '永久' };
+  const DUR_CN = { battle: '临时', round: '本大回合', next: '下一回合生效', perm: '永久' };
   function describeEquip(e) {
     const parts = [];
     for (const f of e.fx || []) {
@@ -555,6 +555,47 @@ window.Engine = (function () {
       for (const id of (m.mods || []).filter(x => x.tag === 'round').map(x => x.id)) removeStatMod(m, id);
     }
   }
+  // 临时效果的另一形态：施放/装备时挂起，到下一个大回合开始时才生效
+  function scheduleNextMod(m, mod, round) {
+    if (!Array.isArray(m.pendingMods)) m.pendingMods = [];
+    m.pendingMods.push({ id: newModId(), atk: mod.atk || 0, hp: mod.hp || 0, source: mod.source || null, applyRound: round });
+  }
+  function applyPendingMods(g) {
+    const round = g.duel ? g.duel.round : 1;
+    for (const p of g.players) for (const m of p.minions) {
+      if (!m.pendingMods || !m.pendingMods.length) continue;
+      const keep = [];
+      for (const pm of m.pendingMods) {
+        if (pm.applyRound > round) { keep.push(pm); continue; }
+        addStatMod(m, { id: 'next:' + pm.id, tag: 'round', atk: pm.atk, hp: pm.hp, source: pm.source });
+        log(g, `「${m.name}」的下一回合效果生效：${pm.atk ? '攻击力 ' + (pm.atk >= 0 ? '+' : '') + pm.atk : '生命 ' + (pm.hp >= 0 ? '+' : '') + pm.hp}（本大回合）`, p.id);
+      }
+      m.pendingMods = keep;
+    }
+  }
+  // 装备的「下一回合生效」效果：到点后判定概率并生效（持续该大回合），只触发一次
+  function activateEquipNextMods(g) {
+    const d = g.duel;
+    if (!d) return;
+    for (const p of g.players) for (const m of p.minions) for (const e of m.equips || []) {
+      (e.fx || []).forEach((f, i) => {
+        if (!['atk', 'hp'].includes(f.op) || f.dur !== 'next') return;
+        const due = e.nextRound == null ? 1 : e.nextRound;
+        if (d.round < due) return;
+        e.nextApplied = e.nextApplied || {};
+        if (e.nextApplied[i]) return;
+        e.nextApplied[i] = true;
+        const prob = f.p == null ? 1 : f.p;
+        if (prob < 1 && R() >= prob) {
+          log(g, `装备「${e.name}」下一回合效果 ${Math.round(prob * 100)}% 概率未触发`, p.id);
+          return;
+        }
+        const atk = f.op === 'atk' ? f.n : 0, hp = f.op === 'hp' ? f.n : 0;
+        addStatMod(m, { id: `eqn:${e.uid}:${i}:r${d.round}`, tag: 'round', atk, hp, source: e.uid });
+        log(g, `装备「${e.name}」下一回合生效：${f.op === 'atk' ? '攻击力 ' + (atk >= 0 ? '+' : '') + atk : '生命 ' + (hp >= 0 ? '+' : '') + hp}（本大回合）`, p.id);
+      });
+    }
+  }
 
   // 装备：每名角色 1 件（特殊装备可额外 +N 件）；备战期与决斗期（揭晓前）都能装，装上永久绑定。
   // 永久效果装备时判定概率；本大回合效果在每大回合开始时判定，跨战场生效；带 decay 的装备每次参战损耗。
@@ -578,6 +619,11 @@ window.Engine = (function () {
       if (dur === 'round') {
         if (g.phase === 'duel') applyEquipRoundFx(g, p, m, e, f, i, true);
         notes.push('本大回合生效');
+        return;
+      }
+      if (dur === 'next') {
+        e.nextRound = (g.phase === 'duel' && g.duel ? g.duel.round : 0) + 1;
+        notes.push(`下一回合生效（第 ${e.nextRound} 大回合）`);
         return;
       }
       const prob = f.p == null ? 1 : f.p;
@@ -690,8 +736,10 @@ window.Engine = (function () {
   function startRound(g) {
     const d = g.duel;
     d.sub = 1;
-    // 临时（本大回合）属性层过期；随后重新判定装备的临时效果（概率每次重判定）
+    // 临时（本大回合）属性层过期；结算「下一回合生效」挂起项；再重判装备的临时效果
     expireRoundMods(g);
+    applyPendingMods(g);
+    activateEquipNextMods(g);
     refreshEquipRoundMods(g);
     // 圣光塔：回合开始回血
     for (const p of g.players) {
@@ -881,8 +929,20 @@ window.Engine = (function () {
       ctx.fieldPlayers.filter(x => x !== owner.id).forEach(tid => damageBase(g, g.players[tid], f.n, owner, []));
     } else if (f.op === 'heal') { healBase(owner, f.n); log(g, `「${m.name}」为基地 +${f.n}`); }
     else if (f.op === 'gold') { owner.gold += f.n; }
-    else if (f.op === 'atk') { m._atkNow = Math.max(0, m._atkNow + f.n); }
-    else if (f.op === 'hp') { m.hp += f.n; }
+    else if (f.op === 'atk' || f.op === 'hp') {
+      const dur = f.dur || 'battle';
+      const atk = f.op === 'atk' ? f.n : 0, hp = f.op === 'hp' ? f.n : 0;
+      if (dur === 'next') {
+        scheduleNextMod(m, { atk, hp, source: m.uid }, (g.duel ? g.duel.round : 1) + 1);
+        log(g, `「${m.name}」的下一回合效果已挂起`);
+      } else if (dur === 'round' || dur === 'perm') {
+        addStatMod(m, { tag: dur, atk, hp, source: m.uid });
+        if (atk && m._atkNow !== undefined) m._atkNow = Math.max(0, m._atkNow + atk);
+      } else {
+        if (atk) m._atkNow = Math.max(0, m._atkNow + atk);
+        if (hp) m.hp = Math.max(1, m.hp + hp);
+      }
+    }
   }
 
   // 否决一个生效中的永久法术：撤掉它在随从身上的永久属性层，法术恢复可释放
@@ -919,6 +979,12 @@ window.Engine = (function () {
         if (!mine) continue;
         const dur = f.dur || 'battle';
         const atk = f.op === 'atk' ? f.n : 0, hp = f.op === 'hp' ? f.n : 0;
+        if (dur === 'next') {
+          const nr = (g.duel ? g.duel.round : 1) + 1;
+          scheduleNextMod(mine, { atk, hp, source: sp.uid }, nr);
+          log(g, `法术「${sp.name}」使「${mine.name}」${f.op === 'atk' ? '攻击力' : '生命'} ${f.n >= 0 ? '+' : ''}${f.n}，将在第 ${nr} 大回合（下一回合）生效`, owner.id);
+          continue;
+        }
         if (dur === 'battle') {
           if (atk) mine._atkNow = Math.max(0, mine._atkNow + atk);
           if (hp) mine.hp = Math.max(1, mine.hp + hp);
@@ -936,6 +1002,12 @@ window.Engine = (function () {
         enemies.forEach(tid => {
           const om = ctx.units[tid];
           if (!om) return;
+          if (dur === 'next') {
+            const nr = (g.duel ? g.duel.round : 1) + 1;
+            scheduleNextMod(om, { atk: -f.n, source: sp.uid }, nr);
+            log(g, `法术「${sp.name}」使「${om.name}」攻击力 -${f.n}，将在下一回合生效`, tid);
+            return;
+          }
           if (dur === 'battle') { om._atkNow = Math.max(0, om._atkNow - f.n); return; }
           const modId = newModId();
           addStatMod(om, { id: modId, tag: dur, atk: -f.n, hp: 0, source: sp.uid });

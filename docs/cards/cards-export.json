@@ -2321,11 +2321,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/orc_s001.png",
     "raceName": "兽族",
     "typeName": "法术",
@@ -2541,11 +2541,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/orc_s010.png",
     "raceName": "兽族",
     "typeName": "法术",
@@ -2761,11 +2761,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/orc_s019.png",
     "raceName": "兽族",
     "typeName": "法术",
@@ -3537,10 +3537,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/orc_e020.png",
     "raceName": "兽族",
     "typeName": "装备",
@@ -6229,11 +6229,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/human_s002.png",
     "raceName": "人族",
     "typeName": "法术",
@@ -6550,11 +6550,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 51,
-    "text": "生命 +3（本大回合）。",
+    "text": "生命 +3（下一回合生效）。",
     "art": "assets/cards/human_s015.png",
     "raceName": "人族",
     "typeName": "法术",
@@ -7437,10 +7437,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +3（本大回合）。",
+    "text": "生命 +3（下一回合生效）。",
     "art": "assets/cards/human_e020.png",
     "raceName": "人族",
     "typeName": "装备",
@@ -10123,11 +10123,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/undead_s003.png",
     "raceName": "亡灵",
     "typeName": "法术",
@@ -11290,10 +11290,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/undead_e020.png",
     "raceName": "亡灵",
     "typeName": "装备",
@@ -13942,11 +13942,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/elf_s002.png",
     "raceName": "精灵",
     "typeName": "法术",
@@ -14114,11 +14114,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/elf_s009.png",
     "raceName": "精灵",
     "typeName": "法术",
@@ -15146,10 +15146,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/elf_e020.png",
     "raceName": "精灵",
     "typeName": "装备",
@@ -17832,11 +17832,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/naga_s002.png",
     "raceName": "娜迦",
     "typeName": "法术",
@@ -18201,11 +18201,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/naga_s017.png",
     "raceName": "娜迦",
     "typeName": "法术",
@@ -19039,10 +19039,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/naga_e020.png",
     "raceName": "娜迦",
     "typeName": "装备",
@@ -21707,11 +21707,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/dragon_s003.png",
     "raceName": "巨龙",
     "typeName": "法术",
@@ -21975,11 +21975,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/dragon_s014.png",
     "raceName": "巨龙",
     "typeName": "法术",
@@ -22892,10 +22892,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/dragon_e020.png",
     "raceName": "巨龙",
     "typeName": "装备",
@@ -25560,11 +25560,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/demon_s003.png",
     "raceName": "恶魔",
     "typeName": "法术",
@@ -25828,11 +25828,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/demon_s014.png",
     "raceName": "恶魔",
     "typeName": "法术",
@@ -26745,10 +26745,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/demon_e020.png",
     "raceName": "恶魔",
     "typeName": "装备",
@@ -29420,11 +29420,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/troll_s003.png",
     "raceName": "巨魔",
     "typeName": "法术",
@@ -29712,11 +29712,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/troll_s015.png",
     "raceName": "巨魔",
     "typeName": "法术",
@@ -30604,10 +30604,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/troll_e020.png",
     "raceName": "巨魔",
     "typeName": "装备",
@@ -33261,11 +33261,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/dwarf_s002.png",
     "raceName": "矮人",
     "typeName": "法术",
@@ -33577,11 +33577,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/dwarf_s015.png",
     "raceName": "矮人",
     "typeName": "法术",
@@ -34469,10 +34469,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/dwarf_e020.png",
     "raceName": "矮人",
     "typeName": "装备",
@@ -37156,11 +37156,11 @@
         "trigger": "cast",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/elemental_s003.png",
     "raceName": "元素",
     "typeName": "法术",
@@ -37448,11 +37448,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/elemental_s015.png",
     "raceName": "元素",
     "typeName": "法术",
@@ -38345,10 +38345,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/elemental_e020.png",
     "raceName": "元素",
     "typeName": "装备",
@@ -40954,11 +40954,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 47,
-    "text": "攻击力 +2（本大回合）。",
+    "text": "攻击力 +2（下一回合生效）。",
     "art": "assets/cards/neutral_s001.png",
     "raceName": "中立",
     "typeName": "法术",
@@ -41294,11 +41294,11 @@
         "trigger": "cast",
         "op": "atk",
         "n": 3,
-        "dur": "round"
+        "dur": "next"
       }
     ],
     "speed": 49,
-    "text": "攻击力 +3（本大回合）。",
+    "text": "攻击力 +3（下一回合生效）。",
     "art": "assets/cards/neutral_s015.png",
     "raceName": "中立",
     "typeName": "法术",
@@ -42186,10 +42186,10 @@
         "trigger": "aura",
         "op": "hp",
         "n": 2,
-        "dur": "round"
+        "dur": "next"
       }
     ],
-    "text": "生命 +2（本大回合）。",
+    "text": "生命 +2（下一回合生效）。",
     "art": "assets/cards/neutral_e020.png",
     "raceName": "中立",
     "typeName": "装备",
