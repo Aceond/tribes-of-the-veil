@@ -104,7 +104,7 @@ ok(f4.length === 5, '4 人应有 5 个战场（A/B/C/D 四边 + F 循环），�
 ok(f4.map(f => f.id).join('') === 'ABCDF', '4 人战场编号应为 A/B/C/D/F，实际 ' + f4.map(f => f.id).join('/'));
 const f4F = f4.find(f => f.id === 'F');
 ok(!!f4F && f4F.cycle === true, '4 人局应有中央 F 循环战场');
-ok(f4F && f4F.order.join(',') === '0,1,2,3', '4 人 F 基础顺序应为 甲→乙→丙→丁，实际 ' + (f4F && f4F.order.join(',')));
+ok(f4F && !f4F.order, '4 人 F 不应再有出手顺序（统一结算）');
 ok(f4.filter(f => !f.cycle).length === 4, '4 人应有 4 个两两战场（四条边，不含对角线）');
 for (let pid = 0; pid < 4; pid++) ok(f4.filter(f => f.players.includes(pid)).length === 3, `4 人局玩家${pid + 1} 应有 3 个战场（2 条边 + F）`);
 
@@ -141,7 +141,7 @@ console.log('· 战场重排');
 }
 
 // 三人局：F 三人单向循环（甲→丙→乙→甲）
-console.log('· 三人 F 单向循环');
+console.log('· 三人 F 统一结算');
 {
   const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true });
   for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
@@ -156,29 +156,29 @@ console.log('· 三人 F 单向循环');
   G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   const F = G.duel.fields.find(f => f.id === 'F');
   ok(!!F, '3 人局应有 F 战场，实际 ' + G.duel.fields.map(f => f.id).join('/'));
-  ok(F && F.cycle === true, 'F 应为单向循环战场');
-  ok(F && F.order.join(',') === '0,1,2', 'F 基础出手顺序应为 甲→乙→丙，实际 ' + (F && F.order.join(',')));
+  ok(F && F.cycle === true, 'F 应为中央混战战场');
+  ok(F && !F.order, 'F 不应再有出手顺序（统一结算）');
   for (let pid = 0; pid < 3; pid++) ok(G.duel.fields.filter(f => f.players.includes(pid)).length === 3, `3 人局玩家${pid + 1} 应有 3 个战场`);
 
-  // 甲先手一刀秒掉乙：乙不该还能打丙
+  // 统一结算：乙被甲打死，但这一轮照样对甲、丙出手
   const [p0, p1, p2] = [G.players[0], G.players[1], G.players[2]];
   const m0 = p0.minions[0], m1 = p1.minions[0], m2 = p2.minions[0];
   m0.atk = 2; m0.hp = m0.maxHp = 99;
-  m1.hp = m1.maxHp = 1;
-  m2.hp = m2.maxHp = 5;
+  m1.atk = 1; m1.hp = m1.maxHp = 1;
+  m2.atk = 1; m2.hp = m2.maxHp = 5;
   G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid }, 2: { minion: m2.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
   E.revealAndResolve(G);
   const rF = G.duel.results.find(r => r.field === 'F');
-  ok(rF && rF.units[1] && rF.units[1].dead, 'F：甲先手应击杀乙');
-  ok(rF && rF.units[2] && !rF.units[2].dead, 'F：乙已死，不应再对丙出手（丙应存活）');
+  ok(rF && rF.units[1] && rF.units[1].dead, 'F：乙应被击杀');
+  ok(rF && rF.units[2] && rF.units[2].hp === 2, 'F：统一结算下乙虽死仍对丙出手（丙 5 → 2），实际 ' + (rF && rF.units[2] && rF.units[2].hp));
   ok(rF && rF.winner === null, 'F：甲、丙都存活应为平局');
   // 战场结算顺序：按字母 A → B → C → F，F 最后
   ok(G.duel.results.map(r => r.field).join('') === 'ABCF', '3 人结算顺序应为 A/B/C/F，实际 ' + G.duel.results.map(r => r.field).join('/'));
 }
 
-// F 的起始下单者每小回合轮换
-console.log('· F 轮换起始玩家');
+// F 统一结算：与第几小回合无关，所有人同时出手
+console.log('· F 统一结算，无先后手');
 {
   const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true });
   for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
@@ -191,29 +191,24 @@ console.log('· F 轮换起始玩家');
   E.startDuel(G);
   // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
   G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
-  const rot = sub => {
-    const base = G.duel.fields.find(f => f.id === 'F').order;
-    const sh = (sub - 1) % base.length;
-    return base.slice(sh).concat(base.slice(0, sh)).join(',');
-  };
-  ok(rot(1) === '0,1,2', '第 1 小回合应为 甲→乙→丙，实际 ' + rot(1));
-  ok(rot(2) === '1,2,0', '第 2 小回合应为 乙→丙→甲，实际 ' + rot(2));
-  ok(rot(3) === '2,0,1', '第 3 小回合应为 丙→甲→乙，实际 ' + rot(3));
-  ok(rot(4) === '0,1,2', '第 4 小回合应轮回 甲，实际 ' + rot(4));
-
-  // 第 2 小回合真打：乙先手秒丙，丙不该还能打甲
-  G.duel.sub = 2;
   const [p0, p1, p2] = [G.players[0], G.players[1], G.players[2]];
-  const m0 = p0.minions[0], m1 = p1.minions[0], m2 = p2.minions[0];
-  m1.atk = 2; m1.hp = m1.maxHp = 99;
-  m2.hp = m2.maxHp = 1;
-  m0.hp = m0.maxHp = 5;
-  G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid }, 2: { minion: m2.uid } };
-  ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
-  const rF = G.duel.results.find(r => r.field === 'F');
-  ok(rF && rF.units[2] && rF.units[2].dead, '第 2 小回合：乙先手应击杀丙');
-  ok(rF && rF.units[0] && !rF.units[0].dead, '第 2 小回合：丙已死，不应再对甲出手（甲应存活）');
+  const run = sub => {
+    G.duel.sub = sub;
+    const m0 = p0.minions[0], m1 = p1.minions[0], m2 = p2.minions[0];
+    m0.atk = 2; m0.hp = m0.maxHp = 99;
+    m1.atk = 1; m1.hp = m1.maxHp = 5;
+    m2.atk = 2; m2.hp = m2.maxHp = 1;
+    G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid }, 2: { minion: m2.uid } };
+    ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
+    E.revealAndResolve(G);
+    return G.duel.results.find(r => r.field === 'F');
+  };
+  const r1 = run(1);
+  ok(r1.units[2].dead, '第 1 小回合：丙 1 血应被击杀');
+  ok(r1.units[1].hp === 1, '第 1 小回合：甲(2) 与丙(2) 同时命中乙，乙 5 → 1，实际 ' + r1.units[1].hp);
+  ok(r1.units[0].hp === 96, '第 1 小回合：乙(1) 与丙(2) 同时命中甲，甲 99 → 96，实际 ' + r1.units[0].hp);
+  const r2 = run(2);
+  ok(r2.units[2].dead && r2.units[1].hp === 1 && r2.units[0].hp === 96, '第 2 小回合结果应与第 1 小回合完全相同（无轮换先手）');
 }
 
 // 三人 F 里有人出局 → 立即收缩为两人两两对打
@@ -266,7 +261,7 @@ console.log('· 四人 F 里出局后下一小回合收缩');
   m2.atk = 2; m2.hp = m2.maxHp = 99;
   m3.hp = m3.maxHp = 1;
   p3.hp = 1;
-  // 只有丙、丁有兵：F 顺序 甲→乙→丙→丁，过滤空场后是 丙→丁，丙先手秒丁
+  // 只有丙、丁有兵：统一结算，丙 2 攻打掉 1 血丁，丁同时也会还手
   G.duel.picks.F = { 2: { minion: m2.uid }, 3: { minion: m3.uid } };
   ['A', 'B', 'C', 'D'].forEach(id => { G.duel.picks[id] = {}; });
   E.revealAndResolve(G);

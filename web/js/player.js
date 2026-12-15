@@ -291,7 +291,7 @@
       const shown = d.revealed && revealStep > fIdx;
       const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
       return `<div class="field ${f.melee ? 'melee' : ''}">
-        <div class="fid">战场 ${f.id}${f.cycle ? ' · 循环' : f.melee ? ' · 混战' : ''}</div>
+        <div class="fid">战场 ${f.id}${f.melee ? ' · 混战' : ''}</div>
         <div class="slots">
           ${f.players.filter(pid => G.players[pid].alive).map(pid => {
             const pl = G.players[pid];

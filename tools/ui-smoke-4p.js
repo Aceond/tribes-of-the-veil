@@ -1,4 +1,4 @@
-// tools/ui-smoke-4p.js —— 四人局战场布局截图（正方形排布 + 中央 F 循环）
+// tools/ui-smoke-4p.js —— 四人局战场布局截图（正方形排布 + 中央 F 混战）
 const path = require('path');
 const fs = require('fs');
 const PW = 'playwright-core';
@@ -53,8 +53,8 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   console.log('战场:', JSON.stringify(layout));
   if (layout.length !== 5) { console.log('✗ 四人局应为 5 个战场，实际', layout.length); process.exit(1); }
   const f = layout.find(x => x.id === 'F');
-  if (!f || !f.cycle) { console.log('✗ 未找到 F 循环战场'); process.exit(1); }
-  if (f.order.join(',') !== '0,1,2,3') { console.log('✗ F 顺序不对:', f.order); process.exit(1); }
+  if (!f || !f.cycle) { console.log('✗ 未找到 F 中央战场'); process.exit(1); }
+  if (f.order) { console.log('✗ F 不应再有出手顺序:', f.order); process.exit(1); }
 
   await browser.close();
   if (errors.length) { console.log('✗ 前端报错：'); errors.slice(0, 20).forEach(e => console.log('  ' + e)); process.exit(1); }

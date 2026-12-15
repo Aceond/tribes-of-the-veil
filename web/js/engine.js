@@ -506,20 +506,20 @@ window.Engine = (function () {
       const lanes = g.cfg.twoPlayerThreeLanes ? 3 : 1;
       for (let i = 0; i < lanes; i++) fields.push({ id: 'ABCDEFG'[i], players: ps.slice(), melee: false });
     } else if (n === 3) {
-      // 三人局：A/B/C 两两互打 + F 三人循环（每小回合轮换起始玩家）
+      // 三人局：A/B/C 两两互打 + F 中央战场（全员统一结算）
       fields.push({ id: 'A', players: [ps[0], ps[1]], melee: false });
       fields.push({ id: 'B', players: [ps[0], ps[2]], melee: false });
       fields.push({ id: 'C', players: [ps[1], ps[2]], melee: false });
-      fields.push({ id: 'F', players: ps.slice(), melee: true, cycle: true, order: ps.slice() });
+      fields.push({ id: 'F', players: ps.slice(), melee: true, cycle: true });
     } else if (n === 4) {
-      // 四人局：正方形四条边 A 甲乙 / B 乙丙 / C 丙丁 / D 丁甲，中间 F 四人循环
+      // 四人局：正方形四条边 A 甲乙 / B 乙丙 / C 丙丁 / D 丁甲，中间 F 中央战场
       // 不设对角线 —— 每人正好 2 条边 + F = 3 个战场
       const [jia, yi, bing, ding] = ps;
       fields.push({ id: 'A', players: [jia, yi], melee: false });    // 左边
       fields.push({ id: 'B', players: [yi, bing], melee: false });   // 下边
       fields.push({ id: 'C', players: [bing, ding], melee: false }); // 右边
       fields.push({ id: 'D', players: [ding, jia], melee: false });  // 上边
-      fields.push({ id: 'F', players: ps.slice(), melee: true, cycle: true, order: ps.slice() });
+      fields.push({ id: 'F', players: ps.slice(), melee: true, cycle: true });
     } else {
       // 兜底：5 人以上（正常不会出现）按全组合两两对打
       let k = 0;
@@ -830,19 +830,18 @@ window.Engine = (function () {
       const alive = ctx.fieldPlayers.filter(pid => ctx.units[pid] && ctx.units[pid].hp > 0);
       if (alive.length >= 2) {
         if (f.cycle) {
-          // 中央循环场：每人只打「下一个」，单向下手，先手击杀则后手本轮出不了手。
-          // 起始下单者每小回合轮换：第 1 小回合 甲→乙→丙(→丁)，第 2 小回合 乙→丙→甲，以此类推。
-          const base = f.order || f.players;
-          const shift = base.length ? (((d.sub - 1) % base.length) + base.length) % base.length : 0;
-          const rotated = base.slice(shift).concat(base.slice(0, shift));
-          const order = rotated.filter(pid => ctx.units[pid]);
-          for (let i = 0; i < order.length; i++) {
-            const aPid = order[i], bPid = order[(i + 1) % order.length];
-            const A = ctx.units[aPid], B = ctx.units[bPid];
-            if (!A || !B || A.hp <= 0 || B.hp <= 0) continue;
+          // 中央战场：全员统一结算 —— 所有存活随从同时出手，
+          // 各对其余存活随从造成一次攻击伤害（风怒两次），再统一判定死亡。
+          // 没有先后手：被击杀的随从这一轮照样把伤害打出去。
+          const snap = alive.slice();
+          for (const aPid of snap) {
+            const A = ctx.units[aPid];
             const aHits = A._windNow ? 2 : 1;
-            for (let k = 0; k < aHits && B.hp > 0; k++) strike(g, A, B, g.players[aPid], g.players[bPid], ctx);
-            checkDeath(g, B, g.players[bPid], ctx);
+            for (const bPid of snap) {
+              if (bPid === aPid) continue;
+              const B = ctx.units[bPid];
+              for (let k = 0; k < aHits; k++) strike(g, A, B, g.players[aPid], g.players[bPid], ctx);
+            }
           }
           for (const pid of alive) checkDeath(g, ctx.units[pid], g.players[pid], ctx);
         } else if (f.melee && alive.length > 2) {
@@ -924,7 +923,7 @@ window.Engine = (function () {
   }
 
   // 结算整个小回合：所有战场按字母顺序依次结算（A → B → C → D → F）。
-  // F 是中央循环场，排在最后；它每次内部的起始下单者随小回合轮换。
+  // F 是中央战场，排在最后；它内部全员统一结算，没有先后手。
   // 顺序结算下，前面场次把某人打出场后，他后面本来要参与的场自然结算不了
   // （resolveField 会按存活者过滤），等价于「当场收缩」，不需要额外迁移派兵。
   function revealAndResolve(g) {
