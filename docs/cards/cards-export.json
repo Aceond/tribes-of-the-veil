@@ -8,9 +8,17 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "战歌图腾",
+      "need": 3,
+      "to": "血吼大酋长",
+      "toId": "orc_m075"
+    },
+    "text": "合成[战歌图腾]：集齐 3 张同类型合成卡，合成为「血吼大酋长」。",
     "art": "assets/cards/orc_m001.png",
     "raceName": "兽族",
     "typeName": "随从",
@@ -25,9 +33,17 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "战歌图腾",
+      "need": 3,
+      "to": "血吼大酋长",
+      "toId": "orc_m075"
+    },
+    "text": "合成[战歌图腾]：集齐 3 张同类型合成卡，合成为「血吼大酋长」。",
     "art": "assets/cards/orc_m002.png",
     "raceName": "兽族",
     "typeName": "随从",
@@ -42,9 +58,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "战歌图腾",
+      "need": 3,
+      "to": "血吼大酋长",
+      "toId": "orc_m075"
+    },
+    "text": "合成[战歌图腾]：集齐 3 张同类型合成卡，合成为「血吼大酋长」。",
     "art": "assets/cards/orc_m003.png",
     "raceName": "兽族",
     "typeName": "随从",
@@ -3835,9 +3859,17 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "圣光徽记",
+      "need": 3,
+      "to": "洛丹伦王子",
+      "toId": "human_m074"
+    },
+    "text": "合成[圣光徽记]：集齐 3 张同类型合成卡，合成为「洛丹伦王子」。",
     "art": "assets/cards/human_m001.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -3852,9 +3884,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "圣光徽记",
+      "need": 3,
+      "to": "洛丹伦王子",
+      "toId": "human_m074"
+    },
+    "text": "合成[圣光徽记]：集齐 3 张同类型合成卡，合成为「洛丹伦王子」。",
     "art": "assets/cards/human_m002.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -3869,9 +3909,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "圣光徽记",
+      "need": 3,
+      "to": "洛丹伦王子",
+      "toId": "human_m074"
+    },
+    "text": "合成[圣光徽记]：集齐 3 张同类型合成卡，合成为「洛丹伦王子」。",
     "art": "assets/cards/human_m003.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -7801,9 +7849,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "天灾骨片",
+      "need": 3,
+      "to": "亡灵大领主",
+      "toId": "undead_m073"
+    },
+    "text": "合成[天灾骨片]：集齐 3 张同类型合成卡，合成为「亡灵大领主」。",
     "art": "assets/cards/undead_m004.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -7818,9 +7874,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "天灾骨片",
+      "need": 3,
+      "to": "亡灵大领主",
+      "toId": "undead_m073"
+    },
+    "text": "合成[天灾骨片]：集齐 3 张同类型合成卡，合成为「亡灵大领主」。",
     "art": "assets/cards/undead_m005.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -7835,9 +7899,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "天灾骨片",
+      "need": 3,
+      "to": "亡灵大领主",
+      "toId": "undead_m073"
+    },
+    "text": "合成[天灾骨片]：集齐 3 张同类型合成卡，合成为「亡灵大领主」。",
     "art": "assets/cards/undead_m006.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -11654,9 +11726,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "月林枝",
+      "need": 3,
+      "to": "森林将军",
+      "toId": "elf_m074"
+    },
+    "text": "合成[月林枝]：集齐 3 张同类型合成卡，合成为「森林将军」。",
     "art": "assets/cards/elf_m004.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -11671,9 +11751,17 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "月林枝",
+      "need": 3,
+      "to": "森林将军",
+      "toId": "elf_m074"
+    },
+    "text": "合成[月林枝]：集齐 3 张同类型合成卡，合成为「森林将军」。",
     "art": "assets/cards/elf_m005.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -11688,9 +11776,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "月林枝",
+      "need": 3,
+      "to": "森林将军",
+      "toId": "elf_m074"
+    },
+    "text": "合成[月林枝]：集齐 3 张同类型合成卡，合成为「森林将军」。",
     "art": "assets/cards/elf_m006.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -15516,9 +15612,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "潮汐珠",
+      "need": 3,
+      "to": "海巫",
+      "toId": "naga_m072"
+    },
+    "text": "合成[潮汐珠]：集齐 3 张同类型合成卡，合成为「海巫」。",
     "art": "assets/cards/naga_m004.png",
     "raceName": "娜迦",
     "typeName": "随从",
@@ -15533,9 +15637,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "潮汐珠",
+      "need": 3,
+      "to": "海巫",
+      "toId": "naga_m072"
+    },
+    "text": "合成[潮汐珠]：集齐 3 张同类型合成卡，合成为「海巫」。",
     "art": "assets/cards/naga_m005.png",
     "raceName": "娜迦",
     "typeName": "随从",
@@ -15550,9 +15662,17 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "潮汐珠",
+      "need": 3,
+      "to": "海巫",
+      "toId": "naga_m072"
+    },
+    "text": "合成[潮汐珠]：集齐 3 张同类型合成卡，合成为「海巫」。",
     "art": "assets/cards/naga_m006.png",
     "raceName": "娜迦",
     "typeName": "随从",
@@ -19403,9 +19523,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "龙鳞",
+      "need": 3,
+      "to": "红龙领主",
+      "toId": "dragon_m074"
+    },
+    "text": "合成[龙鳞]：集齐 3 张同类型合成卡，合成为「红龙领主」。",
     "art": "assets/cards/dragon_m004.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19420,9 +19548,17 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "龙鳞",
+      "need": 3,
+      "to": "红龙领主",
+      "toId": "dragon_m074"
+    },
+    "text": "合成[龙鳞]：集齐 3 张同类型合成卡，合成为「红龙领主」。",
     "art": "assets/cards/dragon_m005.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19437,9 +19573,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "龙鳞",
+      "need": 3,
+      "to": "红龙领主",
+      "toId": "dragon_m074"
+    },
+    "text": "合成[龙鳞]：集齐 3 张同类型合成卡，合成为「红龙领主」。",
     "art": "assets/cards/dragon_m006.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -23256,9 +23400,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "渊火",
+      "need": 3,
+      "to": "艾瑞达巫师",
+      "toId": "demon_m073"
+    },
+    "text": "合成[渊火]：集齐 3 张同类型合成卡，合成为「艾瑞达巫师」。",
     "art": "assets/cards/demon_m004.png",
     "raceName": "恶魔",
     "typeName": "随从",
@@ -23273,9 +23425,17 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "渊火",
+      "need": 3,
+      "to": "艾瑞达巫师",
+      "toId": "demon_m073"
+    },
+    "text": "合成[渊火]：集齐 3 张同类型合成卡，合成为「艾瑞达巫师」。",
     "art": "assets/cards/demon_m005.png",
     "raceName": "恶魔",
     "typeName": "随从",
@@ -23290,9 +23450,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "渊火",
+      "need": 3,
+      "to": "艾瑞达巫师",
+      "toId": "demon_m073"
+    },
+    "text": "合成[渊火]：集齐 3 张同类型合成卡，合成为「艾瑞达巫师」。",
     "art": "assets/cards/demon_m006.png",
     "raceName": "恶魔",
     "typeName": "随从",
@@ -27116,9 +27284,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "祖灵骨",
+      "need": 3,
+      "to": "祖灵祭司",
+      "toId": "troll_m072"
+    },
+    "text": "合成[祖灵骨]：集齐 3 张同类型合成卡，合成为「祖灵祭司」。",
     "art": "assets/cards/troll_m004.png",
     "raceName": "巨魔",
     "typeName": "随从",
@@ -27133,9 +27309,17 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "祖灵骨",
+      "need": 3,
+      "to": "祖灵祭司",
+      "toId": "troll_m072"
+    },
+    "text": "合成[祖灵骨]：集齐 3 张同类型合成卡，合成为「祖灵祭司」。",
     "art": "assets/cards/troll_m005.png",
     "raceName": "巨魔",
     "typeName": "随从",
@@ -27150,9 +27334,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "祖灵骨",
+      "need": 3,
+      "to": "祖灵祭司",
+      "toId": "troll_m072"
+    },
+    "text": "合成[祖灵骨]：集齐 3 张同类型合成卡，合成为「祖灵祭司」。",
     "art": "assets/cards/troll_m006.png",
     "raceName": "巨魔",
     "typeName": "随从",
@@ -30968,9 +31160,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "炉渣锭",
+      "need": 3,
+      "to": "火炮大师",
+      "toId": "dwarf_m073"
+    },
+    "text": "合成[炉渣锭]：集齐 3 张同类型合成卡，合成为「火炮大师」。",
     "art": "assets/cards/dwarf_m004.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -30985,9 +31185,17 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "炉渣锭",
+      "need": 3,
+      "to": "火炮大师",
+      "toId": "dwarf_m073"
+    },
+    "text": "合成[炉渣锭]：集齐 3 张同类型合成卡，合成为「火炮大师」。",
     "art": "assets/cards/dwarf_m005.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -31002,9 +31210,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "炉渣锭",
+      "need": 3,
+      "to": "火炮大师",
+      "toId": "dwarf_m073"
+    },
+    "text": "合成[炉渣锭]：集齐 3 张同类型合成卡，合成为「火炮大师」。",
     "art": "assets/cards/dwarf_m006.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -34858,9 +35074,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素核",
+      "need": 3,
+      "to": "山岭巨人",
+      "toId": "elemental_m073"
+    },
+    "text": "合成[元素核]：集齐 3 张同类型合成卡，合成为「山岭巨人」。",
     "art": "assets/cards/elemental_m005.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -34875,9 +35099,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素核",
+      "need": 3,
+      "to": "山岭巨人",
+      "toId": "elemental_m073"
+    },
+    "text": "合成[元素核]：集齐 3 张同类型合成卡，合成为「山岭巨人」。",
     "art": "assets/cards/elemental_m006.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -35093,9 +35325,17 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素核",
+      "need": 3,
+      "to": "山岭巨人",
+      "toId": "elemental_m073"
+    },
+    "text": "合成[元素核]：集齐 3 张同类型合成卡，合成为「山岭巨人」。",
     "art": "assets/cards/elemental_m015.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -38709,9 +38949,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "旅者信物",
+      "need": 3,
+      "to": "传奇冒险者",
+      "toId": "neutral_m071"
+    },
+    "text": "合成[旅者信物]：集齐 3 张同类型合成卡，合成为「传奇冒险者」。",
     "art": "assets/cards/neutral_m004.png",
     "raceName": "中立",
     "typeName": "随从",
@@ -38726,9 +38974,17 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "旅者信物",
+      "need": 3,
+      "to": "传奇冒险者",
+      "toId": "neutral_m071"
+    },
+    "text": "合成[旅者信物]：集齐 3 张同类型合成卡，合成为「传奇冒险者」。",
     "art": "assets/cards/neutral_m005.png",
     "raceName": "中立",
     "typeName": "随从",
@@ -38769,9 +39025,17 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "synth"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "旅者信物",
+      "need": 3,
+      "to": "传奇冒险者",
+      "toId": "neutral_m071"
+    },
+    "text": "合成[旅者信物]：集齐 3 张同类型合成卡，合成为「传奇冒险者」。",
     "art": "assets/cards/neutral_m007.png",
     "raceName": "中立",
     "typeName": "随从",

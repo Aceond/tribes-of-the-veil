@@ -26,6 +26,16 @@
     return i;
   }
 
+  // 合成条：同类型合成卡只占 1 个随从格；凑齐描述张数可合成为目标卡
+  function synthBar(p) {
+    const gs = E.synthGroups(p);
+    if (!gs.length) return '';
+    return `<div class="drawbar">
+    <span class="lbl">合成（同类型多张只占 1 个随从格）</span>
+    ${gs.map(g => `<button class="btn sm ${g.ready ? 'gold' : ''}" data-syn="${esc(g.type)}" ${g.ready ? '' : 'disabled'}>合成[${esc(g.type)}] ${g.count}/${g.need} → ${esc(g.to)}</button>`).join('')}
+  </div>`;
+  }
+
   // 逐场揭晓节奏（和主持台一致）
   let revealStep = 0, revealTimer = null, revealKey = '';
 
@@ -179,13 +189,13 @@
     <button class="btn primary" data-pool="equip">装备</button>
     <button class="btn primary" data-pool="spell">法术</button>
     <span class="hint">保底 ${p.pity}/9</span>
-    ${p.minions.length >= E.MINION_CAP
+    ${E.minionSlotCount(p.minions) >= E.MINION_CAP
       ? (sel.replaceMode
         ? `<span class="hint warn">点下方要替换的随从<button class="btn sm" data-rep="none">取消</button></span>`
         : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-rep="on">选替换目标</button></span>`)
-      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
+      : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
   </div>
-  <h3>随从（${p.minions.length}）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
+  <h3>随从（${p.minions.length} 张 · 占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
     ${p.minions.map(mn => {
       const uc = E.upgradeCost(mn);
@@ -199,6 +209,7 @@
       </div>`;
     }).join('') || '<div class="dim">还没有随从</div>'}
   </div>
+  ${synthBar(p)}
   <h3>装备（${p.equips.length}）<small>点装备，再点随从装上；每名随从只能带 1 件，装上永久绑定</small></h3>
   <div class="grid small">
     ${p.equips.map(e => `<div class="slot">
@@ -220,7 +231,7 @@
 </div>`;
 
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
-      const full = p.minions.length >= E.MINION_CAP;
+      const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
       const pool = b.dataset.pool;
       if (full && (pool === 'minion' || pool === 'neutral') && !sel.replace)
         return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
@@ -233,6 +244,9 @@
       render();
     });
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.stopPropagation(); act('upgrade', { uid: b.dataset.up }); });
+    m.querySelectorAll('[data-syn]').forEach(b => b.onclick = () => {
+      act('combine', { type: b.dataset.syn });
+    });
     m.querySelectorAll('[data-sell]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       if (!confirm('确定出售这张卡？')) return;
@@ -331,7 +345,7 @@
       </div>`;
     }).join('')}
   </div>
-  <h3>待命随从 <small>${p.minions.length}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
+  <h3>待命随从 <small>${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
   <div class="tray">
     ${p.minions.map(mn => {
       const usable = E.minionUsable(G, ME, mn);
@@ -346,6 +360,7 @@
       : '<span class="dim">没有装备</span>'}
     ${sel.equip ? `<span class="hint ok">已选装备 → 点下方随从装上<button class="btn sm" data-eq="none">取消</button></span>` : '<span class="hint">先点装备，再点随从</span>'}
   </div>`}
+  ${d.revealed ? '' : synthBar(p)}
   <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
   <div class="tray small">
     ${p.spells.map(s => { const ready = s.cdRound !== G.duel.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: ME, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
@@ -356,11 +371,11 @@
     <button class="btn primary" data-dd="neutral">中立随从</button>
     <button class="btn primary" data-dd="equip">装备</button>
     <button class="btn primary" data-dd="spell">法术</button>
-    ${p.minions.length >= E.MINION_CAP
+    ${E.minionSlotCount(p.minions) >= E.MINION_CAP
       ? (sel.replaceMode
         ? `<span class="hint warn">点下方要替换的随从${sel.replace ? '（已选）' : ''}<button class="btn sm" data-dd="none">取消</button></span>`
         : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-dd="rep">选替换目标</button></span>`)
-      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
+      : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
   </div>`}
   ${d.revealed ? '' : `<div class="drawbar">
     <span class="lbl">升级随从（每名限一次）</span>
@@ -372,6 +387,9 @@
   <div class="dim wait">${d.revealed ? '本小回合已结算，等主持台推进。' : '全员派遣后由主持台揭晓结算。'}</div>
 </div>`;
 
+    m.querySelectorAll('[data-syn]').forEach(b => b.onclick = () => {
+      act('combine', { type: b.dataset.syn });
+    });
     m.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
       const u = b.dataset.eq;
       if (u === 'none' || sel.equip === u) sel.equip = null;
@@ -382,7 +400,7 @@
       const pool = b.dataset.dd;
       if (pool === 'none') { sel.replaceMode = false; sel.replace = null; render(); return; }
       if (pool === 'rep') { sel.replaceMode = true; sel.minion = null; sel.spell = null; render(); return; }
-      const full = p.minions.length >= E.MINION_CAP;
+      const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
       if (full && !sel.replace) return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
       act('draw', { pool, replaceUid: full ? sel.replace : null });
       sel.replace = null; sel.replaceMode = false;

@@ -471,20 +471,24 @@ console.log('· 决斗期抽卡与满员替换');
   const p = G.players[0];
   ok(p.gold > 0, '决斗期应保留金币');
 
-  // 进入决斗时已保底补满 10 张，所以满员抽卡必须先给替换目标
-  ok(p.minions.length === E.MINION_CAP, '进决斗应已补满 10 张，实际 ' + p.minions.length);
+  // 进入决斗时已保底补满 10 格，所以满员抽卡必须先给替换目标
+  ok(E.minionSlotCount(p.minions) === E.MINION_CAP, '进决斗应已补满 10 格，实际 ' + E.minionSlotCount(p.minions));
   const g0 = p.gold;
   const r2 = E.draw(G, 0, 'minion');
   ok(!r2.ok && /替换/.test(r2.msg || ''), '满员抽随从应要求指定替换目标');
   ok(p.gold === g0, '被拒的抽卡不应扣钱');
 
-  // 给了替换目标 → 成功，且总数仍是 10
-  const victim = p.minions[0];
+  // 给了能腾出格子的替换目标 → 成功，且仍占 10 格
+  const victim = p.minions.find(m => E.removalFreesSlot(p.minions, m));
   const r3 = E.draw(G, 0, 'minion', victim.uid);
   ok(r3.ok, '指定替换目标后应能抽卡');
-  ok(p.minions.length === E.MINION_CAP, '替换后随从数应仍为 ' + E.MINION_CAP);
-  ok(!p.minions.some(x => x.uid === victim.uid), '被替换的随从应离场');
-  ok(r3.replaced && r3.replaced.uid === victim.uid, '返回值应带被替换者');
+  ok(E.minionSlotCount(p.minions) === E.MINION_CAP, '替换后随从应仍占 ' + E.MINION_CAP + ' 格，实际 ' + E.minionSlotCount(p.minions));
+  // 若抽到的是已有合成类型的卡，会直接并入合成组、不消耗替换目标
+  const mergedSameType = !r3.replaced;
+  if (!mergedSameType) {
+    ok(!p.minions.some(x => x.uid === victim.uid), '被替换的随从应离场');
+    ok(r3.replaced && r3.replaced.uid === victim.uid, '返回值应带被替换者');
+  }
 
   // 非法替换目标（不存在）应被拒
   const rBad = E.draw(G, 0, 'minion', 'not-a-real-uid');
@@ -644,6 +648,58 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     ok(E.equipSlotsOf(sm) === 2, '特殊装备应使槽位变 2');
     ok(!E.equip(G4, 0, n2.uid, sm.uid).ok, '超过槽位上限的第 3 件应被拒绝');
   }
+}
+
+console.log('· 合成词条：同类型只占 1 个随从格 / 凑齐合成');
+{
+  const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startGold: 99 });
+  for (let i = 0; i < 2; i++) E.setRace(G, i, i === 0 ? 'orc' : 'human');
+  E.startAdventure(G);
+  while (G.phase === 'adventure') {
+    G.players.forEach(p => E.choose(G, p.id, E.currentEvent(G, p.id).options.findIndex(o => !o.locked)));
+    E.revealEvent(G); E.nextEvent(G);
+  }
+  E.startDuel(G);
+  const p = G.players[0];
+  p.minions = [];
+  const synthCards = window.CARDS.filter(c => c.synth);
+  const type = synthCards[0].synth.type;
+  const groupCards = synthCards.filter(c => c.synth.type === type);
+  ok(groupCards.length === 3, `合成类型「${type}」应有 3 张材料，实际 ${groupCards.length}`);
+  const need = groupCards[0].synth.need;
+  const targetName = groupCards[0].synth.to;
+  ok(need === 3, '这张合成卡应需要 3 张');
+
+  // 2 张同类型：占 1 格，但还不满合成需求
+  p.minions.push(E.makeInstance(groupCards[0]), E.makeInstance(groupCards[1]));
+  ok(E.minionSlotCount(p.minions) === 1, '多张同类型合成卡只占 1 个随从格，实际 ' + E.minionSlotCount(p.minions));
+  const gs0 = E.synthGroups(p);
+  ok(gs0.length === 1 && gs0[0].count === 2 && gs0[0].ready === false, '合成进度应为 2/3 未就绪');
+  ok(!E.combine(G, 0, type).ok, '不足 3 张不能合成');
+
+  // 第 3 张仍只占 1 格，可合成
+  p.minions.push(E.makeInstance(groupCards[2]));
+  ok(E.minionSlotCount(p.minions) === 1, '3 张同类型仍只占 1 格');
+  ok(E.synthGroups(p)[0].ready === true, '3/3 应显示可合成');
+  const cRes = E.combine(G, 0, type);
+  ok(cRes.ok && cRes.card && cRes.card.name === targetName, `合成应获得「${targetName}」，实际 ${cRes.card && cRes.card.name}`);
+  ok(p.minions.length === 1 && p.minions[0].name === targetName, '合成后材料应被消耗，只剩目标卡');
+  ok(E.minionSlotCount(p.minions) === 1 && !p.minions[0].synth, '目标卡占 1 格且不再是合成卡');
+  ok(cRes.consumed.length === 3, '应消耗 3 张材料');
+
+  // 占格上限：9 张普通 + 同类型合成卡 2 张 = 10 格（11 张牌）
+  p.minions = [];
+  const plain = window.CARDS.filter(c => c.type === 'minion' && !c.synth && c.rarity === 'common');
+  for (let i = 0; i < 9; i++) p.minions.push(E.makeInstance(plain[i % plain.length]));
+  const s0 = E.makeInstance(groupCards[0]), s1 = E.makeInstance(groupCards[1]);
+  p.minions.push(s0, s1);
+  ok(p.minions.length === 11 && E.minionSlotCount(p.minions) === 10, '11 张牌（其中 2 张同类型合成卡）应只占 10 格');
+  ok(!E.draw(G, 0, 'minion').ok, '占满 10 格后抽随从应要求替换');
+  const rBlocked = E.draw(G, 0, 'minion', s0.uid);
+  ok(!rBlocked.ok && /共占一格/.test(rBlocked.msg || ''), '满格时替换合成组里的一张（组内还有同类型）不应腾出格子，实际：' + (rBlocked.msg || 'ok'));
+  const rOk = E.draw(G, 0, 'minion', p.minions[0].uid);
+  ok(rOk.ok, '替换一张普通随从应成功腾格，实际：' + (rOk.msg || 'ok'));
+  ok(E.minionSlotCount(p.minions) <= 10, '替换后不应超过 10 格，实际 ' + E.minionSlotCount(p.minions));
 }
 
 console.log('· 下一回合生效（临时·挂起→下回合生效）');

@@ -112,7 +112,8 @@ function parseMods(str, type) {
   const modes = [];
   let evo = null;
   let grow = null;
-  if (!str) return { kw, fx, evo, grow, modes };
+  let synth = null;
+  if (!str) return { kw, fx, evo, grow, modes, synth };
   const bareTrigger = type === 'spell' ? 'cast' : type === 'equip' ? 'aura' : null;
 
   for (const raw of String(str).split(',')) {
@@ -138,6 +139,13 @@ function parseMods(str, type) {
       }
       continue;
     }
+    if ((m = t.match(/^syn:([^:]+):(\d+):(.+)$/))) {
+      if (type !== 'minion') { err(`只有随从卡能使用合成词条 "${t}"`); continue; }
+      if (+m[2] < 2) { err(`合成需求至少 2 张: "${t}"`); continue; }
+      synth = { type: m[1].trim(), need: +m[2], to: m[3].trim() };
+      kw.push('synth');
+      continue;
+    }
     if ((m = t.match(/^enrage(\d+)$/))) { kw.push('enrage'); fx.push({ trigger: 'passive', op: 'enrage', n: +m[1] }); continue; }
     if (type === 'equip') {
       if ((m = t.match(/^decay(\d+)$/))) { fx.push({ trigger: 'aura', op: 'decay', n: +m[1] }); continue; }
@@ -149,11 +157,11 @@ function parseMods(str, type) {
     }
     err(`未知关键字 "${t}"`);
   }
-  return { kw, fx, evo, grow, modes };
+  return { kw, fx, evo, grow, modes, synth };
 }
 
 const KW_TEXT = {
-  battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化',
+  battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化', synth: '合成',
 };
 const DUR_TEXT = { battle: '（临时）', round: '（本大回合）', next: '（下一回合生效）', perm: '（永久）' };
 const OP_TEXT = {
@@ -197,10 +205,11 @@ function buildText(mods) {
     else parts.push(txt);
   }
   for (const k of ['战吼', '亡语']) if (grouped[k]) parts.push(`${k}：${grouped[k].join('，')}`);
-  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo'].includes(k));
+  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo', 'synth'].includes(k));
   for (const k of simple) parts.push(KW_TEXT[k] || k);
   if (mods.grow) parts.push(`成长：每获胜一次，永久 +${mods.grow.a}/+${mods.grow.h}`);
   if (mods.evo) parts.push(`进化：累计获胜 ${mods.evo.wins} 场后进化为「${mods.evo.to}」`);
+  if (mods.synth) parts.push(`合成[${mods.synth.type}]：集齐 ${mods.synth.need} 张同类型合成卡，合成为「${mods.synth.to}」`);
   return parts.join('。') + (parts.length ? '。' : '');
 }
 
@@ -263,8 +272,9 @@ for (const race of RACES) {
       }
       if (mods.grow) card.grow = mods.grow;
       if (mods.evo) card.evo = mods.evo;
+      if (mods.synth) card.synth = mods.synth;
       if (sec.type === 'spell') card.speed = spellSpeed(mods);
-      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, modes: mods.modes, grow: mods.grow, evo: mods.evo });
+      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, modes: mods.modes, grow: mods.grow, evo: mods.evo, synth: mods.synth });
       if (extra && extra.tribe) card.tribe = extra.tribe;
       card.art = `assets/cards/${id}.png`;
       all.push(card);
@@ -287,12 +297,27 @@ for (const race of RACES) {
   all.push({ __meta: true, race, playable: PLAYABLE.includes(race), ...meta });
 }
 
-// ---------- 进化链引用校验 ----------
+// ---------- 进化链 / 合成目标校验 ----------
+const cardById = new Map(all.filter(c => !c.__meta).map(c => [c.id, c]));
 for (const c of all) {
   if (c.__meta || !c.evo) continue;
   const target = byName.get(c.evo.to);
   if (!target) err(`${c.id}「${c.name}」进化目标「${c.evo.to}」不存在`);
   else c.evo.toId = target;
+}
+const synthTypes = new Map();
+for (const c of all) {
+  if (c.__meta || !c.synth) continue;
+  const targetId = byName.get(c.synth.to);
+  const target = targetId && cardById.get(targetId);
+  if (!target) { err(`${c.id}「${c.name}」合成目标「${c.synth.to}」不存在`); continue; }
+  if (target.type !== 'minion') { err(`${c.id}「${c.name}」合成目标「${c.synth.to}」必须是随从`); continue; }
+  if (target.synth) { err(`${c.id}「${c.name}」合成目标「${c.synth.to}」自身不能再是合成卡`); continue; }
+  c.synth.toId = target.id;
+  const prev = synthTypes.get(c.synth.type);
+  if (prev && (prev.need !== c.synth.need || prev.to !== c.synth.to)) {
+    err(`合成类型「${c.synth.type}」的合成描述不一致（${c.id} 与 ${prev.id}）`);
+  } else if (!prev) synthTypes.set(c.synth.type, { id: c.id, need: c.synth.need, to: c.synth.to });
 }
 
 const cards = all.filter(c => !c.__meta);

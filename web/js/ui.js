@@ -26,11 +26,21 @@
     return i;
   }
 
+  // 合成条：同类型合成卡只占 1 个随从格；凑齐描述张数可合成为目标卡
+  function synthBar(p) {
+    const gs = E.synthGroups(p);
+    if (!gs.length) return '';
+    return `<div class="drawbar">
+    <span class="lbl">合成（同类型多张只占 1 个随从格）</span>
+    ${gs.map(g => `<button class="btn sm ${g.ready ? 'gold' : ''}" data-syn="${esc(g.type)}" ${g.ready ? '' : 'disabled'}>合成[${esc(g.type)}] ${g.count}/${g.need} → ${esc(g.to)}</button>`).join('')}
+  </div>`;
+  }
+
 
   // 决斗期的抽卡 / 升级入口。随从满 10 张时点「选替换目标」，再点要换掉的随从，然后抽。
   function duelDrawBar(p, d) {
     const cost = E.drawCost(G, p);
-    const full = p.minions.length >= E.MINION_CAP;
+    const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
     const rep = sel.replace ? p.minions.find(x => x.uid === sel.replace) : null;
     if (d.revealed) return `<div class="drawbar dim">本小回合已结算，下一个小回合开始前可以继续抽卡。</div>`;
     return `<div class="drawbar">
@@ -43,7 +53,7 @@
       ? (sel.replaceMode
         ? `<span class="hint warn">点下方要替换掉的随从${rep ? `（已选「${esc(rep.name)}」）` : ''}<button class="btn sm" data-dd="none">取消</button></span>`
         : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-dd="rep">选替换目标</button></span>`)
-      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
+      : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
     <span class="hint">保底 ${p.pity}/9</span>
   </div>`;
   }
@@ -129,7 +139,7 @@
   <div class="pstats">
     <span title="金币">🪙 ${p.gold}</span>
     <span title="基地生命">🏰 ${p.hp}</span>
-    <span title="随从">⚔ ${p.minions.length}</span>
+    <span title="随从">⚔ ${E.minionSlotCount(p.minions)}</span>
     <span title="法术">✦ ${p.spells.length}</span>
     <span title="装备">⛨ ${p.equips.length}</span>
     ${ready}
@@ -359,13 +369,13 @@
     <button class="btn primary" data-pool="equip">装备</button>
     <button class="btn primary" data-pool="spell">法术</button>
     <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
-    ${p.minions.length >= E.MINION_CAP
+    ${E.minionSlotCount(p.minions) >= E.MINION_CAP
       ? (sel.replaceMode
         ? `<span class="hint warn">点下方要替换掉的随从${sel.replace ? `（已选「${esc((p.minions.find(x => x.uid === sel.replace) || {}).name || '')}」）` : ''}<button class="btn sm" data-rep="none">取消</button></span>`
         : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-rep="on">选替换目标</button></span>`)
-      : `<span class="hint">随从 ${p.minions.length}/${E.MINION_CAP}</span>`}
+      : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
   </div>
-  <h3>随从（${p.minions.length}）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
+  <h3>随从（${p.minions.length} 张 · 占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
     ${p.minions.map(mn => {
       const c = window.CARD_BY_ID[mn.cardId];
@@ -380,6 +390,7 @@
       </div>`;
     }).join('') || '<div class="dim">还没有随从</div>'}
   </div>
+  ${synthBar(p)}
   <h3>装备（${p.equips.length}）<small>先点装备，再点随从装上；每名随从只能带 1 件，装上永久绑定，不可更换或脱下</small></h3>
   <div class="grid small">
     ${p.equips.map(e => `<div class="slot">
@@ -398,7 +409,7 @@
 </div>`;
 
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
-      const full = p.minions.length >= E.MINION_CAP;
+      const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
       const pool = b.dataset.pool;
       if (full && (pool === 'minion' || pool === 'neutral') && !sel.replace)
         return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
@@ -413,6 +424,9 @@
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       act('upgrade', { pid: p.id, uid: b.dataset.up });
+    });
+    m.querySelectorAll('[data-syn]').forEach(b => b.onclick = () => {
+      act('combine', { pid: p.id, type: b.dataset.syn });
     });
     m.querySelectorAll('[data-sell]').forEach(b => b.onclick = e => {
       e.stopPropagation();
@@ -525,7 +539,7 @@
     }).join('')}
   </div>
 
-  <h3>待命随从 <small>${p.minions.length}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
+  <h3>待命随从 <small>${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
   <div class="tray">
     ${p.minions.map(mn => {
       const usable = E.minionUsable(G, p.id, mn);
@@ -548,6 +562,7 @@
       : '<span class="dim">没有装备</span>'}
     ${sel.equip ? `<span class="hint ok">已选装备 → 点下方随从装上<button class="btn sm" data-eq="none">取消</button></span>` : '<span class="hint">先点装备，再点随从</span>'}
   </div>`}
+  ${d.revealed ? '' : synthBar(p)}
   <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
   <div class="tray small">
     ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
@@ -561,6 +576,9 @@
 </div>`;
 
     // 决斗期装备选择
+    m.querySelectorAll('[data-syn]').forEach(b => b.onclick = () => {
+      act('combine', { pid: p.id, type: b.dataset.syn });
+    });
     m.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
       const u = b.dataset.eq;
       if (u === 'none' || sel.equip === u) sel.equip = null;
@@ -572,7 +590,7 @@
       const pool = b.dataset.dd;
       if (pool === 'none') { sel.replaceMode = false; sel.replace = null; render(); return; }
       if (pool === 'rep') { sel.replaceMode = true; sel.minion = null; sel.spell = null; render(); return; }
-      const full = p.minions.length >= E.MINION_CAP;
+      const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
       if (full && !sel.replace) return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
       act('draw', { pid: p.id, pool, replaceUid: full ? sel.replace : null });
       sel.replace = null; sel.replaceMode = false;
@@ -754,6 +772,9 @@
   持续性抉择法术每次施放都要重新选择效果，不记忆上次选择。<br>
   装备每名角色 1 件（带「特殊：可额外装备」的装备可多带），备战期场下、决斗期揭晓前场上都能装；
   效果分永久、本大回合临时、下一回合生效、概率（触发/每回合判定）与耐久（每次参战加成 -1）。</p>
+  <h3>合成</h3>
+  <p>带「合成」的卡写明类型、需求张数和目标卡：**同类型的所有合成卡合计只占 1 个随从格**（普通卡每张 1 格）。<br>
+  凑够描述张数后，点合成栏的按钮即可合成为目标卡（消耗对应材料）；抽到已有合成类型的卡会自动并入该组，不占新格。</p>
   <h3>胜负</h3>
   <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。</p>
 </div>`;

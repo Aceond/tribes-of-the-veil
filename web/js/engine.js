@@ -15,7 +15,7 @@ window.Engine = (function () {
   const MINION_CAP = 10;
 
   const KW_CN = {
-    battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化',
+    battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化', synth: '合成',
   };
 
   let uidSeq = 1;
@@ -57,6 +57,7 @@ window.Engine = (function () {
       grow: card.grow || null, evo: card.evo || null, text: card.text || '',
       equips: [], cdRound: -99,
       mods: [],   // 属性增减层：{ id, tag: perm|round|equip, atk, hp, source }
+      synth: card.synth ? { ...card.synth } : null,
     };
   }
   function makeSpell(card) {
@@ -70,6 +71,56 @@ window.Engine = (function () {
   }
   function makeEquip(card) {
     return { uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'equip', fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '' };
+  }
+
+  // ───────── 合成：同类型合成卡只占 1 个随从格 ─────────
+  // 占用随从格数：普通随从每张 1 格；每种合成类型的所有卡（无论几张 / 几个名字）合计 1 格
+  function minionSlotCount(minions) {
+    let slots = 0;
+    const types = new Set();
+    for (const m of minions || []) {
+      if (m && m.synth && m.synth.type) types.add(m.synth.type);
+      else slots++;
+    }
+    return slots + types.size;
+  }
+  function removalFreesSlot(minions, target) {
+    if (!target || !target.synth) return true;
+    return !minions.some(x => x !== target && x.synth && x.synth.type === target.synth.type);
+  }
+  function synthGroups(p) {
+    const map = new Map();
+    for (const m of p.minions || []) {
+      if (!m.synth) continue;
+      let g = map.get(m.synth.type);
+      if (!g) { g = { type: m.synth.type, need: m.synth.need, to: m.synth.to, toId: m.synth.toId, count: 0 }; map.set(m.synth.type, g); }
+      g.count++;
+    }
+    return [...map.values()].map(g => Object.assign(g, { ready: g.count >= g.need }));
+  }
+  const RAR_RANK = { common: 0, rare: 1, epic: 2, legend: 3, mythic: 4 };
+  // 合成：同一类型的合成卡凑够合成描述里的张数 → 合成为目标卡（消耗对应张数）
+  function combine(g, pid, type) {
+    const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    const group = (p.minions || []).filter(m => m.synth && m.synth.type === type);
+    if (!group.length) return { ok: false, msg: '没有该类型的合成卡' };
+    const need = group[0].synth.need;
+    if (group.length < need) return { ok: false, msg: `「${type}」还需 ${need - group.length} 张合成卡` };
+    const targetCard = byId(group[0].synth.toId) || (window.CARDS || []).find(c => c.name === group[0].synth.to);
+    if (!targetCard || targetCard.type !== 'minion') return { ok: false, msg: '合成目标不存在' };
+    const sorted = group.slice().sort((a, b) => (RAR_RANK[a.rarity] || 0) - (RAR_RANK[b.rarity] || 0) || String(a.uid).localeCompare(String(b.uid)));
+    const consume = sorted.slice(0, need);
+    const remaining = p.minions.filter(x => !consume.includes(x));
+    if (minionSlotCount(remaining) + 1 > MINION_CAP) return { ok: false, msg: `合成后还需 1 个随从格（当前 ${minionSlotCount(p.minions)}/${MINION_CAP}），先腾出空位` };
+    for (const m of consume) {
+      if (m.equips && m.equips.length) m.equips.forEach(e => p.equips.push(e));
+      p.minions.splice(p.minions.indexOf(m), 1);
+    }
+    const inst = makeMinion(targetCard);
+    p.minions.push(inst);
+    log(g, `${p.name} 合成「${type}」${need} 张 → 获得「${targetCard.name}」`, pid);
+    return { ok: true, card: inst, consumed: consume.map(m => ({ uid: m.uid, name: m.name })) };
   }
 
   // ───────── 属性增减层（临时 / 永久 / 装备） ─────────
@@ -375,14 +426,16 @@ window.Engine = (function () {
     const p = g.players[pid];
     const cost = drawCost(g, p);
     const poolIsMinion = pool === 'minion' || pool === 'neutral' || pool === 'any';
-    if (poolIsMinion && p.minions.length >= MINION_CAP) {
-      if (!replaceUid) return { ok: false, msg: `随从已满 ${MINION_CAP} 张，请先选择要替换的随从` };
-      if (!p.minions.some(x => x.uid === replaceUid)) return { ok: false, msg: '要替换的随从不存在' };
+    if (poolIsMinion && minionSlotCount(p.minions) >= MINION_CAP) {
+      if (!replaceUid) return { ok: false, msg: `随从格已满 ${MINION_CAP} 格，请先选择要替换的随从` };
+      const target = p.minions.find(x => x.uid === replaceUid);
+      if (!target) return { ok: false, msg: '要替换的随从不存在' };
       // 正在战场上的随从不能当替换目标，否则会把已派出的兵抽走
       if (g.duel && !g.duel.revealed) {
         const onField = Object.values(g.duel.picks).some(o => o[pid] && o[pid].minion === replaceUid);
         if (onField) return { ok: false, msg: '该随从本小回合已派出，换一个' };
       }
+      if (!removalFreesSlot(p.minions, target)) return { ok: false, msg: '这名合成卡仍与同类型合成卡共占一格，替换它腾不出随从格，换一张' };
     }
     if (p.freeDraws > 0) p.freeDraws--;
     else if (p.gold >= cost) p.gold -= cost;
@@ -399,12 +452,16 @@ window.Engine = (function () {
 
     if (['epic', 'legend', 'mythic'].includes(card.rarity)) p.pity = 0; else p.pity++;
     let replaced = null;
-    if (card.type === 'minion' && p.minions.length >= MINION_CAP) {
-      replaced = p.minions.find(x => x.uid === replaceUid) || null;
-      if (replaced) {
-        // 被替换掉的随从如果带着装备，装备退回装备栏（与出售一致）
-        if (replaced.equips && replaced.equips.length) replaced.equips.forEach(e => p.equips.push(e));
-        p.minions.splice(p.minions.indexOf(replaced), 1);
+    if (card.type === 'minion') {
+      // 同类型合成卡直接并入现有合成组，不占新的随从格，也无需替换
+      const mergeSynth = card.synth && p.minions.some(x => x.synth && x.synth.type === card.synth.type);
+      if (!mergeSynth && minionSlotCount(p.minions) >= MINION_CAP) {
+        replaced = p.minions.find(x => x.uid === replaceUid) || null;
+        if (replaced) {
+          // 被替换掉的随从如果带着装备，装备退回装备栏（与出售一致）
+          if (replaced.equips && replaced.equips.length) replaced.equips.forEach(e => p.equips.push(e));
+          p.minions.splice(p.minions.indexOf(replaced), 1);
+        }
       }
     }
     const inst = pushCard(p, card);
@@ -412,7 +469,7 @@ window.Engine = (function () {
     if (watch) watch.uses--;
     log(g, replaced
       ? `${p.name} 抽到「${card.name}」，替换掉「${replaced.name}」（${RARITY_CN[card.rarity]}）`
-      : `${p.name} 抽到「${card.name}」（${RARITY_CN[card.rarity]}）`, pid);
+      : `${p.name} 抽到「${card.name}」${card.synth && p.minions.some(x => x !== inst && x.synth && x.synth.type === card.synth.type) ? `（并入合成[${card.synth.type}]组，共占 1 格）` : ''}（${RARITY_CN[card.rarity]}）`, pid);
     return { ok: true, card: inst, replaced: replaced ? { uid: replaced.uid, name: replaced.name } : null };
   }
 
@@ -668,12 +725,16 @@ window.Engine = (function () {
   // 保底：补齐到 minMinions 张随从
   function topUpMinions(g, pid) {
     const p = g.players[pid];
-    const need = g.cfg.minMinions - p.minions.length;
+    const need = g.cfg.minMinions - minionSlotCount(p.minions);
     if (need <= 0) return 0;
     const commons = cardsOf(p.race, 'minion').filter(c => c.rarity === 'common');
-    for (let i = 0; i < need; i++) p.minions.push(makeMinion(pick(commons)));
-    log(g, `${p.name} 保底补发 ${need} 张随从`);
-    return need;
+    let added = 0;
+    while (minionSlotCount(p.minions) < g.cfg.minMinions && added < 80) {
+      p.minions.push(makeMinion(pick(commons)));
+      added++;
+    }
+    log(g, `${p.name} 保底补发 ${added} 张随从（占 ${minionSlotCount(p.minions)} 格）`);
+    return added;
   }
 
   // ───────── 阶段三：决斗 ─────────
@@ -1198,6 +1259,7 @@ window.Engine = (function () {
         m.maxHp = Math.max(1, target.hp + up.h + mods.hp); m.hp = m.maxHp;
         m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(f => ({ ...f }));
         m.grow = target.grow || null; m.evo = target.evo || null; m.text = target.text || '';
+        m.synth = target.synth ? { ...target.synth } : null;
         m.equips = keepEquips; m.level = keepLevel; m.wins = 0;
         log(g, `<b style="color:#f1c40f">进化！「${m.name}」重生</b>`);
       }
@@ -1240,6 +1302,7 @@ window.Engine = (function () {
     RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
+    minionSlotCount, removalFreesSlot, synthGroups, combine,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, towerById, pick, shuffle, makeInstance, removeCard,
     equipSlotsOf, refreshEquipRoundMods, expireRoundMods, addStatMod, removeStatMod,

@@ -18,7 +18,7 @@ races.forEach(r => { raceName[r.id] = r.name; });
 
 const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
 const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
-const KW_CN = { enrage: '激怒', grow: '成长', evo: '进化' };
+const KW_CN = { enrage: '激怒', grow: '成长', evo: '进化', synth: '合成' };
 
 // CSV 字段转义：包含逗号 / 引号 / 换行就用双引号包起来
 function csvCell(v) {

@@ -98,6 +98,15 @@
       phase: 'prep',
       run(E, G, pid, a) { return E.sell(G, pid, a.uid); },
     },
+    combine: {
+      // 合成：备战期与决斗期揭晓前都能把凑齐的同类型合成卡合成目标卡
+      phase: null,
+      run(E, G, pid, a) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能合成' };
+        if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一个小回合再合成' };
+        return E.combine(G, pid, a.type);
+      },
+    },
     equip: {
       // 备战期（场下）与决斗期（揭晓前，含已派上场的随从）都能装装备
       phase: null,
