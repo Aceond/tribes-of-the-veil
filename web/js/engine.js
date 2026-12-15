@@ -15,9 +15,7 @@ window.Engine = (function () {
   const MINION_CAP = 10;
 
   const KW_CN = {
-    first: '先攻', shield: '圣盾', poison: '剧毒', lifesteal: '吸血', rebirth: '复生',
-    tough: '坚韧', wind: '风怒', guard: '护卫', battlecry: '战吼', deathrattle: '亡语',
-    enrage: '激怒', sac: '献祭', grow: '成长', evo: '进化',
+    battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化',
   };
 
   let uidSeq = 1;
@@ -57,7 +55,7 @@ window.Engine = (function () {
       atk: card.atk, hp: card.hp, maxHp: card.hp, level: 0, wins: 0,
       kw: (card.kw || []).slice(), fx: (card.fx || []).map(f => ({ ...f })),
       grow: card.grow || null, evo: card.evo || null, text: card.text || '',
-      equips: [], cdRound: -99, shieldUsed: false, rebirthUsed: false,
+      equips: [], cdRound: -99,
     };
   }
   function makeSpell(card) {
@@ -380,8 +378,8 @@ window.Engine = (function () {
     return true;
   }
 
-  // 传说 / 神话的技能强化：战吼、亡语、激怒、光环三类都抬一档。
-  // 纯 keyword（先攻 / 圣盾 / 剧毒…）的随从换成等值的先攻 + 坚韧，保证「升了就变强」。
+  // 传说 / 神话的技能强化：战吼、亡语、激怒、光环、成长三类都抬一档。
+  // 没有任何数值技能的，补一条「战吼：对敌方随从造成 1 点伤害」，保证「升了就变强」。
   function upgradeSkill(m) {
     const bumpable = ['atk', 'hp', 'heal', 'gold', 'draw', 'free', 'siege', 'dmg', 'weak', 'enrage'];
     let touched = false;
@@ -390,10 +388,10 @@ window.Engine = (function () {
       fx.n += 1;
       touched = true;
     }
+    if (!touched && m.grow) { m.grow.a += 1; m.grow.h += 1; touched = true; }
     if (!touched) {
-      // 纯关键字随从：按强度顺位补一个还没有的强力关键字
-      const pickOne = ['shield', 'lifesteal', 'rebirth', 'poison', 'first', 'tough'].find(k => !m.kw.includes(k));
-      if (pickOne) m.kw.push(pickOne);
+      m.fx.push({ trigger: 'battlecry', op: 'dmg', n: 1 });
+      if (!m.kw.includes('battlecry')) m.kw.push('battlecry');
     }
     m.text = skillText(m);
   }
@@ -410,9 +408,6 @@ window.Engine = (function () {
     gold: n => `获得 ${n} 金币`,
     draw: n => `抽 ${n} 张牌`,
     enrage: n => `受伤后攻击力 +${n}`,
-    shield: () => '获得圣盾', poison: () => '获得剧毒', first: () => '获得先攻',
-    lifesteal: () => '获得吸血', rebirth: () => '获得复生', wind: () => '获得风怒',
-    tough: () => '获得坚韧', guard: () => '获得护卫',
     freeze: () => '冻结敌方随从（本场无法攻击）',
     nullify: () => '无效化敌方本场法术',
   };
@@ -426,7 +421,7 @@ window.Engine = (function () {
       if (label) grouped[label].push(txt); else parts.push(txt);
     }
     for (const k of ['战吼', '亡语']) if (grouped[k].length) parts.push(`${k}：${grouped[k].join('，')}`);
-    const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'sac', 'grow', 'evo'].includes(k));
+    const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo'].includes(k));
     for (const k of simple) parts.push(KW_CN[k] || k);
     if (m.grow) parts.push(`成长：每获胜一次，永久 +${m.grow.a}/+${m.grow.h}`);
     if (m.evo) parts.push(`进化：累计获胜 ${m.evo.wins} 场后进化为「${m.evo.to}」`);
@@ -662,24 +657,16 @@ window.Engine = (function () {
   function healBase(p, n) { p.hp = Math.min(p.maxHp, p.hp + n); }
 
   // 单次打击
-  function strike(g, attacker, defender, aOwner, dOwner, ctx) {
-    let dmg = attacker._atkNow;
+  function strike(g, attacker, defender) {
+    const dmg = attacker._atkNow;
     if (dmg <= 0) return;
-    const note = [];
-    if (defender._shieldNow) { defender._shieldNow = false; note.push('圣盾抵消'); log(g, `「${defender.name}」的圣盾抵消了伤害`); return; }
-    if (defender._toughNow && dmg > 0) { dmg -= 1; if (dmg < 0) dmg = 0; }
-    if (dmg > 0) {
-      defender.hp -= dmg;
-      if (attacker._poisonNow) { defender.hp = 0; note.push('剧毒'); }
-      if (attacker._lifestealNow) { healBase(aOwner, dmg); note.push(`吸血 +${dmg}`); }
-      if (defender._enrageNow > 0) { defender._atkNow += defender._enrageNow; }
-    }
-    log(g, `「${attacker.name}」→「${defender.name}」造成 ${dmg} 伤害${note.length ? '（' + note.join('，') + '）' : ''}`);
+    defender.hp -= dmg;
+    if (defender._enrageNow > 0) { defender._atkNow += defender._enrageNow; }
+    log(g, `「${attacker.name}」→「${defender.name}」造成 ${dmg} 伤害`);
   }
 
   function checkDeath(g, m, owner, ctx) {
     if (m.hp > 0) return false;
-    if (m._rebirthNow) { m._rebirthNow = false; m.hp = 1; log(g, `「${m.name}」复生`); return false; }
     // 亡语
     for (const f of m.fx) {
       if (f.trigger !== 'deathrattle') continue;
@@ -705,20 +692,13 @@ window.Engine = (function () {
 
   function prepareUnit(g, m, owner, enemyPlayers, field) {
     m._atkNow = m.atk;
-    m._shieldNow = m.kw.includes('shield');
-    m._poisonNow = m.kw.includes('poison');
-    m._lifestealNow = m.kw.includes('lifesteal');
-    m._toughNow = m.kw.includes('tough');
-    m._rebirthNow = m.kw.includes('rebirth');
-    m._windNow = m.kw.includes('wind');
     m._enrageNow = (m.fx.find(f => f.op === 'enrage') || {}).n || 0;
-    m._firstNow = m.kw.includes('first');
     // 塔
     if (hasTower(owner, 'horn')) { if (useTower(owner, 'horn')) m._atkNow += 1; }
-    if (g.duel.sub === 1 && hasTower(owner, 'storm')) { if (useTower(owner, 'storm')) m._firstNow = true; }
+    if (g.duel.sub === 1 && hasTower(owner, 'storm')) { if (useTower(owner, 'storm')) m._atkNow += 1; }
     enemyPlayers.forEach(ep => {
       if (hasTower(ep, 'frost')) { if (useTower(ep, 'frost')) m._atkNow = Math.max(0, m._atkNow - 1); }
-      if (hasTower(ep, 'arcane')) { if (useTower(ep, 'arcane')) m._firstNow = false; }
+      if (hasTower(ep, 'arcane')) { if (useTower(ep, 'arcane')) m._atkNow = Math.max(0, m._atkNow - 2); }
     });
     if (m._atkNow < 0) m._atkNow = 0;
     // 决胜期：到指定大回合后，所有随从攻击力每回合递增。
@@ -750,13 +730,6 @@ window.Engine = (function () {
     else if (f.op === 'gold') { owner.gold += f.n; }
     else if (f.op === 'atk') { m._atkNow = Math.max(0, m._atkNow + f.n); }
     else if (f.op === 'hp') { m.hp += f.n; }
-    else if (f.op === 'shield') m._shieldNow = true;
-    else if (f.op === 'poison') m._poisonNow = true;
-    else if (f.op === 'first') m._firstNow = true;
-    else if (f.op === 'lifesteal') m._lifestealNow = true;
-    else if (f.op === 'rebirth') m._rebirthNow = true;
-    else if (f.op === 'wind') m._windNow = true;
-    else if (f.op === 'tough') m._toughNow = true;
   }
 
   function runSpell(g, sp, owner, ctx) {
@@ -829,46 +802,21 @@ window.Engine = (function () {
       // 战斗
       const alive = ctx.fieldPlayers.filter(pid => ctx.units[pid] && ctx.units[pid].hp > 0);
       if (alive.length >= 2) {
-        if (f.cycle) {
-          // 中央战场：全员统一结算 —— 所有存活随从同时出手，
-          // 各对其余存活随从造成一次攻击伤害（风怒两次），再统一判定死亡。
-          // 没有先后手：被击杀的随从这一轮照样把伤害打出去。
+        if (f.cycle || (f.melee && alive.length > 2)) {
+          // 混战（中央 F）：统一结算 —— 所有存活随从同时出手，各对其余随从造成一次攻击伤害，
+          // 再统一判定死亡；没有先后手，被击杀的随从这一轮照样出手。
           const snap = alive.slice();
-          for (const aPid of snap) {
-            const A = ctx.units[aPid];
-            const aHits = A._windNow ? 2 : 1;
-            for (const bPid of snap) {
-              if (bPid === aPid) continue;
-              const B = ctx.units[bPid];
-              for (let k = 0; k < aHits; k++) strike(g, A, B, g.players[aPid], g.players[bPid], ctx);
-            }
-          }
-          for (const pid of alive) checkDeath(g, ctx.units[pid], g.players[pid], ctx);
-        } else if (f.melee && alive.length > 2) {
-          // 混战：互相各打一次
-          const snap = alive.map(pid => ctx.units[pid]);
-          for (const a of snap) for (const b of snap) {
-            if (a === b || a.hp <= 0 || b.hp <= 0) continue;
-            strike(g, a, b, g.players[a._owner], g.players[b._owner], ctx);
+          for (const aPid of snap) for (const bPid of snap) {
+            if (aPid === bPid) continue;
+            strike(g, ctx.units[aPid], ctx.units[bPid]);
           }
           for (const pid of alive) checkDeath(g, ctx.units[pid], g.players[pid], ctx);
         } else {
+          // 两人对打：同时出手，双方都打完后统一判定死亡
           const [p1, p2] = alive;
           const A = ctx.units[p1], B = ctx.units[p2];
-          const aFirst = A._firstNow && !B._firstNow;
-          const bFirst = B._firstNow && !A._firstNow;
-          const aHits = A._windNow ? 2 : 1, bHits = B._windNow ? 2 : 1;
-          if (aFirst) {
-            for (let i = 0; i < aHits && B.hp > 0; i++) strike(g, A, B, g.players[p1], g.players[p2], ctx);
-            if (B.hp > 0) for (let i = 0; i < bHits && A.hp > 0; i++) strike(g, B, A, g.players[p2], g.players[p1], ctx);
-          } else if (bFirst) {
-            for (let i = 0; i < bHits && A.hp > 0; i++) strike(g, B, A, g.players[p2], g.players[p1], ctx);
-            if (A.hp > 0) for (let i = 0; i < aHits && B.hp > 0; i++) strike(g, A, B, g.players[p1], g.players[p2], ctx);
-          } else {
-            // 同时出手：双方都先完成攻击，再判定死亡
-            for (let i = 0; i < aHits; i++) strike(g, A, B, g.players[p1], g.players[p2], ctx);
-            for (let i = 0; i < bHits; i++) strike(g, B, A, g.players[p2], g.players[p1], ctx);
-          }
+          strike(g, A, B);
+          strike(g, B, A);
           checkDeath(g, A, g.players[p1], ctx);
           checkDeath(g, B, g.players[p2], ctx);
         }
@@ -915,9 +863,7 @@ window.Engine = (function () {
         if (!m) continue;
         m.cdRound = d.round;
         if (m.hp > 0) { m.hp = m.maxHp; } // 战后回满
-        delete m._atkNow; delete m._shieldNow; delete m._poisonNow; delete m._lifestealNow;
-        delete m._toughNow; delete m._rebirthNow; delete m._windNow; delete m._enrageNow; delete m._firstNow;
-        delete m._owner;
+        delete m._atkNow; delete m._enrageNow; delete m._owner;
       }
     return res;
   }

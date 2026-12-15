@@ -18,10 +18,7 @@ races.forEach(r => { raceName[r.id] = r.name; });
 
 const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
 const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
-const KW_CN = {
-  first: '先攻', shield: '圣盾', poison: '剧毒', lifesteal: '吸血', rebirth: '复生',
-  tough: '坚韧', wind: '风怒', guard: '护卫', enrage: '激怒', sac: '献祭', grow: '成长', evo: '进化',
-};
+const KW_CN = { enrage: '激怒', grow: '成长', evo: '进化' };
 
 // CSV 字段转义：包含逗号 / 引号 / 换行就用双引号包起来
 function csvCell(v) {

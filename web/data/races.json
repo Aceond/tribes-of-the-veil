@@ -18,7 +18,7 @@
     "name": "人族",
     "nameEn": "Human",
     "color": "#2e6fb7",
-    "desc": "圣光与钢铁的联盟。圣盾、治疗、城墙与严整的军团。",
+    "desc": "圣光与钢铁的联盟。治疗、城墙与严整的军团。",
     "style": "Warcraft human alliance knight, dark fantasy digital painting, golden holy light and steel blue palette, cathedral and fortress backdrop, hand-painted TCG card art, soft god rays, consistent painterly brushwork"
   },
   {
@@ -29,7 +29,7 @@
     "name": "亡灵",
     "nameEn": "Undead",
     "color": "#5b6b4a",
-    "desc": "天灾的骸骨大军。亡语、剧毒、复生与献祭，死得越多越难缠。",
+    "desc": "天灾的骸骨大军。亡语、瘟疫与死亡，死得越多越难缠。",
     "style": "Warcraft undead scourge, dark fantasy digital painting, sickly green and bone white palette, necrotic fog and crypt backdrop, hand-painted TCG card art, cold moonlight, consistent painterly brushwork"
   },
   {
@@ -51,7 +51,7 @@
     "name": "娜迦",
     "nameEn": "Naga",
     "color": "#1f7a8c",
-    "desc": "深海王国的潮汐军团。风暴、吸血、冻结与连绵不绝的浪涌。",
+    "desc": "深海王国的潮汐军团。风暴、冻结与连绵不绝的浪涌。",
     "style": "Warcraft naga sea serpent warrior, dark fantasy digital painting, deep teal and aquamarine palette, underwater ruins and storm waves backdrop, hand-painted TCG card art, bioluminescent glow, consistent painterly brushwork"
   },
   {
@@ -73,7 +73,7 @@
     "name": "恶魔",
     "nameEn": "Demon",
     "color": "#7d2a8c",
-    "desc": "燃烧军团的混沌造物。献祭、腐蚀、噬魂，用死亡本身作为武器。",
+    "desc": "燃烧军团的混沌造物。腐蚀、噬魂、以死亡本身作为武器。",
     "style": "Warcraft burning legion demon, dark fantasy digital painting, fel green and deep violet palette, hellfire rift and obsidian backdrop, hand-painted TCG card art, sinister underglow, consistent painterly brushwork"
   },
   {
@@ -84,7 +84,7 @@
     "name": "巨魔",
     "nameEn": "Troll",
     "color": "#2f9e6e",
-    "desc": "丛林与祖灵的子民。巫毒、剧毒吹箭、狂暴再生，受伤越重越凶猛。",
+    "desc": "丛林与祖灵的子民。巫毒、毒箭、狂暴再生，受伤越重越凶猛。",
     "style": "Warcraft jungle troll, dark fantasy digital painting, jade green and bone ivory palette, misty jungle ruins and voodoo totems backdrop, hand-painted TCG card art, torchlight glow, consistent painterly brushwork"
   },
   {
@@ -95,7 +95,7 @@
     "name": "矮人",
     "nameEn": "Dwarf",
     "color": "#a0522d",
-    "desc": "铁炉堡的工匠与战士。坚韧、秘银、火炮与铁壁，最难被击穿的种族。",
+    "desc": "铁炉堡的工匠与战士。秘银、火炮与铁壁，最难被击穿的种族。",
     "style": "Warcraft ironforge dwarf, dark fantasy digital painting, warm bronze and forge orange palette, mountain hall and molten anvil backdrop, hand-painted TCG card art, forge glow, consistent painterly brushwork"
   },
   {

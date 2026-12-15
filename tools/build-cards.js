@@ -31,8 +31,7 @@ function tuneCombatEffects(mods, type, rarity) {
   if (fx) fx.n++;
 }
 const KW_COST = {
-  first: 1.5, shield: 1.5, poison: 2, lifesteal: 1.5, rebirth: 2, tough: 1.5,
-  enrage1: 1, enrage2: 1.5, wind: 2, guard: 1.5, sac1: 1, sac2: 1.5, sac3: 2,
+  enrage1: 1, enrage2: 1.5,
   grow1_1: 1.5, grow1_2: 1.5, grow2_1: 2, grow2_2: 2,
 };
 
@@ -44,7 +43,6 @@ const SPEED_BASE = {
   nullify: 0, freeze: 10,
   dmg: 20, weak: 38,
   atk: 45, hp: 47,
-  shield: 50, first: 50, poison: 50, lifesteal: 50, rebirth: 50, wind: 50, tough: 50, guard: 50,
   heal: 62,
   siege: 78, gold: 90, draw: 94,
 };
@@ -74,7 +72,6 @@ const OPS = {
   atk: /^atk([+-]\d+)$/, hp: /^hp([+-]\d+)$/,
   gold: /^gold(\d+)$/, draw: /^draw(\d+)$/, weak: /^weak(\d+)$/,
 };
-const GRANT = ['shield', 'poison', 'first', 'lifesteal', 'rebirth', 'wind', 'tough', 'guard'];
 const PLAIN = ['freeze', 'nullify'];
 
 function pushOp(list, op, trigger) {
@@ -84,7 +81,6 @@ function pushOp(list, op, trigger) {
     const m = o.match(re);
     if (m) { list.push({ trigger, op: name, n: +m[1] }); return true; }
   }
-  if (GRANT.includes(o)) { list.push({ trigger, op: o, n: 1 }); return true; }
   if (PLAIN.includes(o)) { list.push({ trigger, op: o, n: 1 }); return true; }
   return false;
 }
@@ -112,12 +108,6 @@ function parseMods(str, type) {
       continue;
     }
     if ((m = t.match(/^enrage(\d+)$/))) { kw.push('enrage'); fx.push({ trigger: 'passive', op: 'enrage', n: +m[1] }); continue; }
-    if ((m = t.match(/^sac(\d+)$/))) { kw.push('sac'); fx.push({ trigger: 'deathrattle', op: 'siege', n: +m[1] }); continue; }
-    if (GRANT.includes(t)) {
-      if (bareTrigger) fx.push({ trigger: bareTrigger, op: t, n: 1 });
-      else kw.push(t);
-      continue;
-    }
     if (bareTrigger) {
       if (!pushOp(fx, t, bareTrigger)) err(`未知${type}效果 "${t}"`);
       continue;
@@ -128,9 +118,7 @@ function parseMods(str, type) {
 }
 
 const KW_TEXT = {
-  first: '先攻', shield: '圣盾', poison: '剧毒', lifesteal: '吸血', rebirth: '复生',
-  tough: '坚韧', wind: '风怒', guard: '护卫', battlecry: '战吼', deathrattle: '亡语',
-  enrage: '激怒', sac: '献祭', grow: '成长', evo: '进化',
+  battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化',
 };
 const OP_TEXT = {
   dmg: n => `对敌方随从造成 ${n} 点伤害`,
@@ -141,14 +129,6 @@ const OP_TEXT = {
   weak: n => `敌方随从攻击力 -${n}`,
   gold: n => `获得 ${n} 金币`,
   draw: n => `抽 ${n} 张牌`,
-  shield: () => '获得圣盾',
-  poison: () => '获得剧毒',
-  first: () => '获得先攻',
-  lifesteal: () => '获得吸血',
-  rebirth: () => '获得复生',
-  wind: () => '获得风怒',
-  tough: () => '获得坚韧',
-  guard: () => '获得护卫',
   freeze: () => '冻结敌方随从（本场无法攻击）',
   nullify: () => '无效化敌方本场法术',
   enrage: n => `受伤后攻击力 +${n}`,
@@ -163,7 +143,7 @@ function buildText(mods) {
     else parts.push(OP_TEXT[f.op](f.n));
   }
   for (const k of ['战吼', '亡语']) if (grouped[k]) parts.push(`${k}：${grouped[k].join('，')}`);
-  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'sac', 'grow', 'evo'].includes(k));
+  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo'].includes(k));
   for (const k of simple) parts.push(KW_TEXT[k] || k);
   if (mods.grow) parts.push(`成长：每获胜一次，永久 +${mods.grow.a}/+${mods.grow.h}`);
   if (mods.evo) parts.push(`进化：累计获胜 ${mods.evo.wins} 场后进化为「${mods.evo.to}」`);
@@ -203,6 +183,7 @@ for (const race of RACES) {
       rarityCount[rarity]++;
 
       const mods = parseMods(modsStr, sec.type);
+      if (sec.type !== 'minion' && !mods.fx.length) err(`${id}「${name}」${sec.type === 'spell' ? '法术' : '装备'}没有任何效果`);
       tuneCombatEffects(mods, sec.type, rarity);
       let card;
       if (sec.type === 'minion') {
