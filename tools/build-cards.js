@@ -50,7 +50,8 @@ const SPEED_BASE = {
 const SPEED_PER_POWER = { dmg: 4, heal: 3, siege: 3, atk: 2, hp: 2, gold: 2 };
 
 function spellSpeed(mods) {
-  const speeds = mods.fx.map(f => {
+  const allFx = (mods.fx || []).concat((mods.modes || []).flatMap(m => m.fx));
+  const speeds = allFx.map(f => {
     const base = SPEED_BASE[f.op];
     if (base === undefined) return null;
     const per = SPEED_PER_POWER[f.op] || 0;
@@ -67,18 +68,38 @@ function err(m) { errors.push(m); }
 function warn(m) { warns.push(m); }
 
 // ---------- 关键字 / 效果 解析 ----------
+// 效果对象：{ trigger, op, n, dur?, p? }
+//   dur: battle = 临时（仅本战场）｜round = 临时（本大回合，跨战场生效）｜perm = 永久
+//   p:   触发概率 0~1（不写 = 1）
+// atk/hp/weak 支持后缀：atk+2@round / hp+2@perm / atk+2~70（70% 概率）/ atk+2@round~70
 const OPS = {
   dmg: /^dmg(\d+)$/, siege: /^siege(\d+)$/, heal: /^heal(\d+)$/,
-  atk: /^atk([+-]\d+)$/, hp: /^hp([+-]\d+)$/,
-  gold: /^gold(\d+)$/, draw: /^draw(\d+)$/, weak: /^weak(\d+)$/,
+  gold: /^gold(\d+)$/, draw: /^draw(\d+)$/,
 };
+const STAT_RE = /^(atk|hp|weak)([+-]?\d+)(?:@(battle|round|perm))?(?:~(\d+))?$/;
 const PLAIN = ['freeze', 'nullify'];
 
-function pushOp(list, op, trigger) {
-  const o = op.trim();
+function pushOp(list, raw, trigger) {
+  const o = raw.trim();
   if (!o) return true;
+  let m = o.match(STAT_RE);
+  if (m) {
+    const op = m[1], n = +m[2];
+    if (op !== 'weak' && !/^[+-]/.test(m[2])) { err(`${op} 必须带正负号: "${o}"`); return false; }
+    if (op === 'weak' && n <= 0) { err(`weak 数值无效: "${o}"`); return false; }
+    // 默认时长：装备光环 = 永久；法术 / 战吼 / 亡语 = 临时（本战场）
+    const dur = m[3] || (trigger === 'aura' ? 'perm' : 'battle');
+    const fx = { trigger, op, n, dur };
+    if (m[4]) {
+      const pct = +m[4];
+      if (pct < 1 || pct > 100) { err(`概率须在 1~100: "${o}"`); return false; }
+      fx.p = pct / 100;
+    }
+    list.push(fx);
+    return true;
+  }
   for (const [name, re] of Object.entries(OPS)) {
-    const m = o.match(re);
+    m = o.match(re);
     if (m) { list.push({ trigger, op: name, n: +m[1] }); return true; }
   }
   if (PLAIN.includes(o)) { list.push({ trigger, op: o, n: 1 }); return true; }
@@ -88,9 +109,10 @@ function pushOp(list, op, trigger) {
 function parseMods(str, type) {
   const kw = [];
   const fx = [];
+  const modes = [];
   let evo = null;
   let grow = null;
-  if (!str) return { kw, fx, evo, grow };
+  if (!str) return { kw, fx, evo, grow, modes };
   const bareTrigger = type === 'spell' ? 'cast' : type === 'equip' ? 'aura' : null;
 
   for (const raw of String(str).split(',')) {
@@ -107,19 +129,33 @@ function parseMods(str, type) {
       kw.push(trigger);
       continue;
     }
+    if ((m = t.match(/^ch:(.+)$/))) {
+      if (type !== 'spell') { err(`只有法术能使用抉择效果 "${t}"`); continue; }
+      for (const alt of m[1].split('|')) {
+        const af = [];
+        if (!pushOp(af, alt.trim(), 'cast') || !af.length) { err(`抉择效果无效 "${alt}"`); continue; }
+        modes.push({ fx: af });
+      }
+      continue;
+    }
     if ((m = t.match(/^enrage(\d+)$/))) { kw.push('enrage'); fx.push({ trigger: 'passive', op: 'enrage', n: +m[1] }); continue; }
+    if (type === 'equip') {
+      if ((m = t.match(/^decay(\d+)$/))) { fx.push({ trigger: 'aura', op: 'decay', n: +m[1] }); continue; }
+      if ((m = t.match(/^slot\+?(\d+)$/))) { fx.push({ trigger: 'aura', op: 'slot', n: +m[1] }); continue; }
+    }
     if (bareTrigger) {
       if (!pushOp(fx, t, bareTrigger)) err(`未知${type}效果 "${t}"`);
       continue;
     }
     err(`未知关键字 "${t}"`);
   }
-  return { kw, fx, evo, grow };
+  return { kw, fx, evo, grow, modes };
 }
 
 const KW_TEXT = {
   battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化',
 };
+const DUR_TEXT = { battle: '（临时）', round: '（本大回合）', perm: '（永久）' };
 const OP_TEXT = {
   dmg: n => `对敌方随从造成 ${n} 点伤害`,
   siege: n => `对敌方基地造成 ${n} 点伤害`,
@@ -130,17 +166,35 @@ const OP_TEXT = {
   gold: n => `获得 ${n} 金币`,
   draw: n => `抽 ${n} 张牌`,
   freeze: () => '冻结敌方随从（本场无法攻击）',
-  nullify: () => '无效化敌方本场法术',
+  nullify: () => '否决敌方本场法术与一个生效中的永久法术',
   enrage: n => `受伤后攻击力 +${n}`,
+  decay: n => `每次使用后，装备加成 -${n}`,
+  slot: n => `特殊：可额外装备 ${n} 件`,
 };
 
+function fxText(f) {
+  const base = OP_TEXT[f.op] ? OP_TEXT[f.op](f.n) : null;
+  if (!base) return null;
+  let t = base;
+  if (['atk', 'hp', 'weak'].includes(f.op)) t += DUR_TEXT[f.dur || 'battle'] || '';
+  if (f.p != null && f.p < 1) t = `${Math.round(f.p * 100)}% 概率：${t}`;
+  return t;
+}
+
 function buildText(mods) {
+  if (mods.modes && mods.modes.length) {
+    const labels = ['①', '②', '③', '④'];
+    const opts = mods.modes.map((m, i) => `${labels[i] || '•'} ${m.fx.map(fxText).join('，')}`).join('；');
+    return `持续性法术，每次施放都要选择：${opts}。`;
+  }
   const parts = [];
   const grouped = {};
   for (const f of mods.fx) {
     const key = f.trigger === 'battlecry' ? '战吼' : f.trigger === 'deathrattle' ? '亡语' : null;
-    if (key) (grouped[key] = grouped[key] || []).push(OP_TEXT[f.op](f.n));
-    else parts.push(OP_TEXT[f.op](f.n));
+    const txt = fxText(f);
+    if (!txt) continue;
+    if (key) (grouped[key] = grouped[key] || []).push(txt);
+    else parts.push(txt);
   }
   for (const k of ['战吼', '亡语']) if (grouped[k]) parts.push(`${k}：${grouped[k].join('，')}`);
   const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo'].includes(k));
@@ -183,7 +237,7 @@ for (const race of RACES) {
       rarityCount[rarity]++;
 
       const mods = parseMods(modsStr, sec.type);
-      if (sec.type !== 'minion' && !mods.fx.length) err(`${id}「${name}」${sec.type === 'spell' ? '法术' : '装备'}没有任何效果`);
+      if (sec.type !== 'minion' && !mods.fx.length && !mods.modes.length) err(`${id}「${name}」${sec.type === 'spell' ? '法术' : '装备'}没有任何效果`);
       tuneCombatEffects(mods, sec.type, rarity);
       let card;
       if (sec.type === 'minion') {
@@ -200,6 +254,7 @@ for (const race of RACES) {
       }
       card.kw = [...new Set(mods.kw)];
       card.fx = mods.fx;
+      if (mods.modes && mods.modes.length) card.modes = mods.modes;
       if (sec.type === 'equip') {
         card.fx.forEach(f => {
           if (f.op === 'atk' && f.n > NERF_EQUIP_ATK[rarity]) f.n = NERF_EQUIP_ATK[rarity];
@@ -209,7 +264,7 @@ for (const race of RACES) {
       if (mods.grow) card.grow = mods.grow;
       if (mods.evo) card.evo = mods.evo;
       if (sec.type === 'spell') card.speed = spellSpeed(mods);
-      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, grow: mods.grow, evo: mods.evo });
+      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, modes: mods.modes, grow: mods.grow, evo: mods.evo });
       if (extra && extra.tribe) card.tribe = extra.tribe;
       card.art = `assets/cards/${id}.png`;
       all.push(card);

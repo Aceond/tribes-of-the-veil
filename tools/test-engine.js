@@ -509,6 +509,143 @@ console.log('· 决斗期抽卡与满员替换');
   ok(!E.upgrade(G, 0, fresh.uid).ok, '同一随从不能升级两次');
 }
 
+// 属性层 / 持续性法术 / 装备新规则
+console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / 概率 / 持续法术）');
+{
+  const mkDuel2 = () => {
+    const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, twoPlayerThreeLanes: true, startHp: 500 });
+    for (let i = 0; i < 2; i++) E.setRace(G, i, i === 0 ? 'orc' : 'human');
+    E.startAdventure(G);
+    while (G.phase === 'adventure') {
+      const ev = E.currentEvent(G);
+      G.players.forEach(p => E.choose(G, p.id, 0));
+      E.revealEvent(G); E.nextEvent(G);
+    }
+    E.startDuel(G);
+    G.players.forEach(pp => {
+      pp.towers = [];
+      pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
+    });
+    return G;
+  };
+  // 1) 临时（本大回合）法术：跨战场保持，跨大回合过期
+  {
+    const G = mkDuel2(), p0 = G.players[0], p1 = G.players[1], m0 = p0.minions[0], m1 = p1.minions[0];
+    const rc = window.CARDS.find(c => c.type === 'spell' && c.fx.some(f => f.op === 'atk' && f.dur === 'round' && f.n > 0));
+    ok(!!rc, '应存在临时（本大回合）攻击法术');
+    const sr = E.makeInstance(rc); p0.spells.push(sr);
+    const n = rc.fx.find(f => f.op === 'atk' && f.dur === 'round').n;
+    const a0 = m0.atk;
+    ok(E.cast(G, 0, 'A', sr.uid).ok, '临时法术可以派遣');
+    G.duel.picks.A = { 0: { minion: m0.uid, spell: sr.uid }, 1: { minion: m1.uid } };
+    E.revealAndResolve(G);
+    ok(m0.atk === a0 + n, `临时法术应使攻击力 ${a0} → ${a0 + n}，实际 ${m0.atk}`);
+    E.nextSub(G);
+    ok(m0.atk === a0 + n, '同一大回合下一个小回合仍保持（跨战场）');
+    G.duel.picks.B = { 0: { minion: m0.uid }, 1: { minion: m1.uid } };
+    E.revealAndResolve(G);
+    ok(m0.atk === a0 + n, '跨到另一个战场结算时临时属性层仍生效');
+    E.nextSub(G); E.nextSub(G);
+    ok(G.duel.round === 2, '应进入第 2 大回合');
+    ok(m0.atk === a0, `进入下一大回合临时层应过期，实际 ${m0.atk}（应 ${a0}）`);
+  }
+  // 2) 永久 + 抉择法术：每次释放必须选；生效中不可重放；被否决后恢复可释放
+  {
+    const G = mkDuel2(), p0 = G.players[0], p1 = G.players[1], m0 = p0.minions[0], m1 = p1.minions[0];
+    const mc = window.CARDS.find(c => c.type === 'spell' && c.modes && c.modes.length > 1);
+    ok(!!mc, '应存在持续性抉择法术');
+    const ms = E.makeInstance(mc); p0.spells.push(ms);
+    ok(!E.cast(G, 0, 'A', ms.uid).ok, '抉择法术不选效果应被拒绝（每次都要选）');
+    ok(E.cast(G, 0, 'A', ms.uid, 0).ok, '选择第 1 项时应可派遣');
+    const f0 = mc.modes[0].fx[0];
+    const a0 = m0.atk;
+    G.duel.picks.A = { 0: { minion: m0.uid, spell: ms.uid, spellMode: 0 }, 1: { minion: m1.uid } };
+    E.revealAndResolve(G);
+    ok(m0.atk === a0 + f0.n, `永久法术应永久加攻 ${f0.n}，实际 ${m0.atk}（应 ${a0 + f0.n}）`);
+    ok(ms.active === true && p0.activeSpells.length === 1, '永久法术应进入生效中状态');
+    ok(!E.cast(G, 0, 'B', ms.uid, 1).ok, '生效中的持续法术不应重复释放');
+    E.nextSub(G);
+    ok(m0.atk === a0 + f0.n, '永久加成跨小回合保持');
+    // 敌方用无效化否决
+    const nc = window.CARDS.find(c => c.type === 'spell' && c.fx.some(f => f.op === 'nullify'));
+    const ns = E.makeInstance(nc); p1.spells.push(ns);
+    m0.cdRound = -99; m1.cdRound = -99;
+    G.duel.picks.B = { 0: { minion: m0.uid }, 1: { minion: m1.uid, spell: ns.uid } };
+    E.revealAndResolve(G);
+    ok(ms.active === false && p0.activeSpells.length === 0, '永久法术应被无效化否决');
+    ok(m0.atk === a0, `被否决后永久加成应撤销，实际 ${m0.atk}（应 ${a0}）`);
+    ok(ms.cdRound !== G.duel.round, '被否决的法术应恢复可重新释放');
+    // 重新释放必须重新选效果（第 2 项）
+    E.nextSub(G);
+    ok(!E.cast(G, 0, 'A', ms.uid).ok, '重新释放仍必须选择效果');
+    ok(E.cast(G, 0, 'A', ms.uid, 1).ok, '重新释放选择第 2 项应成功');
+    const f1 = mc.modes[1].fx[0];
+    const h0 = m0.maxHp;
+    G.duel.picks.A = { 0: { minion: m0.uid, spell: ms.uid, spellMode: 1 }, 1: { minion: m1.uid } };
+    E.revealAndResolve(G);
+    if (f1.op === 'hp') ok(m0.maxHp === h0 + f1.n, `重新释放第 2 项应永久加生命 ${f1.n}`);
+    else ok(m0.atk === a0 + f0.n, '重新释放按所选效果生效');
+  }
+  // 3) 装备：决斗期可给场上/场下随从装；概率判定；临时回合；耐久；额外槽位
+  {
+    const G = mkDuel2(), p0 = G.players[0], p1 = G.players[1], m0 = p0.minions[0], m1 = p1.minions[0];
+    const eqs = window.CARDS.filter(c => c.type === 'equip');
+    const chance = eqs.find(c => c.fx.some(f => f.p != null && f.p < 1 && ['atk', 'hp'].includes(f.op)));
+    const temp = eqs.find(c => c.fx.some(f => f.dur === 'round' && ['atk', 'hp'].includes(f.op) && !c.fx.some(x => x.op === 'decay' || x.op === 'slot')));
+    const decay = eqs.find(c => c.fx.some(f => f.op === 'decay') && !c.fx.some(x => x.op === 'slot' || (x.p != null && x.p < 1)) && !c.fx.some(x => x.dur === 'round'));
+    const slotEq = eqs.find(c => c.fx.some(f => f.op === 'slot'));
+    ok(chance && temp && decay && slotEq, '四类特殊装备应存在');
+
+    // 决斗期、已派上场前也能装备
+    ok(E.assign(G, 0, 'A', m0.uid).ok, '先派随从到战场');
+    const ce = E.makeInstance(chance); p0.equips.push(ce);
+    const oldR = Math.random;
+    Math.random = () => 0.01; // 概率必中
+    const a0 = m0.atk;
+    const re = E.equip(G, 0, ce.uid, m0.uid);
+    Math.random = oldR;
+    ok(re.ok, '决斗期揭晓前可以给已上场随从装装备');
+    const cf = chance.fx.find(f => ['atk', 'hp'].includes(f.op));
+    if (cf.op === 'atk') ok(m0.atk === a0 + cf.n, '概率装备命中后应加攻');
+    ok((m0.mods || []).some(x => x.tag === 'equip'), '装备加成应进入属性层');
+    ok(!E.equip(G, 0, ce.uid, m0.uid).ok, '同一装备不能重复装');
+
+    // 临时（本大回合）装备：大回合开始时判定生效，下一大回合重判
+    const G2 = mkDuel2(), q0 = G2.players[0], qm = q0.minions[0];
+    const te = E.makeInstance(temp); q0.equips.push(te);
+    const tf = temp.fx.find(f => f.dur === 'round');
+    const before = qm.atk + qm.maxHp;
+    ok(E.equip(G2, 0, te.uid, qm.uid).ok, '临时装备应能装上');
+    ok((qm.mods || []).some(x => x.tag === 'round'), '决斗期装备临时效果应立即生效');
+    E.nextSub(G2); E.nextSub(G2); E.nextSub(G2);
+    const rmods = (qm.mods || []).filter(x => x.tag === 'round');
+    ok(G2.duel.round === 2 && rmods.length === 1 && /r2$/.test(rmods[0].id), '新大回合临时装备应过期并重新判定生效');
+
+    // 耐久：参战一次后属性加成 -1
+    const G3 = mkDuel2(), r0 = G3.players[0], r1 = G3.players[1], rm = r0.minions[0], en = r1.minions[0];
+    const de = E.makeInstance(decay); r0.equips.push(de);
+    ok(E.equip(G3, 0, de.uid, rm.uid).ok, '耐久装备应能装上');
+    const statF = decay.fx.find(f => ['atk', 'hp'].includes(f.op));
+    const origN = statF.n;
+    const stat0 = statF.op === 'atk' ? rm.atk : rm.maxHp;
+    G3.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: en.uid } };
+    E.revealAndResolve(G3);
+    const stat1 = statF.op === 'atk' ? rm.atk : rm.maxHp;
+    ok(stat1 === stat0 - 1, `耐久装备参战一次后加成应 -1，实际 ${stat0} → ${stat1}`);
+    ok(de.fx.find(f => f.op === statF.op).n === origN - 1, '装备当前加值应扣 1');
+
+    // 特殊槽位：普通 + 特殊装备可共 2 件，第 3 件拒绝
+    const G4 = mkDuel2(), s0 = G4.players[0], sm = s0.minions[0];
+    const normal = eqs.find(c => !c.fx.some(f => f.op === 'slot' || f.op === 'decay') && c.fx.some(f => f.dur === 'perm' && f.op === 'atk' && (f.p == null || f.p === 1)));
+    const n1 = E.makeInstance(normal), sp1 = E.makeInstance(slotEq), n2 = E.makeInstance(normal);
+    s0.equips.push(n1, sp1, n2);
+    ok(E.equip(G4, 0, n1.uid, sm.uid).ok, '先装普通装备');
+    ok(E.equip(G4, 0, sp1.uid, sm.uid).ok, '特殊装备应允许占用额外槽位');
+    ok(E.equipSlotsOf(sm) === 2, '特殊装备应使槽位变 2');
+    ok(!E.equip(G4, 0, n2.uid, sm.uid).ok, '超过槽位上限的第 3 件应被拒绝');
+  }
+}
+
 console.log('· 决胜期');
 {
   const G = E.newGame({ playerCount: 3, suddenFrom: 6 });

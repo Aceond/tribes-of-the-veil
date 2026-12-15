@@ -12,7 +12,20 @@
   const indexCards = window.CardView.indexCards;
 
   let G = null;
-  let sel = { player: 0, minion: null, spell: null, replace: null };
+  let sel = { player: 0, minion: null, spell: null, equip: null, replace: null };
+
+  // 持续性抉择法术：每次施放都要让玩家重新选效果
+  function askSpellMode(sp) {
+    if (!sp || !sp.modes || sp.modes.length <= 1) return 0;
+    const card = window.CARD_BY_ID && window.CARD_BY_ID[sp.cardId];
+    const txt = (card ? card.text : sp.text) + '\n\n请输入 1~' + sp.modes.length + ' 选择本次施放的效果：';
+    const raw = window.prompt(txt, '1');
+    if (raw === null) return null;
+    const i = parseInt(raw, 10) - 1;
+    if (!(i >= 0 && i < sp.modes.length)) { alert('选择无效，请重新点选法术'); return null; }
+    return i;
+  }
+
 
   // 决斗期的抽卡 / 升级入口。随从满 10 张时点「选替换目标」，再点要换掉的随从，然后抽。
   function duelDrawBar(p, d) {
@@ -370,7 +383,7 @@
   <h3>装备（${p.equips.length}）<small>先点装备，再点随从装上；每名随从只能带 1 件，装上永久绑定，不可更换或脱下</small></h3>
   <div class="grid small">
     ${p.equips.map(e => `<div class="slot">
-        ${cardHTML(window.CARD_BY_ID[e.cardId], { inst: e, pid: p.id, sel: sel.spell === e.uid })}
+        ${cardHTML(window.CARD_BY_ID[e.cardId], { inst: e, pid: p.id, sel: sel.equip === e.uid })}
         <div class="acts"><button class="btn sm danger" data-sell="${e.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有装备</div>'}
   </div>
@@ -412,7 +425,8 @@
       const uidv = el.dataset.uid;
       const eq = p.equips.find(x => x.uid === uidv);
       if (!eq) return;
-      sel.spell = sel.spell === uidv ? null : uidv;
+      sel.equip = sel.equip === uidv ? null : uidv;
+      sel.minion = null; sel.spell = null;
       render();
     });
     m.querySelectorAll('.grid:not(.small) .card').forEach(el => el.onclick = () => {
@@ -422,9 +436,9 @@
         render();
         return;
       }
-      if (sel.spell) {
-        const eqUid = sel.spell;
-        sel.spell = null;
+      if (sel.equip) {
+        const eqUid = sel.equip;
+        sel.equip = null;
         act('equip', { pid: p.id, equipUid: eqUid, minionUid: uidv });
         return;
       }
@@ -527,6 +541,13 @@
           `<button class="btn sm ${E.isSkillRarity(mn) ? 'gold' : ''}" data-up="${mn.uid}">${E.isSkillRarity(mn) ? '强化' : '升级'}「${esc(mn.name)}」${E.upgradeCost(mn)}金</button>`).join('')
       : `<span class="dim">没有可升级的随从</span>`}
   </div>`}
+  ${d.revealed ? '' : `<div class="drawbar">
+    <span class="lbl">装备（每名角色 1 件，特殊可多带；场上 / 场下揭晓前都能装）</span>
+    ${p.equips.length
+      ? p.equips.map(e => `<button class="btn sm ${sel.equip === e.uid ? 'primary' : ''}" data-eq="${e.uid}">${esc(e.name)}</button>`).join('')
+      : '<span class="dim">没有装备</span>'}
+    ${sel.equip ? `<span class="hint ok">已选装备 → 点下方随从装上<button class="btn sm" data-eq="none">取消</button></span>` : '<span class="hint">先点装备，再点随从</span>'}
+  </div>`}
   <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
   <div class="tray small">
     ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
@@ -539,6 +560,13 @@
   </div>
 </div>`;
 
+    // 决斗期装备选择
+    m.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
+      const u = b.dataset.eq;
+      if (u === 'none' || sel.equip === u) sel.equip = null;
+      else { sel.equip = u; sel.minion = null; sel.spell = null; sel.replaceMode = false; }
+      render();
+    });
     // 决斗期抽卡：满员时必须先选好替换目标
     m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
       const pool = b.dataset.dd;
@@ -552,6 +580,12 @@
     m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
       const mn = p.minions.find(x => x.uid === el.dataset.uid);
       if (!mn) return;
+      // 已选装备：点随从（无论是否已上场 / 冷却）→ 装上装备
+      if (sel.equip) {
+        const eqUid = sel.equip; sel.equip = null;
+        act('equip', { pid: p.id, equipUid: eqUid, minionUid: mn.uid });
+        return;
+      }
       // 「替换模式」下点击随从 = 选为抽卡替换目标，不参与派遣
       if (sel.replaceMode) {
         sel.replace = sel.replace === mn.uid ? null : mn.uid;
@@ -564,8 +598,9 @@
     m.querySelectorAll('.tray.small .card').forEach(el => el.onclick = () => {
       const sp = p.spells.find(x => x.uid === el.dataset.uid);
       if (!sp) return;
+      if (sp.active) return alert('该持续性法术正在生效中，被否决后才能重新释放');
       if (sp.cdRound === d.round) return alert('该法术本大回合已用过，大回合结束后刷新');
-      sel.spell = sel.spell === sp.uid ? null : sp.uid; sel.minion = null; render();
+      sel.spell = sel.spell === sp.uid ? null : sp.uid; sel.minion = null; sel.equip = null; render();
     });
     m.querySelectorAll('.fslot.mine').forEach(el => el.onclick = () => {
       const fid = el.dataset.fid;
@@ -578,7 +613,10 @@
       }
       if (sel.spell) {
         const uidv = sel.spell; sel.spell = null;
-        act('cast', { pid: p.id, fieldId: fid, spellUid: uidv });
+        const sp = p.spells.find(x => x.uid === uidv);
+        const mode = askSpellMode(sp);
+        if (mode === null) { render(); return; }
+        act('cast', { pid: p.id, fieldId: fid, spellUid: uidv, mode });
         return;
       }
       if (pk.minion || pk.spell) {
@@ -711,6 +749,11 @@
   战吼在战斗前触发，亡语在死亡时触发；成长 / 进化在获胜后结算。</p>
   <h3>冷却</h3>
   <p>默认「本大回合内不可复用」，大回合结束刷新。每人每大回合要派 9 次，10 张随从刚好够。</p>
+  <h3>属性层 · 持续法术 · 装备</h3>
+  <p>属性增减分（临时）/（本大回合·跨战场）/（永久）；永久法术施放后持续生效，可被「无效化」否决，否决后需要重新释放。<br>
+  持续性抉择法术每次施放都要重新选择效果，不记忆上次选择。<br>
+  装备每名角色 1 件（带「特殊：可额外装备」的装备可多带），备战期场下、决斗期揭晓前场上都能装；
+  效果分永久、本大回合临时、概率（触发/每回合判定）与耐久（每次参战加成 -1）。</p>
   <h3>胜负</h3>
   <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。</p>
 </div>`;

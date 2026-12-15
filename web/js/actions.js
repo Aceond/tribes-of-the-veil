@@ -99,8 +99,13 @@
       run(E, G, pid, a) { return E.sell(G, pid, a.uid); },
     },
     equip: {
-      phase: 'prep',
-      run(E, G, pid, a) { return E.equip(G, pid, a.equipUid, a.minionUid); },
+      // 备战期（场下）与决斗期（揭晓前，含已派上场的随从）都能装装备
+      phase: null,
+      run(E, G, pid, a) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能装备' };
+        if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一小回合再装备' };
+        return E.equip(G, pid, a.equipUid, a.minionUid);
+      },
     },
     unequip: {
       phase: 'prep',
@@ -120,7 +125,7 @@
     },
     cast: {
       phase: 'duel',
-      run(E, G, pid, a) { return E.cast(G, pid, a.fieldId, a.spellUid || null); },
+      run(E, G, pid, a) { return E.cast(G, pid, a.fieldId, a.spellUid || null, a.mode); },
     },
   };
 

@@ -13,6 +13,19 @@
   let ME = 0;                // 我的 pid
   let ONLINE = true;
   let sel = { minion: null, equip: null, spell: null, replace: null, replaceMode: false };
+
+  // 持续性抉择法术：每次施放都要让玩家重新选效果
+  function askSpellMode(sp) {
+    if (!sp || !sp.modes || sp.modes.length <= 1) return 0;
+    const card = window.CARD_BY_ID && window.CARD_BY_ID[sp.cardId];
+    const txt = (card ? card.text : sp.text) + '\n\n请输入 1~' + sp.modes.length + ' 选择本次施放的效果：';
+    const raw = window.prompt(txt, '1');
+    if (raw === null) return null;
+    const i = parseInt(raw, 10) - 1;
+    if (!(i >= 0 && i < sp.modes.length)) { alert('选择无效，请重新点选法术'); return null; }
+    return i;
+  }
+
   // 逐场揭晓节奏（和主持台一致）
   let revealStep = 0, revealTimer = null, revealKey = '';
 
@@ -326,6 +339,13 @@
       return `<div class="tslot ${usable ? '' : 'cooling'} ${rep ? 'repl' : ''}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: ME, sel: sel.minion === mn.uid || rep, cls: usable ? '' : 'cooling' })}</div>`;
     }).join('')}
   </div>
+  ${d.revealed ? '' : `<div class="drawbar">
+    <span class="lbl">装备（每名角色 1 件，特殊可多带；场上 / 场下揭晓前都能装）</span>
+    ${p.equips.length
+      ? p.equips.map(e => `<button class="btn sm ${sel.equip === e.uid ? 'primary' : ''}" data-eq="${e.uid}">${esc(e.name)}</button>`).join('')
+      : '<span class="dim">没有装备</span>'}
+    ${sel.equip ? `<span class="hint ok">已选装备 → 点下方随从装上<button class="btn sm" data-eq="none">取消</button></span>` : '<span class="hint">先点装备，再点随从</span>'}
+  </div>`}
   <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
   <div class="tray small">
     ${p.spells.map(s => { const ready = s.cdRound !== G.duel.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: ME, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
@@ -352,6 +372,12 @@
   <div class="dim wait">${d.revealed ? '本小回合已结算，等主持台推进。' : '全员派遣后由主持台揭晓结算。'}</div>
 </div>`;
 
+    m.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
+      const u = b.dataset.eq;
+      if (u === 'none' || sel.equip === u) sel.equip = null;
+      else { sel.equip = u; sel.minion = null; sel.spell = null; sel.replaceMode = false; }
+      render();
+    });
     m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
       const pool = b.dataset.dd;
       if (pool === 'none') { sel.replaceMode = false; sel.replace = null; render(); return; }
@@ -368,6 +394,11 @@
     m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
       const mn = p.minions.find(x => x.uid === el.dataset.uid);
       if (!mn) return;
+      if (sel.equip) {
+        const eqUid = sel.equip; sel.equip = null;
+        act('equip', { equipUid: eqUid, minionUid: mn.uid });
+        return;
+      }
       if (sel.replaceMode) { sel.replace = sel.replace === mn.uid ? null : mn.uid; render(); return; }
       if (!E.minionUsable(G, ME, mn)) return toast('该随从冷却中');
       sel.minion = sel.minion === mn.uid ? null : mn.uid; sel.spell = null; render();
@@ -375,8 +406,9 @@
     m.querySelectorAll('.tray.small .card').forEach(el => el.onclick = () => {
       const sp = p.spells.find(x => x.uid === el.dataset.uid);
       if (!sp) return;
+      if (sp.active) return alert('该持续性法术正在生效中，被否决后才能重新释放');
       if (sp.cdRound === G.duel.round) return alert('该法术本大回合已用过，大回合结束后刷新');
-      sel.spell = sel.spell === sp.uid ? null : sp.uid; sel.minion = null; render();
+      sel.spell = sel.spell === sp.uid ? null : sp.uid; sel.minion = null; sel.equip = null; render();
     });
     m.querySelectorAll('.fslot.mine').forEach(el => el.onclick = () => {
       const fid = el.dataset.fid;
@@ -389,7 +421,10 @@
       }
       if (sel.spell) {
         const uidv = sel.spell; sel.spell = null;
-        act('cast', { fieldId: fid, spellUid: uidv });
+        const sp = p.spells.find(x => x.uid === uidv);
+        const mode = askSpellMode(sp);
+        if (mode === null) { render(); return; }
+        act('cast', { fieldId: fid, spellUid: uidv, mode });
         return;
       }
       if (pk.minion || pk.spell) {
