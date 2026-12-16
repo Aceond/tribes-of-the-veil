@@ -25,7 +25,7 @@ window.CardView = (function () {
     const stars = inst && inst.level ? (E.isSkillRarity && E.isSkillRarity(inst) ? '✦' : '★') : '';
     const wins = inst && inst.wins ? `胜${inst.wins}` : '';
     const cds = inst && opts.game && opts.game.phase === 'duel' && !E.minionUsable(opts.game, opts.pid, inst);
-    const kwBadges = ((inst ? inst.kw : c.kw) || []).filter(k => !['battlecry', 'deathrattle', 'grow', 'evo'].includes(k))
+    const kwBadges = ((inst ? inst.kw : c.kw) || []).filter(k => !['battlecry', 'deathrattle', 'grow', 'evo', 'synth', 'combo', 'elem', 'tech', 'ctrl', 'revive'].includes(k))
       .map(k => `<span class="kw">${esc(E.KW_CN[k] || k)}</span>`).join('');
     const speed = c.type === 'spell' ? (inst && inst.speed != null ? inst.speed : c.speed) : null;
     // 速度 0~100，越小越快。用色相从青蓝（快）过渡到橙红（慢）表示先后，不再分档。

@@ -32,7 +32,10 @@
     if (!gs.length) return '';
     return `<div class="drawbar">
     <span class="lbl">合成（同类型多张只占 1 个随从格）</span>
-    ${gs.map(g => `<button class="btn sm ${g.ready ? 'gold' : ''}" data-syn="${esc(g.type)}" ${g.ready ? '' : 'disabled'}>合成[${esc(g.type)}] ${g.count}/${g.need} → ${esc(g.to)}</button>`).join('')}
+    ${gs.map(g => {
+      const label = g.kind === 'elem' ? `元素材料 ${esc(String(g.type).replace('元素材料·', ''))}` : g.kind === 'combo' ? `组合[${esc(g.type)}]` : `合成[${esc(g.type)}]`;
+      return `<button class="btn sm ${g.ready ? 'gold' : ''}" data-syn="${esc(g.type)}" ${g.ready ? '' : 'disabled'}>${label} ${g.count}/${g.need} → ${esc(g.to)}</button>`;
+    }).join('')}
   </div>`;
   }
 
@@ -181,7 +184,7 @@
     m.innerHTML = `<div class="panel">
   <div class="prephead">
     <h2>备战</h2>
-    <div class="res">🪙 ${p.gold}　🏰 ${p.hp}${p.freeDraws ? `　<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
+    <div class="res">🪙 ${p.gold}　🏰 ${p.hp}${p.tech ? `　⚙ 科技 ${p.tech}` : ''}${p.freeDraws ? `　<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
   <div class="drawbar">
     <span class="lbl">抽卡（每次 ${cost} 金）</span>
@@ -309,7 +312,7 @@
     m.innerHTML = `<div class="panel">
   <div class="duelhead">
     <h2>大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</h2>
-    <div class="res">🪙 ${p.gold}　🏰 ${p.hp}</div>
+    <div class="res">🪙 ${p.gold}　🏰 ${p.hp}${p.tech ? `　⚙ 科技 ${p.tech}` : ''}</div>
   </div>
   ${sudden ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${sudden}</div>` : ''}
   <div class="howto">① 先在下方点选随从　② 再点上方你的战场槽位派遣　③ 撤回：点已派遣的槽位。法术同理（每战场至多 1 个）。</div>

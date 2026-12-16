@@ -32,7 +32,10 @@
     if (!gs.length) return '';
     return `<div class="drawbar">
     <span class="lbl">合成（同类型多张只占 1 个随从格）</span>
-    ${gs.map(g => `<button class="btn sm ${g.ready ? 'gold' : ''}" data-syn="${esc(g.type)}" ${g.ready ? '' : 'disabled'}>合成[${esc(g.type)}] ${g.count}/${g.need} → ${esc(g.to)}</button>`).join('')}
+    ${gs.map(g => {
+      const label = g.kind === 'elem' ? `元素材料 ${esc(String(g.type).replace('元素材料·', ''))}` : g.kind === 'combo' ? `组合[${esc(g.type)}]` : `合成[${esc(g.type)}]`;
+      return `<button class="btn sm ${g.ready ? 'gold' : ''}" data-syn="${esc(g.type)}" ${g.ready ? '' : 'disabled'}>${label} ${g.count}/${g.need} → ${esc(g.to)}</button>`;
+    }).join('')}
   </div>`;
   }
 
@@ -138,6 +141,7 @@
     <span title="随从">⚔ ${E.minionSlotCount(p.minions)}</span>
     <span title="法术">✦ ${p.spells.length}</span>
     <span title="装备">⛨ ${p.equips.length}</span>
+    ${p.tech ? `<span title="科技（3/6/10 点解锁全族加成）">⚙ ${p.tech}</span>` : ''}
     ${ready}
   </div>
   <div class="hpline"><i style="width:${Math.max(0, Math.min(100, p.hp / p.maxHp * 100))}%"></i></div>
@@ -768,9 +772,16 @@
   持续性抉择法术每次施放都要重新选择效果，不记忆上次选择。<br>
   装备每名角色 1 件（带「特殊：可额外装备」的装备可多带），备战期场下、决斗期揭晓前场上都能装；
   效果分永久、本大回合临时、下一回合生效、概率（触发/每回合判定）与耐久（每次参战加成 -1）。</p>
-  <h3>合成</h3>
-  <p>带「合成」的卡写明类型、需求张数和目标卡：**同类型的所有合成卡合计只占 1 个随从格**（普通卡每张 1 格）。<br>
-  凑够描述张数后，点合成栏的按钮即可合成为目标卡（消耗对应材料）；抽到已有合成类型的卡会自动并入该组，不占新格。</p>
+  <h3>合成 · 组合 · 元素材料</h3>
+  <p>带「合成 / 组合 / 元素材料」的卡写明类型、需求张数和目标卡：**同类型的所有材料卡合计只占 1 个随从格**（普通卡每张 1 格）。<br>
+  凑够描述张数后，点合成栏的按钮即可合成为目标卡（消耗对应材料）；抽到已有类型的卡会自动并入该组，不占新格。</p>
+  <h3>种族专属机制</h3>
+  <p><b>人族 · 科技</b>：带「科技 N」的随从参战时为人族累积科技 N 点（跨回合累计）；科技达到 <b>3 / 6 / 10</b> 点分别解锁全体随从加成：+1 攻 / 再 +1 攻 +1 血 / 再 +1 攻 +1 血（已解锁档位对新获得的随从同样生效）。<br>
+  <b>元素 · 元素材料</b>：3 张同阶元素材料可合成 1 张高一阶元素（同阶材料共占 1 格）。<br>
+  <b>巨龙 · 成长</b>：巨龙随从每获胜一次，永久 +X/+Y。<br>
+  <b>矮人 · 组合</b>：凑齐 3 个同组机械部件可合体为强力机械（同组部件共占 1 格）。<br>
+  <b>亡灵 · 复活</b>：带复活的随从首次阵亡时以 1 点生命复活（每名随从整局一次，不触发亡语）。<br>
+  <b>精灵 · 控场</b>：带控场的随从参战时，本小回合其他战场上的敌方随从攻击力 -N（不影响同战场与己方）。</p>
   <h3>胜负</h3>
   <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。</p>
 </div>`;

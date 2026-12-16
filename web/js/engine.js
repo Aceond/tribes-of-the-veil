@@ -16,7 +16,14 @@ window.Engine = (function () {
 
   const KW_CN = {
     battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化', synth: '合成',
+    tech: '科技', ctrl: '控场', revive: '复活', elem: '元素材料', combo: '组合',
   };
+  // 人族科技阈值与全族加成（每突破一档，已达成档位累计生效）
+  const TECH_TIERS = [
+    { need: 3, atk: 1, hp: 0 },
+    { need: 6, atk: 1, hp: 1 },
+    { need: 10, atk: 1, hp: 1 },
+  ];
 
   let uidSeq = 1;
   const uid = () => 'u' + (uidSeq++);
@@ -57,6 +64,10 @@ window.Engine = (function () {
       equips: [], cdRound: -99,
       mods: [],   // 属性增减层：{ id, tag: perm|round|equip, atk, hp, source }
       synth: card.synth ? { ...card.synth } : null,
+      tech: card.tech || 0,       // 人族 · 科技：参战时为持有者累积科技
+      ctrl: card.ctrl || 0,       // 精灵 · 控场：本小回合压制其他战场的敌方随从
+      revive: !!card.revive,      // 亡灵 · 复活：首次阵亡时以 1 点生命复活
+      revived: false,             // 是否已用掉这次复活（整局一次）
     };
   }
   function makeSpell(card) {
@@ -92,7 +103,7 @@ window.Engine = (function () {
     for (const m of p.minions || []) {
       if (!m.synth) continue;
       let g = map.get(m.synth.type);
-      if (!g) { g = { type: m.synth.type, need: m.synth.need, to: m.synth.to, toId: m.synth.toId, count: 0 }; map.set(m.synth.type, g); }
+      if (!g) { g = { type: m.synth.type, need: m.synth.need, to: m.synth.to, toId: m.synth.toId, kind: m.synth.kind || 'syn', count: 0 }; map.set(m.synth.type, g); }
       g.count++;
     }
     return [...map.values()].map(g => Object.assign(g, { ready: g.count >= g.need }));
@@ -118,7 +129,10 @@ window.Engine = (function () {
     }
     const inst = makeMinion(targetCard);
     p.minions.push(inst);
-    log(g, `${p.name} 合成「${type}」${need} 张 → 获得「${targetCard.name}」`, pid);
+    applyTechMods(p, inst);
+    const kind = group[0].synth.kind || 'syn';
+    const verb = kind === 'elem' ? '以元素材料合成' : kind === 'combo' ? '以组合部件合体出' : '合成';
+    log(g, `${p.name} ${verb}「${type}」${need} 张 → 获得「${targetCard.name}」`, pid);
     return { ok: true, card: inst, consumed: consume.map(m => ({ uid: m.uid, name: m.name })) };
   }
 
@@ -167,6 +181,32 @@ window.Engine = (function () {
     }
     return out;
   }
+
+  // ───────── 人族 · 科技 ─────────
+  // 给随从补齐玩家已解锁的科技档位加成（永久层，进化后由 modsSum 带过去）
+  function applyTechMods(p, m) {
+    if (!p || !p.techTier || !m) return;
+    for (let t = 1; t <= p.techTier && t <= TECH_TIERS.length; t++) {
+      const b = TECH_TIERS[t - 1];
+      const id = 'tech:' + t;
+      if ((m.mods || []).some(x => x.id === id)) continue;
+      addStatMod(m, { id, tag: 'perm', atk: b.atk, hp: b.hp, source: 'tech' });
+    }
+  }
+  // 参战累积科技；跨过阈值时给全体随从（含场下）加永久属性
+  function addTech(g, p, n) {
+    if (!n) return;
+    p.tech = (p.tech || 0) + n;
+    while ((p.techTier || 0) < TECH_TIERS.length && p.tech >= TECH_TIERS[p.techTier].need) {
+      const t = (p.techTier || 0) + 1;
+      const b = TECH_TIERS[t - 1];
+      p.techTier = t;
+      for (const m of p.minions) applyTechMods(p, m);
+      const gain = [b.atk ? `攻击力 +${b.atk}` : '', b.hp ? `生命 +${b.hp}` : ''].filter(Boolean).join('、');
+      log(g, `<b>科技突破 ${b.need} 点</b>：「${p.name}」全体随从 ${gain}（科技 ${p.tech}）`, p.id);
+    }
+  }
+
   function makeInstance(card) {
     if (card.type === 'minion') return makeMinion(card);
     if (card.type === 'spell') return makeSpell(card);
@@ -192,6 +232,7 @@ window.Engine = (function () {
         gold: c.startGold, hp: c.startHp, maxHp: c.startHp,
         minions: [], spells: [], equips: [],
         activeSpells: [],   // 生效中的永久法术（可被否决）
+        tech: 0, techTier: 0,   // 人族科技值与已解锁档位
         pity: 0, freeDraws: 0, alive: true,
       });
     }
@@ -391,7 +432,7 @@ window.Engine = (function () {
 
   function pushCard(p, card) {
     const inst = makeInstance(card);
-    if (card.type === 'minion') p.minions.push(inst);
+    if (card.type === 'minion') { p.minions.push(inst); applyTechMods(p, inst); }
     else if (card.type === 'spell') p.spells.push(inst);
     else p.equips.push(inst);
     return inst;
@@ -521,10 +562,18 @@ window.Engine = (function () {
       if (label) grouped[label].push(txt); else parts.push(txt);
     }
     for (const k of ['战吼', '亡语']) if (grouped[k].length) parts.push(`${k}：${grouped[k].join('，')}`);
-    const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo'].includes(k));
+    const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo', 'synth', 'combo', 'elem', 'tech', 'ctrl', 'revive'].includes(k));
     for (const k of simple) parts.push(KW_CN[k] || k);
     if (m.grow) parts.push(`成长：每获胜一次，永久 +${m.grow.a}/+${m.grow.h}`);
     if (m.evo) parts.push(`进化：累计获胜 ${m.evo.wins} 场后进化为「${m.evo.to}」`);
+    if (m.tech) parts.push(`科技 ${m.tech}：参战时人族科技 +${m.tech}（人族科技达 3/6/10 点解锁全族加成）`);
+    if (m.ctrl) parts.push(`控场 ${m.ctrl}：本小回合其他战场上的敌方随从攻击力 -${m.ctrl}`);
+    if (m.revive) parts.push('复活：首次阵亡时以 1 点生命复活（整局一次）');
+    if (m.synth) {
+      if ((m.synth.kind || 'syn') === 'elem') parts.push(`元素材料（${m.synth.tier} 阶）：集齐 ${m.synth.need} 张同阶元素材料，合成为「${m.synth.to}」`);
+      else if ((m.synth.kind || 'syn') === 'combo') parts.push(`组合[${m.synth.type}]：集齐 ${m.synth.need} 个部件，合体为「${m.synth.to}」`);
+      else parts.push(`合成[${m.synth.type}]：集齐 ${m.synth.need} 张同类型合成卡，合成为「${m.synth.to}」`);
+    }
     return parts.join('。') + (parts.length ? '。' : '');
   }
 
@@ -722,7 +771,9 @@ window.Engine = (function () {
     const commons = cardsOf(p.race, 'minion').filter(c => c.rarity === 'common');
     let added = 0;
     while (minionSlotCount(p.minions) < g.cfg.minMinions && added < 80) {
-      p.minions.push(makeMinion(pick(commons)));
+      const inst = makeMinion(pick(commons));
+      p.minions.push(inst);
+      applyTechMods(p, inst);
       added++;
     }
     log(g, `${p.name} 保底补发 ${added} 张随从（占 ${minionSlotCount(p.minions)} 格）`);
@@ -900,6 +951,12 @@ window.Engine = (function () {
 
   function checkDeath(g, m, owner, ctx) {
     if (m.hp > 0) return false;
+    // 亡灵 · 复活：首次阵亡时以 1 点生命站起来（每名随从整局一次，不触发亡语）
+    if (m.revive && !m.revived) {
+      m.revived = true; m.hp = 1;
+      log(g, `复活：「${m.name}」倒下了又站起来（1 点生命）`);
+      return false;
+    }
     // 亡语
     for (const f of m.fx) {
       if (f.trigger !== 'deathrattle') continue;
@@ -926,6 +983,11 @@ window.Engine = (function () {
   function prepareUnit(g, m, owner, enemyPlayers, field) {
     m._atkNow = m.atk;
     m._enrageNow = (m.fx.find(f => f.op === 'enrage') || {}).n || 0;
+    // 精灵 · 控场：本小回合其他战场的控场削减（控制映射在 revealAndResolve 开头统一算好）
+    const ctrlMap = (g.duel && g.duel._control) || {};
+    const fieldId = field ? field.id : null;
+    const ctrl = fieldId && ctrlMap[fieldId] ? (ctrlMap[fieldId][owner.id] || 0) : 0;
+    if (ctrl) m._atkNow = Math.max(0, m._atkNow - ctrl);
     if (m._atkNow < 0) m._atkNow = 0;
     // 决胜期：到指定大回合后，所有随从攻击力每回合递增。
     // 加在「战斗攻击力」上（而不是只加基地伤害），否则在「必须击杀才算胜」的规则下
@@ -1190,12 +1252,64 @@ window.Engine = (function () {
   // F 是中央战场，排在最后；它内部全员统一结算，没有先后手。
   // 顺序结算下，前面场次把某人打出场后，他后面本来要参与的场自然结算不了
   // （resolveField 会按存活者过滤），等价于「当场收缩」，不需要额外迁移派兵。
+  // 精灵 · 控场：盘算本小回合来自「其他战场」的控场压制
+  // 每个带控场的已派随从，对除自己所在战场外的所有战场中、非己方玩家的随从施加攻击力 -N
+  function computeControl(g, d) {
+    const map = {};
+    for (const f of d.fields) {
+      const picks = d.picks[f.id] || {};
+      for (const pid of f.players) {
+        const p = g.players[pid];
+        if (!p || !p.alive) continue;
+        const pk = picks[pid];
+        if (!pk || !pk.minion) continue;
+        const m = p.minions.find(x => x.uid === pk.minion);
+        if (!m || !m.ctrl) continue;
+        const n = m.ctrl;
+        let affected = 0;
+        for (const f2 of d.fields) {
+          if (f2.id === f.id) continue;
+          for (const pid2 of f2.players) {
+            if (pid2 === pid) continue;
+            if (!g.players[pid2] || !g.players[pid2].alive) continue;
+            map[f2.id] = map[f2.id] || {};
+            map[f2.id][pid2] = (map[f2.id][pid2] || 0) + n;
+            affected++;
+          }
+        }
+        if (affected) log(g, `控场：「${m.name}」压制其他战场的敌方随从（攻击力 -${n}）`, pid);
+      }
+    }
+    return map;
+  }
+
+  // 人族 · 科技：本小回合所有参战的科技随从先把科技累积好，再统一结算，
+  // 让同小回合内的每个战场都吃到突破后的加成（不按字母顺序吃亏）。
+  function applyDuelTech(g, d) {
+    for (const f of d.fields) {
+      const picks = d.picks[f.id] || {};
+      for (const pid of f.players) {
+        const p = g.players[pid];
+        if (!p || !p.alive) continue;
+        const pk = picks[pid];
+        if (!pk || !pk.minion) continue;
+        const m = p.minions.find(x => x.uid === pk.minion);
+        if (!m || !m.tech) continue;
+        addTech(g, p, m.tech);
+        log(g, `科技：「${m.name}」为 ${p.name} 累积 +${m.tech}（当前 ${p.tech || 0} 点）`, pid);
+      }
+    }
+  }
+
   function revealAndResolve(g) {
     const d = g.duel;
     d.revealed = true;
     d.results = [];
+    applyDuelTech(g, d);
+    d._control = computeControl(g, d);
     const order = d.fields.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
     for (const f of order) d.results.push(resolveField(g, f, d));
+    delete d._control;
     d.history.push({ round: d.round, sub: d.sub, results: d.results });
     checkWinner(g);
   }
@@ -1217,6 +1331,7 @@ window.Engine = (function () {
         m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(f => ({ ...f }));
         m.grow = target.grow || null; m.evo = target.evo || null; m.text = target.text || '';
         m.synth = target.synth ? { ...target.synth } : null;
+        m.tech = target.tech || 0; m.ctrl = target.ctrl || 0; m.revive = !!target.revive;
         m.equips = keepEquips; m.level = keepLevel; m.wins = 0;
         log(g, `<b style="color:#f1c40f">进化！「${m.name}」重生</b>`);
       }
@@ -1256,7 +1371,7 @@ window.Engine = (function () {
   }
 
   return {
-    RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP,
+    RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
     minionSlotCount, removalFreesSlot, synthGroups, combine,

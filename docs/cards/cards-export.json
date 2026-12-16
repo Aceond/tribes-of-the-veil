@@ -16,6 +16,7 @@
       "type": "战歌图腾",
       "need": 3,
       "to": "血吼大酋长",
+      "kind": "syn",
       "toId": "orc_m075"
     },
     "text": "合成[战歌图腾]：集齐 3 张同类型合成卡，合成为「血吼大酋长」。",
@@ -41,6 +42,7 @@
       "type": "战歌图腾",
       "need": 3,
       "to": "血吼大酋长",
+      "kind": "syn",
       "toId": "orc_m075"
     },
     "text": "合成[战歌图腾]：集齐 3 张同类型合成卡，合成为「血吼大酋长」。",
@@ -66,6 +68,7 @@
       "type": "战歌图腾",
       "need": 3,
       "to": "血吼大酋长",
+      "kind": "syn",
       "toId": "orc_m075"
     },
     "text": "合成[战歌图腾]：集齐 3 张同类型合成卡，合成为「血吼大酋长」。",
@@ -3867,6 +3870,7 @@
       "type": "圣光徽记",
       "need": 3,
       "to": "洛丹伦王子",
+      "kind": "syn",
       "toId": "human_m074"
     },
     "text": "合成[圣光徽记]：集齐 3 张同类型合成卡，合成为「洛丹伦王子」。",
@@ -3892,6 +3896,7 @@
       "type": "圣光徽记",
       "need": 3,
       "to": "洛丹伦王子",
+      "kind": "syn",
       "toId": "human_m074"
     },
     "text": "合成[圣光徽记]：集齐 3 张同类型合成卡，合成为「洛丹伦王子」。",
@@ -3917,6 +3922,7 @@
       "type": "圣光徽记",
       "need": 3,
       "to": "洛丹伦王子",
+      "kind": "syn",
       "toId": "human_m074"
     },
     "text": "合成[圣光徽记]：集齐 3 张同类型合成卡，合成为「洛丹伦王子」。",
@@ -4134,7 +4140,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -4144,7 +4151,8 @@
         "dur": "battle"
       }
     ],
-    "text": "战吼：生命 +2（临时）。",
+    "tech": 1,
+    "text": "战吼：生命 +2（临时）。科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m013.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4160,7 +4168,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -4169,7 +4178,8 @@
         "n": 2
       }
     ],
-    "text": "战吼：获得 2 金币。",
+    "tech": 1,
+    "text": "战吼：获得 2 金币。科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m014.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4295,7 +4305,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -4304,7 +4315,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方基地造成 1 点伤害。",
+    "tech": 1,
+    "text": "战吼：对敌方基地造成 1 点伤害。科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m020.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4455,7 +4467,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -4464,7 +4477,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：抽 1 张牌。",
+    "tech": 1,
+    "text": "战吼：抽 1 张牌。科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m027.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4539,9 +4553,12 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "tech"
+    ],
     "fx": [],
-    "text": "",
+    "tech": 1,
+    "text": "科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m031.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4615,9 +4632,12 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "tech"
+    ],
     "fx": [],
-    "text": "",
+    "tech": 1,
+    "text": "科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m035.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4837,7 +4857,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -4847,7 +4868,8 @@
         "dur": "battle"
       }
     ],
-    "text": "战吼：攻击力 +1（临时）。",
+    "tech": 1,
+    "text": "战吼：攻击力 +1（临时）。科技 1：参战时人族科技 +1（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m045.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -4939,7 +4961,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -4948,7 +4971,8 @@
         "n": 2
       }
     ],
-    "text": "战吼：对敌方基地造成 2 点伤害。",
+    "tech": 2,
+    "text": "战吼：对敌方基地造成 2 点伤害。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m049.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -5074,7 +5098,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -5083,7 +5108,8 @@
         "n": 2
       }
     ],
-    "text": "战吼：对敌方随从造成 2 点伤害。",
+    "tech": 2,
+    "text": "战吼：对敌方随从造成 2 点伤害。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m055.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -5296,7 +5322,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -5305,7 +5332,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：抽 1 张牌。",
+    "tech": 2,
+    "text": "战吼：抽 1 张牌。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m064.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -5502,7 +5530,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -5511,7 +5540,8 @@
         "n": 4
       }
     ],
-    "text": "战吼：对敌方随从造成 4 点伤害。",
+    "tech": 2,
+    "text": "战吼：对敌方随从造成 4 点伤害。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m072.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -5642,7 +5672,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -5651,7 +5682,8 @@
         "n": 3
       }
     ],
-    "text": "战吼：对敌方基地造成 3 点伤害。",
+    "tech": 2,
+    "text": "战吼：对敌方基地造成 3 点伤害。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m078.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -5667,7 +5699,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -5676,7 +5709,8 @@
         "n": 4
       }
     ],
-    "text": "战吼：对敌方随从造成 4 点伤害。",
+    "tech": 2,
+    "text": "战吼：对敌方随从造成 4 点伤害。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m079.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -6101,7 +6135,8 @@
     "hp": 6,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "tech"
     ],
     "fx": [
       {
@@ -6110,7 +6145,8 @@
         "n": 4
       }
     ],
-    "text": "战吼：对敌方随从造成 4 点伤害。",
+    "tech": 2,
+    "text": "战吼：对敌方随从造成 4 点伤害。科技 2：参战时人族科技 +2（人族科技达 3/6/10 点解锁全族加成）。",
     "art": "assets/cards/human_m096.png",
     "raceName": "人族",
     "typeName": "随从",
@@ -7857,6 +7893,7 @@
       "type": "天灾骨片",
       "need": 3,
       "to": "亡灵大领主",
+      "kind": "syn",
       "toId": "undead_m073"
     },
     "text": "合成[天灾骨片]：集齐 3 张同类型合成卡，合成为「亡灵大领主」。",
@@ -7882,6 +7919,7 @@
       "type": "天灾骨片",
       "need": 3,
       "to": "亡灵大领主",
+      "kind": "syn",
       "toId": "undead_m073"
     },
     "text": "合成[天灾骨片]：集齐 3 张同类型合成卡，合成为「亡灵大领主」。",
@@ -7907,6 +7945,7 @@
       "type": "天灾骨片",
       "need": 3,
       "to": "亡灵大领主",
+      "kind": "syn",
       "toId": "undead_m073"
     },
     "text": "合成[天灾骨片]：集齐 3 张同类型合成卡，合成为「亡灵大领主」。",
@@ -7924,9 +7963,12 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m007.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -8219,9 +8261,12 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m020.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -8304,9 +8349,12 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m024.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -8405,9 +8453,12 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m029.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -8498,9 +8549,12 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m034.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -8600,9 +8654,12 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m039.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -8807,7 +8864,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "revive"
     ],
     "fx": [
       {
@@ -8817,7 +8875,8 @@
         "dur": "battle"
       }
     ],
-    "text": "战吼：生命 +2（临时）。",
+    "revive": true,
+    "text": "战吼：生命 +2（临时）。复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m048.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -9077,9 +9136,12 @@
     "atk": 3,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "revive"
+    ],
     "fx": [],
-    "text": "",
+    "revive": true,
+    "text": "复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m059.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -9263,7 +9325,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "revive"
     ],
     "fx": [
       {
@@ -9272,7 +9335,8 @@
         "n": 2
       }
     ],
-    "text": "战吼：为己方基地恢复 2 点生命。",
+    "revive": true,
+    "text": "战吼：为己方基地恢复 2 点生命。复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m067.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -9656,7 +9720,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "revive"
     ],
     "fx": [
       {
@@ -9665,7 +9730,8 @@
         "n": 3
       }
     ],
-    "text": "战吼：为己方基地恢复 3 点生命。",
+    "revive": true,
+    "text": "战吼：为己方基地恢复 3 点生命。复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m083.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -10023,7 +10089,8 @@
     "hp": 6,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "revive"
     ],
     "fx": [
       {
@@ -10038,7 +10105,8 @@
         "n": 3
       }
     ],
-    "text": "战吼：生命 +2（临时），为己方基地恢复 3 点生命。",
+    "revive": true,
+    "text": "战吼：生命 +2（临时），为己方基地恢复 3 点生命。复活：首次阵亡时以 1 点生命复活（整局一次）。",
     "art": "assets/cards/undead_m097.png",
     "raceName": "亡灵",
     "typeName": "随从",
@@ -11734,6 +11802,7 @@
       "type": "月林枝",
       "need": 3,
       "to": "森林将军",
+      "kind": "syn",
       "toId": "elf_m074"
     },
     "text": "合成[月林枝]：集齐 3 张同类型合成卡，合成为「森林将军」。",
@@ -11759,6 +11828,7 @@
       "type": "月林枝",
       "need": 3,
       "to": "森林将军",
+      "kind": "syn",
       "toId": "elf_m074"
     },
     "text": "合成[月林枝]：集齐 3 张同类型合成卡，合成为「森林将军」。",
@@ -11784,6 +11854,7 @@
       "type": "月林枝",
       "need": 3,
       "to": "森林将军",
+      "kind": "syn",
       "toId": "elf_m074"
     },
     "text": "合成[月林枝]：集齐 3 张同类型合成卡，合成为「森林将军」。",
@@ -11868,9 +11939,12 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "ctrl"
+    ],
     "fx": [],
-    "text": "",
+    "ctrl": 1,
+    "text": "控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m010.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -11886,7 +11960,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -11895,7 +11970,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "ctrl": 1,
+    "text": "战吼：对敌方随从造成 1 点伤害。控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m011.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -11911,7 +11987,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -11920,7 +11997,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "ctrl": 1,
+    "text": "战吼：对敌方随从造成 1 点伤害。控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m012.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12197,9 +12275,12 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "ctrl"
+    ],
     "fx": [],
-    "text": "",
+    "ctrl": 1,
+    "text": "控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m024.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12274,9 +12355,12 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "ctrl"
+    ],
     "fx": [],
-    "text": "",
+    "ctrl": 1,
+    "text": "控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m028.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12418,9 +12502,12 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "ctrl"
+    ],
     "fx": [],
-    "text": "",
+    "ctrl": 1,
+    "text": "控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m035.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12435,9 +12522,12 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "ctrl"
+    ],
     "fx": [],
-    "text": "",
+    "ctrl": 1,
+    "text": "控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m036.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12720,7 +12810,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -12729,7 +12820,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "ctrl": 1,
+    "text": "战吼：对敌方随从造成 1 点伤害。控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m049.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12838,7 +12930,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -12847,7 +12940,8 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "ctrl": 1,
+    "text": "战吼：对敌方随从造成 1 点伤害。控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m054.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -12863,7 +12957,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -12872,7 +12967,8 @@
         "n": 2
       }
     ],
-    "text": "战吼：对敌方随从造成 2 点伤害。",
+    "ctrl": 1,
+    "text": "战吼：对敌方随从造成 2 点伤害。控场 1：本小回合其他战场上的敌方随从攻击力 -1。",
     "art": "assets/cards/elf_m055.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -13251,7 +13347,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -13260,7 +13357,8 @@
         "n": 4
       }
     ],
-    "text": "战吼：为己方基地恢复 4 点生命。",
+    "ctrl": 2,
+    "text": "战吼：为己方基地恢复 4 点生命。控场 2：本小回合其他战场上的敌方随从攻击力 -2。",
     "art": "assets/cards/elf_m071.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -13277,7 +13375,8 @@
     "cost": 0,
     "nerfedFrom": 4,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -13286,7 +13385,8 @@
         "n": 3
       }
     ],
-    "text": "战吼：对敌方随从造成 3 点伤害。",
+    "ctrl": 2,
+    "text": "战吼：对敌方随从造成 3 点伤害。控场 2：本小回合其他战场上的敌方随从攻击力 -2。",
     "art": "assets/cards/elf_m072.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -13347,7 +13447,8 @@
     "hp": 5,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -13356,7 +13457,8 @@
         "n": 4
       }
     ],
-    "text": "战吼：对敌方随从造成 4 点伤害。",
+    "ctrl": 2,
+    "text": "战吼：对敌方随从造成 4 点伤害。控场 2：本小回合其他战场上的敌方随从攻击力 -2。",
     "art": "assets/cards/elf_m075.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -13871,7 +13973,8 @@
     "hp": 6,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "ctrl"
     ],
     "fx": [
       {
@@ -13880,7 +13983,8 @@
         "n": 4
       }
     ],
-    "text": "战吼：对敌方随从造成 4 点伤害。",
+    "ctrl": 2,
+    "text": "战吼：对敌方随从造成 4 点伤害。控场 2：本小回合其他战场上的敌方随从攻击力 -2。",
     "art": "assets/cards/elf_m096.png",
     "raceName": "精灵",
     "typeName": "随从",
@@ -15620,6 +15724,7 @@
       "type": "潮汐珠",
       "need": 3,
       "to": "海巫",
+      "kind": "syn",
       "toId": "naga_m072"
     },
     "text": "合成[潮汐珠]：集齐 3 张同类型合成卡，合成为「海巫」。",
@@ -15645,6 +15750,7 @@
       "type": "潮汐珠",
       "need": 3,
       "to": "海巫",
+      "kind": "syn",
       "toId": "naga_m072"
     },
     "text": "合成[潮汐珠]：集齐 3 张同类型合成卡，合成为「海巫」。",
@@ -15670,6 +15776,7 @@
       "type": "潮汐珠",
       "need": 3,
       "to": "海巫",
+      "kind": "syn",
       "toId": "naga_m072"
     },
     "text": "合成[潮汐珠]：集齐 3 张同类型合成卡，合成为「海巫」。",
@@ -19531,6 +19638,7 @@
       "type": "龙鳞",
       "need": 3,
       "to": "红龙领主",
+      "kind": "syn",
       "toId": "dragon_m074"
     },
     "text": "合成[龙鳞]：集齐 3 张同类型合成卡，合成为「红龙领主」。",
@@ -19556,6 +19664,7 @@
       "type": "龙鳞",
       "need": 3,
       "to": "红龙领主",
+      "kind": "syn",
       "toId": "dragon_m074"
     },
     "text": "合成[龙鳞]：集齐 3 张同类型合成卡，合成为「红龙领主」。",
@@ -19581,6 +19690,7 @@
       "type": "龙鳞",
       "need": 3,
       "to": "红龙领主",
+      "kind": "syn",
       "toId": "dragon_m074"
     },
     "text": "合成[龙鳞]：集齐 3 张同类型合成卡，合成为「红龙领主」。",
@@ -19598,9 +19708,15 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m007.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19615,9 +19731,15 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m008.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19632,9 +19754,15 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m009.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19649,9 +19777,15 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m010.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19860,9 +19994,15 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m019.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19911,9 +20051,15 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m022.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -19979,9 +20125,15 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m025.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20141,7 +20293,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "grow"
     ],
     "fx": [
       {
@@ -20150,7 +20303,11 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方基地造成 1 点伤害。",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "战吼：对敌方基地造成 1 点伤害。成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m034.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20182,9 +20339,15 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m036.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20267,9 +20430,15 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m040.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20729,7 +20898,8 @@
     "cost": 0,
     "nerfedFrom": 4,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "grow"
     ],
     "fx": [
       {
@@ -20738,7 +20908,11 @@
         "n": 2
       }
     ],
-    "text": "战吼：对敌方基地造成 2 点伤害。",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "战吼：对敌方基地造成 2 点伤害。成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m059.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20754,7 +20928,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "grow"
     ],
     "fx": [
       {
@@ -20763,7 +20938,11 @@
         "n": 3
       }
     ],
-    "text": "战吼：对敌方随从造成 3 点伤害。",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "战吼：对敌方随从造成 3 点伤害。成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m060.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20779,7 +20958,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "grow"
     ],
     "fx": [
       {
@@ -20789,7 +20969,11 @@
         "dur": "battle"
       }
     ],
-    "text": "战吼：生命 +2（临时）。",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "战吼：生命 +2（临时）。成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m061.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20805,7 +20989,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "grow"
     ],
     "fx": [
       {
@@ -20814,7 +20999,11 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "战吼：对敌方随从造成 1 点伤害。成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m062.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -20830,7 +21019,8 @@
     "hp": 4,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "grow"
     ],
     "fx": [
       {
@@ -20839,7 +21029,11 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "战吼：对敌方随从造成 1 点伤害。成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m063.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -21267,9 +21461,15 @@
     "hp": 4,
     "cost": 0,
     "nerfedFrom": 5,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m080.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -21488,9 +21688,15 @@
     "hp": 5,
     "cost": 0,
     "nerfedFrom": 4,
-    "kw": [],
+    "kw": [
+      "grow"
+    ],
     "fx": [],
-    "text": "",
+    "grow": {
+      "a": 1,
+      "h": 1
+    },
+    "text": "成长：每获胜一次，永久 +1/+1。",
     "art": "assets/cards/dragon_m089.png",
     "raceName": "巨龙",
     "typeName": "随从",
@@ -23408,6 +23614,7 @@
       "type": "渊火",
       "need": 3,
       "to": "艾瑞达巫师",
+      "kind": "syn",
       "toId": "demon_m073"
     },
     "text": "合成[渊火]：集齐 3 张同类型合成卡，合成为「艾瑞达巫师」。",
@@ -23433,6 +23640,7 @@
       "type": "渊火",
       "need": 3,
       "to": "艾瑞达巫师",
+      "kind": "syn",
       "toId": "demon_m073"
     },
     "text": "合成[渊火]：集齐 3 张同类型合成卡，合成为「艾瑞达巫师」。",
@@ -23458,6 +23666,7 @@
       "type": "渊火",
       "need": 3,
       "to": "艾瑞达巫师",
+      "kind": "syn",
       "toId": "demon_m073"
     },
     "text": "合成[渊火]：集齐 3 张同类型合成卡，合成为「艾瑞达巫师」。",
@@ -27292,6 +27501,7 @@
       "type": "祖灵骨",
       "need": 3,
       "to": "祖灵祭司",
+      "kind": "syn",
       "toId": "troll_m072"
     },
     "text": "合成[祖灵骨]：集齐 3 张同类型合成卡，合成为「祖灵祭司」。",
@@ -27317,6 +27527,7 @@
       "type": "祖灵骨",
       "need": 3,
       "to": "祖灵祭司",
+      "kind": "syn",
       "toId": "troll_m072"
     },
     "text": "合成[祖灵骨]：集齐 3 张同类型合成卡，合成为「祖灵祭司」。",
@@ -27342,6 +27553,7 @@
       "type": "祖灵骨",
       "need": 3,
       "to": "祖灵祭司",
+      "kind": "syn",
       "toId": "troll_m072"
     },
     "text": "合成[祖灵骨]：集齐 3 张同类型合成卡，合成为「祖灵祭司」。",
@@ -31168,6 +31380,7 @@
       "type": "炉渣锭",
       "need": 3,
       "to": "火炮大师",
+      "kind": "syn",
       "toId": "dwarf_m073"
     },
     "text": "合成[炉渣锭]：集齐 3 张同类型合成卡，合成为「火炮大师」。",
@@ -31193,6 +31406,7 @@
       "type": "炉渣锭",
       "need": 3,
       "to": "火炮大师",
+      "kind": "syn",
       "toId": "dwarf_m073"
     },
     "text": "合成[炉渣锭]：集齐 3 张同类型合成卡，合成为「火炮大师」。",
@@ -31218,6 +31432,7 @@
       "type": "炉渣锭",
       "need": 3,
       "to": "火炮大师",
+      "kind": "syn",
       "toId": "dwarf_m073"
     },
     "text": "合成[炉渣锭]：集齐 3 张同类型合成卡，合成为「火炮大师」。",
@@ -31387,7 +31602,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "combo"
     ],
     "fx": [
       {
@@ -31396,7 +31612,14 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方基地造成 1 点伤害。",
+    "synth": {
+      "type": "蒸汽机甲",
+      "need": 3,
+      "to": "铁炉巨像",
+      "kind": "combo",
+      "toId": "dwarf_m079"
+    },
+    "text": "战吼：对敌方基地造成 1 点伤害。组合[蒸汽机甲]：集齐 3 个部件，合体为「铁炉巨像」。",
     "art": "assets/cards/dwarf_m013.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -31411,9 +31634,18 @@
     "atk": 2,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "combo"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "蒸汽机甲",
+      "need": 3,
+      "to": "铁炉巨像",
+      "kind": "combo",
+      "toId": "dwarf_m079"
+    },
+    "text": "组合[蒸汽机甲]：集齐 3 个部件，合体为「铁炉巨像」。",
     "art": "assets/cards/dwarf_m014.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -31548,7 +31780,8 @@
     "hp": 3,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "combo"
     ],
     "fx": [
       {
@@ -31558,7 +31791,14 @@
         "dur": "battle"
       }
     ],
-    "text": "战吼：生命 +2（临时）。",
+    "synth": {
+      "type": "攻城巨炮",
+      "need": 3,
+      "to": "矮人攻城大师",
+      "kind": "combo",
+      "toId": "dwarf_m078"
+    },
+    "text": "战吼：生命 +2（临时）。组合[攻城巨炮]：集齐 3 个部件，合体为「矮人攻城大师」。",
     "art": "assets/cards/dwarf_m021.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -31658,9 +31898,18 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "combo"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "攻城巨炮",
+      "need": 3,
+      "to": "矮人攻城大师",
+      "kind": "combo",
+      "toId": "dwarf_m078"
+    },
+    "text": "组合[攻城巨炮]：集齐 3 个部件，合体为「矮人攻城大师」。",
     "art": "assets/cards/dwarf_m026.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -31751,9 +32000,18 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "combo"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "攻城巨炮",
+      "need": 3,
+      "to": "矮人攻城大师",
+      "kind": "combo",
+      "toId": "dwarf_m078"
+    },
+    "text": "组合[攻城巨炮]：集齐 3 个部件，合体为「矮人攻城大师」。",
     "art": "assets/cards/dwarf_m031.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -31828,7 +32086,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "combo"
     ],
     "fx": [
       {
@@ -31837,7 +32096,14 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方基地造成 1 点伤害。",
+    "synth": {
+      "type": "蒸汽机甲",
+      "need": 3,
+      "to": "铁炉巨像",
+      "kind": "combo",
+      "toId": "dwarf_m079"
+    },
+    "text": "战吼：对敌方基地造成 1 点伤害。组合[蒸汽机甲]：集齐 3 个部件，合体为「铁炉巨像」。",
     "art": "assets/cards/dwarf_m035.png",
     "raceName": "矮人",
     "typeName": "随从",
@@ -35082,6 +35348,7 @@
       "type": "元素核",
       "need": 3,
       "to": "山岭巨人",
+      "kind": "syn",
       "toId": "elemental_m073"
     },
     "text": "合成[元素核]：集齐 3 张同类型合成卡，合成为「山岭巨人」。",
@@ -35107,6 +35374,7 @@
       "type": "元素核",
       "need": 3,
       "to": "山岭巨人",
+      "kind": "syn",
       "toId": "elemental_m073"
     },
     "text": "合成[元素核]：集齐 3 张同类型合成卡，合成为「山岭巨人」。",
@@ -35333,6 +35601,7 @@
       "type": "元素核",
       "need": 3,
       "to": "山岭巨人",
+      "kind": "syn",
       "toId": "elemental_m073"
     },
     "text": "合成[元素核]：集齐 3 张同类型合成卡，合成为「山岭巨人」。",
@@ -35724,9 +35993,19 @@
     "atk": 1,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "elem"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素材料·1阶",
+      "need": 3,
+      "to": "熔岩巨兽",
+      "kind": "elem",
+      "tier": 1,
+      "toId": "elemental_m059"
+    },
+    "text": "元素材料（1 阶）：集齐 3 张同阶元素材料，合成为「熔岩巨兽」。",
     "art": "assets/cards/elemental_m035.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -35741,9 +36020,19 @@
     "atk": 1,
     "hp": 3,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "elem"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素材料·1阶",
+      "need": 3,
+      "to": "熔岩巨兽",
+      "kind": "elem",
+      "tier": 1,
+      "toId": "elemental_m059"
+    },
+    "text": "元素材料（1 阶）：集齐 3 张同阶元素材料，合成为「熔岩巨兽」。",
     "art": "assets/cards/elemental_m036.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -35759,7 +36048,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "elem"
     ],
     "fx": [
       {
@@ -35768,7 +36058,15 @@
         "n": 1
       }
     ],
-    "text": "战吼：为己方基地恢复 1 点生命。",
+    "synth": {
+      "type": "元素材料·2阶",
+      "need": 3,
+      "to": "熔核巨像",
+      "kind": "elem",
+      "tier": 2,
+      "toId": "elemental_m079"
+    },
+    "text": "战吼：为己方基地恢复 1 点生命。元素材料（2 阶）：集齐 3 张同阶元素材料，合成为「熔核巨像」。",
     "art": "assets/cards/elemental_m037.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -35783,9 +36081,19 @@
     "atk": 2,
     "hp": 2,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "elem"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素材料·1阶",
+      "need": 3,
+      "to": "熔岩巨兽",
+      "kind": "elem",
+      "tier": 1,
+      "toId": "elemental_m059"
+    },
+    "text": "元素材料（1 阶）：集齐 3 张同阶元素材料，合成为「熔岩巨兽」。",
     "art": "assets/cards/elemental_m038.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -35801,7 +36109,8 @@
     "hp": 2,
     "cost": 0,
     "kw": [
-      "battlecry"
+      "battlecry",
+      "elem"
     ],
     "fx": [
       {
@@ -35810,7 +36119,15 @@
         "n": 1
       }
     ],
-    "text": "战吼：对敌方随从造成 1 点伤害。",
+    "synth": {
+      "type": "元素材料·2阶",
+      "need": 3,
+      "to": "熔核巨像",
+      "kind": "elem",
+      "tier": 2,
+      "toId": "elemental_m079"
+    },
+    "text": "战吼：对敌方随从造成 1 点伤害。元素材料（2 阶）：集齐 3 张同阶元素材料，合成为「熔核巨像」。",
     "art": "assets/cards/elemental_m039.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -35825,9 +36142,19 @@
     "atk": 1,
     "hp": 4,
     "cost": 0,
-    "kw": [],
+    "kw": [
+      "elem"
+    ],
     "fx": [],
-    "text": "",
+    "synth": {
+      "type": "元素材料·2阶",
+      "need": 3,
+      "to": "熔核巨像",
+      "kind": "elem",
+      "tier": 2,
+      "toId": "elemental_m079"
+    },
+    "text": "元素材料（2 阶）：集齐 3 张同阶元素材料，合成为「熔核巨像」。",
     "art": "assets/cards/elemental_m040.png",
     "raceName": "元素",
     "typeName": "随从",
@@ -38957,6 +39284,7 @@
       "type": "旅者信物",
       "need": 3,
       "to": "传奇冒险者",
+      "kind": "syn",
       "toId": "neutral_m071"
     },
     "text": "合成[旅者信物]：集齐 3 张同类型合成卡，合成为「传奇冒险者」。",
@@ -38982,6 +39310,7 @@
       "type": "旅者信物",
       "need": 3,
       "to": "传奇冒险者",
+      "kind": "syn",
       "toId": "neutral_m071"
     },
     "text": "合成[旅者信物]：集齐 3 张同类型合成卡，合成为「传奇冒险者」。",
@@ -39033,6 +39362,7 @@
       "type": "旅者信物",
       "need": 3,
       "to": "传奇冒险者",
+      "kind": "syn",
       "toId": "neutral_m071"
     },
     "text": "合成[旅者信物]：集齐 3 张同类型合成卡，合成为「传奇冒险者」。",

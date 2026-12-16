@@ -113,7 +113,8 @@ function parseMods(str, type) {
   let evo = null;
   let grow = null;
   let synth = null;
-  if (!str) return { kw, fx, evo, grow, modes, synth };
+  let tech = 0, ctrl = 0, revive = false;
+  if (!str) return { kw, fx, evo, grow, modes, synth, tech, ctrl, revive };
   const bareTrigger = type === 'spell' ? 'cast' : type === 'equip' ? 'aura' : null;
 
   for (const raw of String(str).split(',')) {
@@ -142,8 +143,48 @@ function parseMods(str, type) {
     if ((m = t.match(/^syn:([^:]+):(\d+):(.+)$/))) {
       if (type !== 'minion') { err(`只有随从卡能使用合成词条 "${t}"`); continue; }
       if (+m[2] < 2) { err(`合成需求至少 2 张: "${t}"`); continue; }
-      synth = { type: m[1].trim(), need: +m[2], to: m[3].trim() };
+      synth = { type: m[1].trim(), need: +m[2], to: m[3].trim(), kind: 'syn' };
       kw.push('synth');
+      continue;
+    }
+    // 矮人 · 组合：凑齐 N 个同类型部件，合体为目标机械
+    if ((m = t.match(/^combo:([^:]+):(\d+):(.+)$/))) {
+      if (type !== 'minion') { err(`只有随从卡能使用组合词条 "${t}"`); continue; }
+      if (+m[2] < 2) { err(`组合需求至少 2 个: "${t}"`); continue; }
+      synth = { type: m[1].trim(), need: +m[2], to: m[3].trim(), kind: 'combo' };
+      kw.push('combo');
+      continue;
+    }
+    // 元素 · 元素材料：3 张同阶材料合成高一阶元素
+    if ((m = t.match(/^elem:(\d+):(.+)$/))) {
+      if (type !== 'minion') { err(`只有随从卡能使用元素材料词条 "${t}"`); continue; }
+      const tier = +m[1];
+      if (tier < 1 || tier > 3) { err(`元素材料阶数应为 1~3: "${t}"`); continue; }
+      synth = { type: `元素材料·${tier}阶`, need: 3, to: m[2].trim(), kind: 'elem', tier };
+      kw.push('elem');
+      continue;
+    }
+    // 人族 · 科技：参战时累积科技值，达到阈值给全族加成
+    if ((m = t.match(/^tech(\d+)$/))) {
+      if (type !== 'minion') { err(`只有随从卡能使用科技词条 "${t}"`); continue; }
+      if (+m[1] < 1) { err(`科技数值至少 1: "${t}"`); continue; }
+      tech = Math.max(tech, +m[1]);
+      kw.push('tech');
+      continue;
+    }
+    // 精灵 · 控场：跨战场削弱敌方随从攻击力
+    if ((m = t.match(/^ctrl(\d+)$/))) {
+      if (type !== 'minion') { err(`只有随从卡能使用控场词条 "${t}"`); continue; }
+      if (+m[1] < 1) { err(`控场数值至少 1: "${t}"`); continue; }
+      ctrl = Math.max(ctrl, +m[1]);
+      kw.push('ctrl');
+      continue;
+    }
+    // 亡灵 · 复活：首次阵亡时以 1 点生命复活（整局一次）
+    if (t === 'revive') {
+      if (type !== 'minion') { err(`只有随从卡能使用复活词条 "${t}"`); continue; }
+      revive = true;
+      kw.push('revive');
       continue;
     }
     if ((m = t.match(/^enrage(\d+)$/))) { kw.push('enrage'); fx.push({ trigger: 'passive', op: 'enrage', n: +m[1] }); continue; }
@@ -157,7 +198,7 @@ function parseMods(str, type) {
     }
     err(`未知关键字 "${t}"`);
   }
-  return { kw, fx, evo, grow, modes, synth };
+  return { kw, fx, evo, grow, modes, synth, tech, ctrl, revive };
 }
 
 const KW_TEXT = {
@@ -205,11 +246,18 @@ function buildText(mods) {
     else parts.push(txt);
   }
   for (const k of ['战吼', '亡语']) if (grouped[k]) parts.push(`${k}：${grouped[k].join('，')}`);
-  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo', 'synth'].includes(k));
+  const simple = mods.kw.filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo', 'synth', 'combo', 'elem', 'tech', 'ctrl', 'revive'].includes(k));
   for (const k of simple) parts.push(KW_TEXT[k] || k);
   if (mods.grow) parts.push(`成长：每获胜一次，永久 +${mods.grow.a}/+${mods.grow.h}`);
   if (mods.evo) parts.push(`进化：累计获胜 ${mods.evo.wins} 场后进化为「${mods.evo.to}」`);
-  if (mods.synth) parts.push(`合成[${mods.synth.type}]：集齐 ${mods.synth.need} 张同类型合成卡，合成为「${mods.synth.to}」`);
+  if (mods.tech) parts.push(`科技 ${mods.tech}：参战时人族科技 +${mods.tech}（人族科技达 3/6/10 点解锁全族加成）`);
+  if (mods.ctrl) parts.push(`控场 ${mods.ctrl}：本小回合其他战场上的敌方随从攻击力 -${mods.ctrl}`);
+  if (mods.revive) parts.push('复活：首次阵亡时以 1 点生命复活（整局一次）');
+  if (mods.synth) {
+    if (mods.synth.kind === 'elem') parts.push(`元素材料（${mods.synth.tier} 阶）：集齐 ${mods.synth.need} 张同阶元素材料，合成为「${mods.synth.to}」`);
+    else if (mods.synth.kind === 'combo') parts.push(`组合[${mods.synth.type}]：集齐 ${mods.synth.need} 个部件，合体为「${mods.synth.to}」`);
+    else parts.push(`合成[${mods.synth.type}]：集齐 ${mods.synth.need} 张同类型合成卡，合成为「${mods.synth.to}」`);
+  }
   return parts.join('。') + (parts.length ? '。' : '');
 }
 
@@ -273,8 +321,11 @@ for (const race of RACES) {
       if (mods.grow) card.grow = mods.grow;
       if (mods.evo) card.evo = mods.evo;
       if (mods.synth) card.synth = mods.synth;
+      if (mods.tech) card.tech = mods.tech;
+      if (mods.ctrl) card.ctrl = mods.ctrl;
+      if (mods.revive) card.revive = true;
       if (sec.type === 'spell') card.speed = spellSpeed(mods);
-      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, modes: mods.modes, grow: mods.grow, evo: mods.evo, synth: mods.synth });
+      card.text = (extra && extra.text) || buildText({ kw: card.kw, fx: card.fx, modes: mods.modes, grow: mods.grow, evo: mods.evo, synth: mods.synth, tech: mods.tech, ctrl: mods.ctrl, revive: mods.revive });
       if (extra && extra.tribe) card.tribe = extra.tribe;
       card.art = `assets/cards/${id}.png`;
       all.push(card);

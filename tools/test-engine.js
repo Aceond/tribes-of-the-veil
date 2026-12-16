@@ -700,6 +700,154 @@ console.log('· 合成词条：同类型只占 1 个随从格 / 凑齐合成');
   ok(E.minionSlotCount(p.minions) <= 10, '替换后不应超过 10 格，实际 ' + E.minionSlotCount(p.minions));
 }
 
+console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 / 控场');
+{
+  const mkDuel = (count, raceList) => {
+    const G = E.newGame({ playerCount: count, minMinions: 10, allowEmpty: true, twoPlayerThreeLanes: false });
+    for (let i = 0; i < count; i++) E.setRace(G, i, raceList[i]);
+    E.startAdventure(G);
+    while (G.phase === 'adventure') {
+      G.players.forEach(p => E.choose(G, p.id, E.currentEvent(G, p.id).options.findIndex(o => !o.locked)));
+      E.revealEvent(G); E.nextEvent(G);
+    }
+    E.startDuel(G);
+    G.players.forEach(pp => pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }));
+    return G;
+  };
+  const card = n => window.CARDS.find(c => c.name === n);
+  const clean = m => { m.kw = []; m.fx = []; return m; };
+
+  // 1) 人族 · 科技：3 个科技 1 参战 → 科技 3 → 第 1 档全族 +1 攻；新抽随从也带加成
+  {
+    const G = mkDuel(3, ['human', 'orc', 'human']);
+    const p0 = G.players[0];
+    p0.tech = 0; p0.techTier = 0; p0.minions = [];
+    G.players[1].minions = [];
+    const techCards = window.CARDS.filter(c => c.race === 'human' && c.tech === 1).slice(0, 3);
+    ok(techCards.length === 3, '人族应有至少 3 张科技 1 随从');
+    const ms = techCards.map(c => { const m = clean(E.makeInstance(c)); p0.minions.push(m); return m; });
+    const baseAtk = ms.map(m => m.atk);
+    G.duel.picks.A = { 0: { minion: ms[0].uid }, 1: {} };
+    G.duel.picks.B = { 0: { minion: ms[1].uid }, 2: {} };
+    G.duel.picks.F = { 0: { minion: ms[2].uid } };
+    E.revealAndResolve(G);
+    ok(p0.tech === 3, '3 个科技 1 参战应累积科技 3，实际 ' + p0.tech);
+    ok(p0.techTier === 1, '科技 3 应解锁第 1 档，实际 ' + p0.techTier);
+    ok(ms.every((m, i) => m.atk === baseAtk[i] + 1), '科技第 1 档应使全族攻击力 +1');
+    ok(ms.every(m => m.mods.some(x => x.id === 'tech:1')), '科技加成应写入属性层 tech:1');
+    p0.gold = 99;
+    const rr = E.draw(G, 0, 'minion');
+    ok(rr.ok && rr.card.mods && rr.card.mods.some(x => x.id === 'tech:1'), '科技解锁后新抽随从应自带加成');
+    // 传说科技随从升级后文案仍保留科技词条
+    const lc = window.CARDS.find(c => c.name === '肯瑞托首席法师');
+    ok(lc && lc.tech === 2, '肯瑞托首席法师应带科技 2');
+    const lm = E.makeInstance(lc);
+    p0.minions.push(lm); p0.gold = 99;
+    E.upgrade(G, 0, lm.uid);
+    ok(lm.text.includes('科技 2'), '升级重写文案后应保留科技词条，实际：' + lm.text);
+  }
+
+  // 2) 元素 · 元素材料：3 张同阶只占 1 格，可合成高一阶元素
+  {
+    const G = mkDuel(2, ['elemental', 'orc']);
+    const p0 = G.players[0]; p0.minions = [];
+    const mats = window.CARDS.filter(c => c.synth && c.synth.kind === 'elem' && c.synth.tier === 1);
+    ok(mats.length === 3, '元素材料 1 阶应有 3 张，实际 ' + mats.length);
+    mats.forEach(c => p0.minions.push(E.makeInstance(c)));
+    ok(E.minionSlotCount(p0.minions) === 1, '3 张同阶元素材料只占 1 格，实际 ' + E.minionSlotCount(p0.minions));
+    const gs = E.synthGroups(p0).find(x => x.type === mats[0].synth.type);
+    ok(gs && gs.kind === 'elem' && gs.ready, '元素材料组应 3/3 可合成');
+    const res = E.combine(G, 0, mats[0].synth.type);
+    ok(res.ok && res.card.name === mats[0].synth.to, `3 张 1 阶元素材料应合成为「${mats[0].synth.to}」，实际 ${res.card && res.card.name}`);
+    ok(p0.minions.length === 1 && !p0.minions[0].synth, '元素材料合成后只留目标卡');
+    const mats2 = window.CARDS.filter(c => c.synth && c.synth.kind === 'elem' && c.synth.tier === 2);
+    ok(mats2.length === 3, '元素材料 2 阶应有 3 张，实际 ' + mats2.length);
+  }
+
+  // 3) 巨龙 · 成长：获胜永久 +1/+1，且巨龙大量随从拥有成长
+  {
+    const G = mkDuel(2, ['dragon', 'orc']);
+    const p0 = G.players[0];
+    const dcard = card('幼年蓝龙');
+    ok(dcard && dcard.grow && dcard.grow.a === 1 && dcard.grow.h === 1, '幼年蓝龙应带成长 1/1');
+    p0.minions = [];
+    const m = clean(E.makeInstance(dcard)); p0.minions.push(m);
+    const a0 = m.atk, h0 = m.maxHp;
+    G.players[1].minions = [];
+    G.duel.picks.A = { 0: { minion: m.uid }, 1: {} };
+    E.revealAndResolve(G);
+    ok(m.wins === 1 && m.atk === a0 + dcard.grow.a && m.maxHp === h0 + dcard.grow.h,
+      `成长获胜后应 +${dcard.grow.a}/+${dcard.grow.h}，实际胜 ${m.wins} ${m.atk}/${m.maxHp}（原本 ${a0}/${h0}）`);
+    const growCount = window.CARDS.filter(c => c.race === 'dragon' && c.grow).length;
+    ok(growCount >= 15, '巨龙带成长的随从应足够多，实际 ' + growCount);
+  }
+
+  // 4) 矮人 · 组合：凑齐 3 个同组部件可合体
+  {
+    const G = mkDuel(2, ['dwarf', 'orc']);
+    const p0 = G.players[0]; p0.minions = [];
+    const allMats = window.CARDS.filter(c => c.synth && c.synth.kind === 'combo');
+    ok(allMats.length === 6, '矮人组合部件应有 6 张（2 组），实际 ' + allMats.length);
+    const type = allMats[0].synth.type;
+    const group = allMats.filter(c => c.synth.type === type);
+    ok(group.length === 3, `组合「${type}」应有 3 个部件`);
+    group.forEach(c => p0.minions.push(E.makeInstance(c)));
+    ok(E.minionSlotCount(p0.minions) === 1, '同组合部件只占 1 格');
+    const res = E.combine(G, 0, type);
+    ok(res.ok && res.card.name === group[0].synth.to, `组合应合体为「${group[0].synth.to}」，实际 ${res.card && res.card.name}`);
+  }
+
+  // 5) 亡灵 · 复活：首次阵亡以 1 点生命复活（整局一次）
+  {
+    const G = mkDuel(2, ['undead', 'orc']);
+    const p0 = G.players[0], p1 = G.players[1];
+    const ucard = card('亡灵步兵');
+    ok(ucard && ucard.revive, '亡灵步兵应带复活');
+    p0.minions = []; p1.minions = [];
+    const rm = clean(E.makeInstance(ucard));
+    rm.atk = 1; rm.hp = rm.maxHp = 1;
+    const killer = clean(E.makeInstance(card('兽人步兵')));
+    killer.atk = 5; killer.hp = killer.maxHp = 5;
+    p0.minions.push(rm); p1.minions.push(killer);
+    G.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: killer.uid } };
+    E.revealAndResolve(G);
+    const r1 = G.duel.results.find(r => r.field === 'A');
+    ok(r1.units[0] && r1.units[0].hp === 1 && !r1.units[0].dead, '首次阵亡应以 1 点生命复活，实际 ' + JSON.stringify(r1.units[0]));
+    ok(rm.revived === true, '复活应标记已用一次');
+    G.duel.sub = 2;
+    rm.cdRound = -99; killer.cdRound = -99;
+    rm.hp = rm.maxHp = 1; killer.hp = killer.maxHp = 5;
+    G.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: killer.uid } };
+    E.revealAndResolve(G);
+    const r2 = G.duel.results.find(r => r.field === 'A');
+    ok(r2.units[0] && r2.units[0].dead, '第二次阵亡不应再复活');
+  }
+
+  // 6) 精灵 · 控场：压制其他战场的敌方随从攻击力，不影响同战场
+  {
+    const G = mkDuel(3, ['elf', 'orc', 'human']);
+    const [p0, p1, p2] = G.players;
+    p0.minions = []; p1.minions = []; p2.minions = [];
+    const ctrlCard = window.CARDS.find(c => c.race === 'elf' && c.ctrl === 1);
+    ok(!!ctrlCard, '应有精灵控场 1 随从');
+    const cm = clean(E.makeInstance(ctrlCard));
+    cm.atk = 1; cm.hp = cm.maxHp = 5; cm.ctrl = 1;
+    const m1a = clean(E.makeInstance(card('兽人步兵'))); m1a.atk = 3; m1a.hp = m1a.maxHp = 5;
+    const m1c = clean(E.makeInstance(card('兽人步兵'))); m1c.atk = 3; m1c.hp = m1c.maxHp = 5;
+    const m2c = clean(E.makeInstance(card('人类步兵'))); m2c.atk = 4; m2c.hp = m2c.maxHp = 5;
+    p0.minions.push(cm); p1.minions.push(m1a, m1c); p2.minions.push(m2c);
+    // A：甲(控场) vs 乙；C：乙 vs 丙
+    G.duel.picks.A = { 0: { minion: cm.uid }, 1: { minion: m1a.uid } };
+    G.duel.picks.B = { 0: {}, 2: {} };
+    G.duel.picks.C = { 1: { minion: m1c.uid }, 2: { minion: m2c.uid } };
+    E.revealAndResolve(G);
+    const rA = G.duel.results.find(r => r.field === 'A');
+    const rC = G.duel.results.find(r => r.field === 'C');
+    ok(rA.units[1].atk === 3, '同战场敌方不应被控场削减，实际 ' + rA.units[1].atk);
+    ok(rC.units[1].atk === 2, '其他战场敌方（乙）攻击力应 -1，实际 ' + rC.units[1].atk);
+    ok(rC.units[2].atk === 3, '其他战场另一方（丙）攻击力也应 -1，实际 ' + rC.units[2].atk);
+  }
+}
 console.log('· 下一回合生效（临时·挂起→下回合生效）');
 {
   const mkDuel2 = () => {
