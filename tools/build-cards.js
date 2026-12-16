@@ -349,8 +349,6 @@ fs.writeFileSync(path.join(OUT, 'races.json'), JSON.stringify(metas, null, 2));
 // 同时产出可直接 file:// 加载的 JS 包装（避免 fetch 在本地协议下失败）
 fs.writeFileSync(path.join(OUT, 'cards.js'), 'window.CARDS=' + JSON.stringify(cards) + ';');
 fs.writeFileSync(path.join(OUT, 'races.js'), 'window.RACES=' + JSON.stringify(metas) + ';');
-const towers = require(path.join(SRC, 'towers.js'));
-fs.writeFileSync(path.join(OUT, 'towers.js'), 'window.TOWERS=' + JSON.stringify(towers) + ';');
 
 if (warns.length) {
   console.log(`\n⚠ 警告 ${warns.length} 条：`);

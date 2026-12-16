@@ -151,8 +151,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '把借的全还了', risk: '稳', p: 1, ok: 'g+1', fail: '', set: 'rep:elemental+1',
           long: '你还清了；裂口在你身后合上。', need: null, closed: null,
-          hidden: { need: 'flag:element_debt', give: 'tw:storm', cost: 'rep:elemental-1',
-            why: '你借到还不起的那笔债，元素界用另一种方式还了你——它们把风暴留在了你的营地上空，也留下了记号。' } },
+          hidden: { need: 'flag:element_debt', give: 'g+6', cost: 'rep:elemental-1',
+            why: '你借到还不起的那笔债，元素界用另一种方式还了你——它们把矿脉里最亮的一把晶砂推到你脚边，也留下了记号。' } },
         { k: 'B', label: '还一半，留一半', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: 'rep:elemental-1',
           long: '你留了一半力量；也留了一半债。', need: null, closed: null },
         { k: 'C', label: '把债转给巨魔', risk: '险', p: 0.5, ok: 'g+11', fail: 'h-2', set: 'rep:elemental+1,rep:troll-2',

@@ -6,7 +6,6 @@ const WEB = path.join(__dirname, '..', 'web');
 global.window = {
   CARDS: JSON.parse(fs.readFileSync(path.join(WEB, 'data/cards.json'), 'utf8')),
   RACES: JSON.parse(fs.readFileSync(path.join(WEB, 'data/races.json'), 'utf8')),
-  TOWERS: require(path.join(__dirname, '..', 'data', 'src', 'towers.js')),
   EVENTS: JSON.parse(fs.readFileSync(path.join(WEB, 'data/events.json'), 'utf8')),
   EVENT_GROUPS: require(path.join(WEB, 'data/groups.json')),
 };
@@ -47,8 +46,8 @@ function playGame(playerCount, cooldownMode, minMinions) {
     if (p.minions.length && p.gold >= E.upgradeCost(p.minions[0])) E.upgrade(G, p.id, p.minions[0].uid);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   ok(G.phase === 'duel', '应进入决斗');
   G.players.forEach(p => ok(p.minions.length >= minMinions, `保底随从不足：${p.minions.length}`));
 
@@ -75,7 +74,7 @@ function playGame(playerCount, cooldownMode, minMinions) {
 }
 
 console.log('—— 引擎测试 ——');
-console.log('卡牌', window.CARDS.length, '事件', window.EVENTS.length, '塔', window.TOWERS.length);
+console.log('卡牌', window.CARDS.length, '事件', window.EVENTS.length);
 
 console.log('· 3 人 / 默认冷却');
 let g3 = playGame(3, 'round', 10);
@@ -125,8 +124,8 @@ console.log('· 战场重排');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   ok(G.duel.fields.length === 5, '4 人开局应有 5 个战场，实际 ' + G.duel.fields.length);
   // 干掉玩家 4
   G.players[3].hp = 0; G.players[3].alive = false;
@@ -152,8 +151,8 @@ console.log('· 三人 F 统一结算');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   const F = G.duel.fields.find(f => f.id === 'F');
   ok(!!F, '3 人局应有 F 战场，实际 ' + G.duel.fields.map(f => f.id).join('/'));
   ok(F && F.cycle === true, 'F 应为中央混战战场');
@@ -189,8 +188,8 @@ console.log('· F 统一结算，无先后手');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   const [p0, p1, p2] = [G.players[0], G.players[1], G.players[2]];
   const run = sub => {
     G.duel.sub = sub;
@@ -223,8 +222,8 @@ console.log('· F 里出局后下一小回合收缩');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   const [p0, p1, p2] = [G.players[0], G.players[1], G.players[2]];
   const m0 = p0.minions[0], m2 = p2.minions[0];
   m0.atk = 2; m0.hp = m0.maxHp = 99;   // 2 攻：够杀丙的随从和 1 血基地，又不至于顺带打死乙
@@ -253,8 +252,8 @@ console.log('· 四人 F 里出局后下一小回合收缩');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   ok(G.duel.fields.length === 5, '4 人开局应有 5 个战场');
   const [p0, p1, p2, p3] = G.players.slice(0, 4);
   const m2 = p2.minions[0], m3 = p3.minions[0];
@@ -287,8 +286,8 @@ console.log('· 冷却与装备');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  // 测试用：清掉随机塔与关键字，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.towers = []; pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
   const p = G.players[0];
   const m0 = p.minions[0], m1 = p.minions[1];
 
@@ -408,7 +407,7 @@ console.log('· 法术速度');
     E.revealEvent(G); E.nextEvent(G);
   }
   E.startDuel(G);
-  G.players.forEach(pp => { pp.towers = []; });
+
 
   // 手动放一张快法术和一张慢法术，检查结算日志里快的在前
   const maxSpeed = Math.max(...sp.map(c => c.speed));
@@ -440,7 +439,7 @@ console.log('· 法术速度');
     E.revealEvent(G2); E.nextEvent(G2);
   }
   E.startDuel(G2);
-  G2.players.forEach(pp => { pp.towers = []; });
+
   const nullSp = sp.find(c => c.fx.some(f => f.op === 'nullify'));
   const goldSp = sp.find(c => c.speed === maxSpeed && c.fx.some(f => f.op === 'gold'));
   if (nullSp && goldSp) {
@@ -466,7 +465,7 @@ console.log('· 决斗期抽卡与满员替换');
     G.players.forEach(p => E.choose(G, p.id, E.currentEvent(G, p.id).options.findIndex(o => !o.locked)));
     E.revealEvent(G); E.nextEvent(G);
   }
-  G.players.forEach(pp => { pp.towers = []; });
+
   E.startDuel(G);
   const p = G.players[0];
   ok(p.gold > 0, '决斗期应保留金币');
@@ -527,7 +526,6 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     }
     E.startDuel(G);
     G.players.forEach(pp => {
-      pp.towers = [];
       pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
     });
     return G;
@@ -715,7 +713,6 @@ console.log('· 下一回合生效（临时·挂起→下回合生效）');
     }
     E.startDuel(G);
     G.players.forEach(pp => {
-      pp.towers = [];
       pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
     });
     return G;

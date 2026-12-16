@@ -175,8 +175,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '慢慢解', risk: '稳', p: 1, ok: 'g+2', fail: '', set: '',
           long: '你解到天亮；门在你面前开了一条缝。', need: null, closed: null,
-          hidden: { need: 'flag:keeper_met', give: 'tw:watch', cost: 'rep:elf-1',
-            why: '守道人把这条道的开门顺序教给了你，还把古道顶上那处旧瞭望台指给了你。条件是你以后别带精灵来——他们记性太好，会记住不该记的东西。' } },
+          hidden: { need: 'flag:keeper_met', give: 'g+6', cost: 'rep:elf-1',
+            why: '守道人把这条道的开门顺序教给了你，还把古道顶上那处旧储金点的位置指给了你。条件是你以后别带精灵来——他们记性太好，会记住不该记的东西。' } },
         { k: 'B', label: '按学者的推演走', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: 'rep:elf+1',
           long: '推演是对的；对的原因和你以为的不一样。', need: 'flag:scholar_key', closed: null },
         { k: 'C', label: '强行破开', risk: '险', p: 0.5, ok: 'g+11', fail: 'h-2', set: 'rep:dwarf+1',

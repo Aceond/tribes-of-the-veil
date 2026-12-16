@@ -151,8 +151,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '站在龙族这一边', risk: '稳', p: 1, ok: 'g+1', fail: '', set: 'rep:dragon+1',
           long: '龙族认可了你；各族会记住你的立场。', need: null, closed: null,
-          hidden: { need: 'flag:red_favor', give: 'tw:arcane', cost: 'g-2',
-            why: '烬牙按当初的约定，给你的营地布了一层奥术屏障——它说这是「守旧者的本分」，不是人情。' } },
+          hidden: { need: 'flag:red_favor', give: 'g+6', cost: 'g-2',
+            why: '烬牙按当初的约定，把一片古鳞的赏格划到了你名下——它说这是「守旧者的本分」，不是人情。' } },
         { k: 'B', label: '站在自己这一边', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: 'rep:dragon-1',
           long: '龙族没有再问第二遍。', need: null, closed: null,
           hidden: { need: 'flag:time_edited', give: 'free:2', cost: 'rep:dragon-1',

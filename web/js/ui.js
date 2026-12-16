@@ -127,10 +127,6 @@
     }
     $('#players').innerHTML = G.players.map(p => {
       const race = (window.RACES || []).find(r => r.id === p.race);
-      const towers = p.towers.map(t => {
-        const d = E.towerById(t.id);
-        return `<span class="tower" title="${esc(d.desc)}">${d.icon} ${esc(d.name)}${t.max ? ' ' + t.uses + '/' + t.max : ''}</span>`;
-      }).join('');
       const seat = REMOTE && ROOM ? ROOM.seats.find(s => s.pid === p.id) : null;
       const net = seat ? `<span class="netdot ${seat.online ? 'on' : 'off'}" title="${seat.online ? '在线' : '离线'}"></span>` : '';
       const ready = G.phase === 'prep' && p.ready ? '<span class="ready">✔ 备战完毕</span>' : '';
@@ -145,7 +141,6 @@
     ${ready}
   </div>
   <div class="hpline"><i style="width:${Math.max(0, Math.min(100, p.hp / p.maxHp * 100))}%"></i></div>
-  <div class="towers">${towers || '<span class="dim">无防御塔</span>'}</div>
 </div>`;
     }).join('');
     document.querySelectorAll('.pcard').forEach(el => el.onclick = () => {
@@ -750,7 +745,7 @@
     $('#modalBody').innerHTML = `<div class="dexhead"><h2>规则速查</h2><button class="btn ghost" id="rClose">关闭</button></div>
 <div class="rules">
   <h3>三大阶段</h3>
-  <p>① <b>跑团</b>：10 个事件，暗置选择后同时揭晓，结算金币 / 基地生命 / 防御塔 / 卡牌。<br>
+  <p>① <b>跑团</b>：10 个事件，暗置选择后同时揭晓，结算金币 / 基地生命 / 卡牌 / 声望。<br>
   ② <b>备战</b>：2 金抽 1 次（种族随从 / 中立随从 / 装备 / 法术），装备、升级、出售。保底补齐 10 张随从。<br>
   升级每名随从只能一次：所有稀有度统一 4 金 +2/+2；传说 / 神话额外强化技能。<br>
   ③ <b>决斗</b>：大回合 = 3 小回合；每小回合每战场必派 1 随从，至多 1 法术。<br>

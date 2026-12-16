@@ -151,8 +151,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '把种子交给精灵', risk: '稳', p: 1, ok: 'g+1', fail: '', set: 'rep:elf+1,rep:naga-1',
           long: '界树会活；娜迦会记住这一天。', need: null, closed: null,
-          hidden: { need: 'flag:seed_planted', give: 'tw:frost', cost: 'rep:naga-1',
-            why: '你早先种下的那一株已经长成。它吸收了海底的寒气，凝成一层能冻住攻击的霜甲——娜迦认得这门手艺，也认得是谁偷了它。' } },
+          hidden: { need: 'flag:seed_planted', give: 'g+6', cost: 'rep:naga-1',
+            why: '你早先种下的那一株已经长成。它吸收了海底的寒气，凝出一颗能卖好价的霜核——娜迦认得这门手艺，也认得是谁偷了它。' } },
         { k: 'B', label: '一半给精灵，一半还给娜迦', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: 'rep:elf+1,rep:naga+1',
           long: '两家都不满意，但两家都留了种子。', need: null, closed: null,
           hidden: { need: 'flag:took_seed', give: 'c:r', cost: 'g-2',

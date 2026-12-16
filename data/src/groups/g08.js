@@ -150,8 +150,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '把它烧了', risk: '稳', p: 1, ok: 'g+1', fail: '', set: 'rep:demon-1,rep:human+1',
           long: '火烧了很久；皮纸一直在响。', need: null, closed: null,
-          hidden: { need: 'flag:demon_banished', give: 'tw:shadow', cost: 'g-2',
-            why: '被你放逐的那只恶魔留下了一层影子——它不能靠近你，但它的影子可以替你挡一次暗处的刀。' } },
+          hidden: { need: 'flag:demon_banished', give: 'g+6', cost: 'g-2',
+            why: '被你放逐的那只恶魔留下了一小堆硫磺金砂——它不能靠近你，但它的东西可以换钱。' } },
         { k: 'B', label: '留给后人', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: '',
           long: '你把它埋了；总有人会挖出来。', need: null, closed: null },
         { k: 'C', label: '自己签下最后一页', risk: '险', p: 0.5, ok: 'c:e,g+4', fail: 'h-2', set: 'rep:demon+1',

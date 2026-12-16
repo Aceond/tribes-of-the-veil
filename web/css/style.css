@@ -64,8 +64,6 @@ small{color:var(--dim);font-weight:400}
 .pstats{display:flex;gap:9px;font-size:12px;flex-wrap:wrap;margin-bottom:6px}
 .hpline{height:5px;background:#2a2f3d;border-radius:3px;overflow:hidden;margin-bottom:6px}
 .hpline i{display:block;height:100%;background:linear-gradient(90deg,#e74c3c,#2ecc71)}
-.towers{display:flex;flex-wrap:wrap;gap:4px}
-.tower{font-size:11px;background:#2a3040;border-radius:4px;padding:1px 6px}
 
 /* ── 面板 ── */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;max-width:1200px}

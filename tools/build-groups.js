@@ -28,7 +28,6 @@ const FACTION_CN = {
   guild: '灰烬商盟', merc: '自由佣兵团', cult: '蚀界教团', scholar: '三环学社', smuggler: '海上走私者',
 };
 const RISKS = ['稳', '中', '险', '赌'];
-const TOWER_IDS = require(path.join(ROOT, 'data', 'src', 'towers.js')).map(t => t.id);
 const CARD_BY_NAME = {};
 try {
   JSON.parse(fs.readFileSync(path.join(OUT, 'cards.json'), 'utf8')).forEach(c => { CARD_BY_NAME[c.name] = c; });
@@ -37,7 +36,7 @@ const RARITY_CN_SHORT = { c: '普通', r: '稀有', e: '史诗', l: '传说', m:
 const REP_MAX = 5;
 
 // 估值表（与 docs/事件体系.md §3.5 一致）
-const VAL = { gold: 1, hp: 1.5, tower: 6, pool: 4, neutral: 3.5, rarity: { c: 3, r: 5, e: 8, l: 12, m: 18 }, losecard: -4, buffA: 2, buffH: 1.5, lvl: 5, free: 3, rep: 1.5 };
+const VAL = { gold: 1, hp: 1.5, pool: 4, neutral: 3.5, rarity: { c: 3, r: 5, e: 8, l: 12, m: 18 }, losecard: -4, buffA: 2, buffH: 1.5, lvl: 5, free: 3, rep: 1.5 };
 
 // ───────── 效果解析 ─────────
 function parseFx(str, where) {
@@ -49,10 +48,6 @@ function parseFx(str, where) {
     let m;
     if ((m = s.match(/^g([+-]\d+)$/))) out.push({ t: 'gold', n: +m[1], v: m[1] * VAL.gold });
     else if ((m = s.match(/^h([+-]\d+)$/))) out.push({ t: 'hp', n: +m[1], v: m[1] * VAL.hp });
-    else if ((m = s.match(/^tw:(\w+)$/))) {
-      if (!TOWER_IDS.includes(m[1])) err(`${where}：未知防御塔 ${m[1]}`);
-      out.push({ t: 'tower', id: m[1], v: VAL.tower });
-    }
     else if ((m = s.match(/^c:(minion|spell|equip|any)(?::(\d+))?$/))) out.push({ t: 'card', pool: m[1], n: m[2] ? +m[2] : 1, v: VAL.pool * (m[2] ? +m[2] : 1) });
     else if ((m = s.match(/^c:neutral(?::(\d+))?$/))) out.push({ t: 'card', pool: 'neutral', n: m[1] ? +m[1] : 1, v: VAL.neutral * (m[1] ? +m[1] : 1) });
     // 指定种族的卡（如 c:troll）——非可选种族（巨魔/矮人/元素）的卡只能靠事件奖励拿到
@@ -94,11 +89,6 @@ function fxRef(fxList) {
       case 'gold': parts.push(n > 0 ? `获得 ${n} 金币` : `失去 ${-n} 金币`); break;
       case 'hp': parts.push(`基地生命 ${n > 0 ? '+' : ''}${n}`); break;
       case 'rep': parts.push(`${FACTION_CN[f.faction] || f.faction}声望 ${n > 0 ? '+' : ''}${n}`); break;
-      case 'tower': {
-        const tw = require(path.join(ROOT, 'data', 'src', 'towers.js')).find(t => t.id === f.id);
-        parts.push(`获得防御塔【${tw ? tw.name : f.id}】`);
-        break;
-      }
       case 'card': {
         if (f.name) {
           const c = CARD_BY_NAME[f.name];
@@ -355,7 +345,7 @@ function fixedFx(o) {
     if (n < 0) fx.push({ t: x.t, n });
   }
   // 不可拆分的高价值奖励保留，但把旧稿的风险折成固定成本。
-  const premium = o.okFx.filter(x => x.t === 'card' || x.t === 'tower' || x.t === 'buff').reduce((sum, x) => sum + x.v, 0);
+  const premium = o.okFx.filter(x => x.t === 'card' || x.t === 'buff').reduce((sum, x) => sum + x.v, 0);
   const fee = Math.round(premium * (1 - o.p));
   if (fee) fx.push({ t: 'gold', n: -fee });
   return fx;
@@ -413,7 +403,6 @@ function rawOf(x) {
   switch (x.t) {
     case 'gold': return 'g' + (x.n > 0 ? '+' : '') + x.n;
     case 'hp': return 'h' + (x.n > 0 ? '+' : '') + x.n;
-    case 'tower': return 'tw:' + x.id;
     case 'card': return x.name ? 'ncard:' + x.name : 'c:' + (x.rarity || x.pool) + (x.n > 1 ? ':' + x.n : '');
     case 'losecard': return 'lc' + (x.n > 1 ? ':' + x.n : '');
     case 'buff': return `b${x.a >= 0 ? '+' : ''}${x.a}/${x.h >= 0 ? '+' : ''}${x.h}`;

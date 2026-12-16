@@ -5,13 +5,11 @@ const path = require('path');
 
 const SRC = path.join(__dirname, '..', 'data', 'src');
 const OUT = path.join(__dirname, '..', 'web', 'data');
-const TOWERS = path.join(__dirname, '..', 'data', 'src', 'towers.js');
 
 const errors = [];
 const err = m => errors.push(m);
 
 // 效果串解析
-const TOWER_IDS = require(TOWERS).map(t => t.id);
 const RAR = ['c', 'r', 'e', 'l', 'm'];
 
 function parseFx(str) {
@@ -23,10 +21,6 @@ function parseFx(str) {
     let m;
     if ((m = s.match(/^g([+-]\d+)$/))) out.push({ t: 'gold', n: +m[1] });
     else if ((m = s.match(/^h([+-]\d+)$/))) out.push({ t: 'hp', n: +m[1] });
-    else if ((m = s.match(/^tw:(\w+)$/))) {
-      if (!TOWER_IDS.includes(m[1])) err(`未知防御塔 ${m[1]}`);
-      out.push({ t: 'tower', id: m[1] });
-    }
     else if ((m = s.match(/^c:(minion|spell|equip|neutral|any)(?::(\d+))?$/))) out.push({ t: 'card', pool: m[1], n: m[2] ? +m[2] : 1 });
     else if ((m = s.match(/^c:([crelm])(?::(\d+))?$/))) out.push({ t: 'card', rarity: m[1], n: m[2] ? +m[2] : 1 });
     else if ((m = s.match(/^lc(?::(\d+))?$/))) out.push({ t: 'losecard', n: m[1] ? +m[1] : 1 });

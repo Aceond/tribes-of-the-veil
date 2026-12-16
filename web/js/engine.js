@@ -46,7 +46,6 @@ window.Engine = (function () {
 
   function byId(id) { return (window.CARDS || []).find(c => c.id === id); }
   function cardsOf(race, type) { return (window.CARDS || []).filter(c => c.race === race && c.type === type); }
-  function towerById(id) { return (window.TOWERS || []).find(t => t.id === id); }
 
   // ───────── 卡牌实例 ─────────
   function makeMinion(card) {
@@ -191,7 +190,7 @@ window.Engine = (function () {
       g.players.push({
         id: i, name: '玩家' + (i + 1), race: null,
         gold: c.startGold, hp: c.startHp, maxHp: c.startHp,
-        towers: [], minions: [], spells: [], equips: [],
+        minions: [], spells: [], equips: [],
         activeSpells: [],   // 生效中的永久法术（可被否决）
         pity: 0, freeDraws: 0, alive: true,
       });
@@ -324,12 +323,6 @@ window.Engine = (function () {
           if (p.hp <= 0) p.hp = 1; // 跑团阶段不致死
           out.push(`基地生命 ${f.n > 0 ? '+' : ''}${f.n}`);
           break;
-        case 'tower': {
-          const t = towerById(f.id);
-          if (t && p.towers.length < 3) { p.towers.push({ id: t.id, uses: t.uses, max: t.uses }); out.push(`获得防御塔「${t.name}」`); }
-          else if (t) out.push(`防御塔已满（3 座），「${t.name}」作废`);
-          break;
-        }
         case 'rep': {
           const rep = p.rep || (p.rep = {});
           rep[f.faction] = Math.max(-5, Math.min(5, (rep[f.faction] || 0) + f.n));
@@ -419,10 +412,7 @@ window.Engine = (function () {
   }
   function pid0(g) { const p = g.players.find(x => x.alive); return p ? p.id : 0; }
 
-  function drawCost(g, p) {
-    const watch = p.towers.find(t => t.id === 'watch' && t.uses > 0);
-    return watch ? 1 : g.cfg.drawCost;
-  }
+  function drawCost(g) { return g.cfg.drawCost; }
 
   // 抽卡。决斗期也能抽；随从数已满 10 时，抽到的随从要替换掉指定的旧随从。
   // replaceUid：要被替换掉的随从 uid（不传则满员时拒抽，除非是中立 / 装备 / 法术池）
@@ -469,8 +459,6 @@ window.Engine = (function () {
       }
     }
     const inst = pushCard(p, card);
-    const watch = p.towers.find(t => t.id === 'watch' && t.uses > 0);
-    if (watch) watch.uses--;
     log(g, replaced
       ? `${p.name} 抽到「${card.name}」，替换掉「${replaced.name}」（${RARITY_CN[card.rarity]}）`
       : `${p.name} 抽到「${card.name}」${card.synth && p.minions.some(x => x !== inst && x.synth && x.synth.type === card.synth.type) ? `（并入合成[${card.synth.type}]组，共占 1 格）` : ''}（${RARITY_CN[card.rarity]}）`, pid);
@@ -806,18 +794,6 @@ window.Engine = (function () {
     applyPendingMods(g);
     activateEquipNextMods(g);
     refreshEquipRoundMods(g);
-    // 圣光塔：回合开始回血
-    for (const p of g.players) {
-      if (!p.alive) continue;
-      const t = p.towers.find(x => x.id === 'light' && x.uses > 0);
-      if (t) { p.hp = Math.min(p.maxHp, p.hp + 1); t.uses--; log(g, `${p.name} 的圣光塔生效，基地 +1`); }
-      // 献祭塔
-      if (p.hp <= 5 && p.towers.some(x => x.id === 'sac') && !p._sacDone) {
-        p._sacDone = true;
-        p.minions.forEach(m => { m.atk += 2; });
-        log(g, `${p.name} 的献祭塔触发，全体随从 +2 攻`);
-      }
-    }
   }
 
   function minionUsable(g, pid, m) {
@@ -897,18 +873,9 @@ window.Engine = (function () {
     return true;
   }
 
-  // 塔消耗
-  function useTower(p, id) {
-    const t = p.towers.find(x => x.id === id && x.uses > 0);
-    if (t) { t.uses--; return true; }
-    return false;
-  }
-  function hasTower(p, id) { return p.towers.some(x => x.id === id && (x.uses > 0 || x.max === 0)); }
-
   // 基地受伤。minDmg：随从自杀式攻击至少造成的伤害，防止对局僵死
   function damageBase(g, target, dmg, sourcePlayer, note, minDmg) {
     let d = dmg;
-    if (d > 0 && hasTower(target, 'wall') && useTower(target, 'wall')) { d -= 1; note.push(`壁垒塔 -1`); }
     if (d < 0) d = 0;
     if (minDmg && d < minDmg) d = minDmg;
     target.hp -= d;
@@ -959,13 +926,6 @@ window.Engine = (function () {
   function prepareUnit(g, m, owner, enemyPlayers, field) {
     m._atkNow = m.atk;
     m._enrageNow = (m.fx.find(f => f.op === 'enrage') || {}).n || 0;
-    // 塔
-    if (hasTower(owner, 'horn')) { if (useTower(owner, 'horn')) m._atkNow += 1; }
-    if (g.duel.sub === 1 && hasTower(owner, 'storm')) { if (useTower(owner, 'storm')) m._atkNow += 1; }
-    enemyPlayers.forEach(ep => {
-      if (hasTower(ep, 'frost')) { if (useTower(ep, 'frost')) m._atkNow = Math.max(0, m._atkNow - 1); }
-      if (hasTower(ep, 'arcane')) { if (useTower(ep, 'arcane')) m._atkNow = Math.max(0, m._atkNow - 2); }
-    });
     if (m._atkNow < 0) m._atkNow = 0;
     // 决胜期：到指定大回合后，所有随从攻击力每回合递增。
     // 加在「战斗攻击力」上（而不是只加基地伤害），否则在「必须击杀才算胜」的规则下
@@ -976,10 +936,8 @@ window.Engine = (function () {
   }
 
   function runBattlecry(g, m, owner, ctx) {
-    const blocked = ctx.fieldPlayers.some(pid => hasTower(g.players[pid], 'shadow') && pid !== owner.id);
     for (const f of m.fx) {
       if (f.trigger !== 'battlecry') continue;
-      if (blocked && f.op !== 'heal' && f.op !== 'gold') { log(g, `暗影塔：「${m.name}」的战吼被无效化`); continue; }
       applyUnitFx(g, m, owner, f, ctx);
     }
   }
@@ -1201,8 +1159,7 @@ window.Engine = (function () {
       if (winner !== null) {
         const wm = ctx.units[winner];
         const wp = g.players[winner];
-        let dmg = wm._atkNow;
-        if (hasTower(wp, 'arrow')) { if (useTower(wp, 'arrow')) { dmg += 1; } }
+        const dmg = wm._atkNow;
         // 决胜期加成已在 prepareUnit 里加到随从攻击力上，这里不再重复
         const targets = ctx.fieldPlayers.filter(pid => pid !== winner);
         targets.forEach(tid => {
@@ -1210,10 +1167,6 @@ window.Engine = (function () {
           const note = [];
           const dealt = damageBase(g, tp, dmg, wp, note, 1);
           res.dmg += dealt;
-          // 荆棘塔
-          if (hasTower(tp, 'thorn')) {
-            if (useTower(tp, 'thorn')) { wm.hp -= 2; log(g, `荆棘塔：「${wm.name}」受到 2 点伤害`); }
-          }
         });
         log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜，攻击基地 ${dmg}</b>`);
         applyWin(g, wm, wp);
@@ -1308,7 +1261,7 @@ window.Engine = (function () {
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
-    buildFields, byId, cardsOf, towerById, pick, shuffle, makeInstance, removeCard,
+    buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,
     equipSlotsOf, refreshEquipRoundMods, expireRoundMods, addStatMod, removeStatMod,
     applyOverrides, applyEffects, checkWinner, log, syncUidSeq,
   };

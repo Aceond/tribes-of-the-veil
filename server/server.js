@@ -35,7 +35,6 @@ const PORT = parseInt(argv.find(a => /^\d+$/.test(a)) || process.env.PORT || '83
 global.window = {
   CARDS: JSON.parse(fs.readFileSync(path.join(DATA, 'cards.json'), 'utf8')),
   RACES: JSON.parse(fs.readFileSync(path.join(DATA, 'races.json'), 'utf8')),
-  TOWERS: require(path.join(ROOT, 'data', 'src', 'towers.js')),
   EVENTS: JSON.parse(fs.readFileSync(path.join(DATA, 'events.json'), 'utf8')),
   EVENT_GROUPS: JSON.parse(fs.readFileSync(path.join(DATA, 'groups.json'), 'utf8')),
 };

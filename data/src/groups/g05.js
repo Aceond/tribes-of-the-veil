@@ -150,8 +150,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '把新芽交给巨魔', risk: '稳', p: 1, ok: 'g+1', fail: '', set: 'rep:troll+1,rep:elf-1',
           long: '巨魔收下了；精灵说这是背叛。', need: null, closed: null,
-          hidden: { need: 'flag:curse_broken', give: 'tw:thorn', cost: 'rep:troll-1',
-            why: '萨满替你解咒时留下的那道口子还在——它把圣木的护持引到了你的营地。巨魔认得这门手艺，也认得是谁解的咒。' } },
+          hidden: { need: 'flag:curse_broken', give: 'g+6', cost: 'rep:troll-1',
+            why: '萨满替你解咒时留下的那道口子还在——他采了一筐圣木新芽送到你的营地。巨魔认得这门手艺，也认得是谁解的咒。' } },
         { k: 'B', label: '一棵给精灵，一棵给巨魔', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: 'rep:elf+1,rep:troll+1',
           long: '两个种族都拿到了种子，都不满意。', need: null, closed: null,
           hidden: { need: 'flag:half_cut', give: 'c:r', cost: 'g-2',

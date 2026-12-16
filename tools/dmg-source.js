@@ -4,7 +4,6 @@ const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web');
 global.window = {
   CARDS: JSON.parse(fs.readFileSync(path.join(WEB, 'data/cards.json'), 'utf8')),
   RACES: JSON.parse(fs.readFileSync(path.join(WEB, 'data/races.json'), 'utf8')),
-  TOWERS: require(path.join(ROOT, 'data/src/towers.js')),
   EVENTS: JSON.parse(fs.readFileSync(path.join(WEB, 'data/events.json'), 'utf8')),
 };
 global.localStorage = { getItem: () => null, setItem: () => {} };

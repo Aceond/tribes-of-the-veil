@@ -150,8 +150,8 @@ module.exports = {
       opts: [
         { k: 'A', label: '收拾残局', risk: '稳', p: 1, ok: 'g+1', fail: '', set: 'rep:human+1',
           long: '你留了下来；很多人记住谁留了下来。', need: null, closed: null,
-          hidden: { need: 'flag:hid_elder', give: 'tw:watch', cost: 'rep:cult-1',
-            why: '那位被你藏起来的长老，在仪式失败后把教团的布防图交了出来——他的告解是真的，但他没打算白给。' } },
+          hidden: { need: 'flag:hid_elder', give: 'g+6', cost: 'rep:cult-1',
+            why: '那位被你藏起来的长老，在仪式失败后把教团的布防图卖给了你——他的告解是真的，但他没打算白给。' } },
         { k: 'B', label: '追查幕后', risk: '中', p: 0.7, ok: 'g+5', fail: 'h-1', set: 'rep:scholar+1',
           long: '你顺着那三个名字往下查。', need: 'flag:blight_truth', closed: null },
         { k: 'C', label: '把教团的圣物毁掉', risk: '险', p: 0.5, ok: 'g+13', fail: 'h-2', set: 'rep:cult-2',
