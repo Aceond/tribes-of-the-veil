@@ -299,7 +299,7 @@ window.Engine = (function () {
       const hidden = opt.hidden && conditionMet(p, opt.hidden.need) ? opt.hidden : null;
       for (const key of Object.keys(p.rep || {})) p.rep[key] -= Math.sign(p.rep[key]);
       const applied = applyEffects(g, p, [...(opt.effects || []), ...(opt.set || []), ...(hidden ? [...hidden.cost, ...hidden.give] : [])]);
-      a.results[p.id] = { optIdx: oi, applied, long: opt.long, bonus: hidden?.why, view: { ...view, options: view.options.map(({ label, locked }) => ({ label, locked })) } };
+      a.results[p.id] = { optIdx: oi, applied, long: opt.long, res: opt.res || opt.long, ref: opt.ref || '', label: opt.label, bonus: hidden?.why, view: { ...view, options: view.options.map(({ label, locked }) => ({ label, locked })) } };
     }
     const ev = currentEvent(g);
     if (ev) log(g, `<b>事件「${ev.title}」</b>揭晓。`);
@@ -339,8 +339,12 @@ window.Engine = (function () {
         case 'unflag': if (p.flags) delete p.flags[f.name]; break;
         case 'card': {
           for (let i = 0; i < (f.n || 1); i++) {
-            const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[f.rarity] || f.rarity;
-            const c = f.race ? pick((window.CARDS || []).filter(c => c.race === f.race)) : rollCard(g, p, f.pool, rarity);
+            let c;
+            if (f.name) c = (window.CARDS || []).find(x => x.name === f.name);
+            else {
+              const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[f.rarity] || f.rarity;
+              c = f.race ? pick((window.CARDS || []).filter(x => x.race === f.race)) : rollCard(g, p, f.pool, rarity);
+            }
             if (c) { pushCard(p, c); out.push(`获得「${c.name}」`); }
           }
           break;

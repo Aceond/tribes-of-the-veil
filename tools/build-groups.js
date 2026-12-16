@@ -29,6 +29,11 @@ const FACTION_CN = {
 };
 const RISKS = ['稳', '中', '险', '赌'];
 const TOWER_IDS = require(path.join(ROOT, 'data', 'src', 'towers.js')).map(t => t.id);
+const CARD_BY_NAME = {};
+try {
+  JSON.parse(fs.readFileSync(path.join(OUT, 'cards.json'), 'utf8')).forEach(c => { CARD_BY_NAME[c.name] = c; });
+} catch (e) { /* 首次构建前 cards.json 可能还不存在 */ }
+const RARITY_CN_SHORT = { c: '普通', r: '稀有', e: '史诗', l: '传说', m: '神话' };
 const REP_MAX = 5;
 
 // 估值表（与 docs/事件体系.md §3.5 一致）
@@ -53,6 +58,15 @@ function parseFx(str, where) {
     // 指定种族的卡（如 c:troll）——非可选种族（巨魔/矮人/元素）的卡只能靠事件奖励拿到
     else if ((m = s.match(/^c:(orc|human|undead|elf|naga|dragon|demon|troll|dwarf|elemental)(?::(\d+))?$/))) out.push({ t: 'card', race: m[1], n: m[2] ? +m[2] : 1, v: VAL.pool * (m[2] ? +m[2] : 1) });
     else if ((m = s.match(/^c:([crelm])(?::(\d+))?$/))) out.push({ t: 'card', rarity: m[1], n: m[2] ? +m[2] : 1, v: VAL.rarity[m[1]] * (m[2] ? +m[2] : 1) });
+    // 指定卡名的奖励（如 ncard:沉重铠甲）：直接获得那张卡
+    else if ((m = s.match(/^ncard:(.+)$/))) {
+      const c = CARD_BY_NAME[m[1].trim()];
+      if (!c) err(`${where}：未知卡名「${m[1].trim()}」`);
+      else {
+        const rm = { common: 'c', rare: 'r', epic: 'e', legend: 'l', mythic: 'm' }[c.rarity] || 'c';
+        out.push({ t: 'card', name: c.name, cardType: c.type, rarity: rm, n: 1, v: VAL.rarity[rm] || VAL.pool });
+      }
+    }
     else if ((m = s.match(/^lc(?::(\d+))?$/))) out.push({ t: 'losecard', n: m[1] ? +m[1] : 1, v: VAL.losecard * (m[1] ? +m[1] : 1) });
     else if ((m = s.match(/^b([+-]?\d+)\/([+-]?\d+)$/))) out.push({ t: 'buff', a: +m[1], h: +m[2], v: m[1] * VAL.buffA + m[2] * VAL.buffH });
     else if ((m = s.match(/^lvl\+(\d+)$/))) out.push({ t: 'lvl', n: +m[1], v: VAL.lvl * +m[1] });
@@ -69,6 +83,46 @@ function parseFx(str, where) {
   return out;
 }
 const valOf = list => list.reduce((s, f) => s + (f.v || 0), 0);
+
+// 把效果列表写成给人看的设计参考（用于事件文档 / 界面揭晓）
+function fxRef(fxList) {
+  const parts = [];
+  for (const f of fxList || []) {
+    if (!f) continue;
+    const n = f.n || 1;
+    switch (f.t) {
+      case 'gold': parts.push(n > 0 ? `获得 ${n} 金币` : `失去 ${-n} 金币`); break;
+      case 'hp': parts.push(`基地生命 ${n > 0 ? '+' : ''}${n}`); break;
+      case 'rep': parts.push(`${FACTION_CN[f.faction] || f.faction}声望 ${n > 0 ? '+' : ''}${n}`); break;
+      case 'tower': {
+        const tw = require(path.join(ROOT, 'data', 'src', 'towers.js')).find(t => t.id === f.id);
+        parts.push(`获得防御塔【${tw ? tw.name : f.id}】`);
+        break;
+      }
+      case 'card': {
+        if (f.name) {
+          const c = CARD_BY_NAME[f.name];
+          const unit = c && c.type === 'equip' ? '件装备' : c && c.type === 'spell' ? '张法术' : '张随从';
+          parts.push(`获得 ${n} ${unit}【${f.name}】`);
+        } else if (f.rarity) {
+          parts.push(`获得 ${n} 张${RARITY_CN_SHORT[f.rarity] || ''}卡`);
+        } else if (f.pool) {
+          const pool = { minion: '种族随从', neutral: '中立随从', spell: '法术', equip: '装备', any: '随机卡牌' }[f.pool] || '卡牌';
+          parts.push(`获得 ${n} 张${pool}`);
+        } else if (f.race) {
+          parts.push(`获得 ${n} 张${FACTION_CN[f.race] || f.race}卡`);
+        }
+        break;
+      }
+      case 'losecard': parts.push(`失去 ${n} 张随机卡`); break;
+      case 'buff': parts.push(`随机随从 ${f.a >= 0 ? '+' : ''}${f.a}/${f.h >= 0 ? '+' : ''}${f.h}`); break;
+      case 'lvl': parts.push(`随机随从升级 ×${n}`); break;
+      case 'free': parts.push(`免费抽卡 ×${n}`); break;
+      default: break; // flag / unflag 属于剧情标记，不写成奖励
+    }
+  }
+  return parts.length ? parts.join('；') : '无直接属性变化（影响后续剧情）';
+}
 
 // ───────── 条件解析 ─────────
 function parseCond(str, where) {
@@ -213,9 +267,11 @@ for (const f of files) {
       for (const x of ok.concat(fail, set)) if (x.t === 'rep') optRep[x.faction] = (optRep[x.faction] || 0) + Math.abs(x.n);
       Object.entries(optRep).forEach(([fac, v]) => { evRep[fac] = Math.max(evRep[fac] || 0, v); });
 
+      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p });
       opts.push({
         k: K, label: o.label, risk: o.risk, p: o.p,
         ok: o.ok || '', fail: o.fail || '', set: o.set || '', long: o.long,
+        res: o.res || o.long, ref: o.ref || fxRef([...fixed, ...set]),
         need: o.need || null, closed: o.closed || null,
         okFx: ok, failFx: fail, setFx: set, hidden, ev: +ev.toFixed(2),
       });
@@ -312,7 +368,7 @@ const slim = groups.map(g => ({
     miss: e.miss ? { note: e.miss.note, fx: e.miss.fxList } : null,
     opts: e.opts.map(o => ({
       k: o.k, label: o.label,
-      effects: fixedFx(o), set: o.setFx, long: o.long,
+      effects: fixedFx(o), set: o.setFx, long: o.long, res: o.res, ref: o.ref,
       need: parseCond(o.need, o.label), closed: parseCond(o.closed, o.label),
       hidden: o.hidden ? { need: o.hidden.need, give: o.hidden.give, cost: o.hidden.cost, why: o.hidden.why } : null,
     })),
@@ -337,10 +393,9 @@ if (!process.argv.includes('--no-doc') && !errors.length) {
     g.events.forEach(e => {
       md += `### ${g.id}-${e.n}　${e.title}\n\n${e.bg}\n\n`;
       if (e.when) md += `- **触发条件**：${cond(e.when)}\n- **未触发时**：${e.miss ? e.miss.note + (e.miss.fx ? '（' + '`' + e.miss.fx + '`' + '）' : '') : '—'}\n\n`;
-      md += `| 选项 | 固定后果 | 长期影响 | 解锁 / 关闭 |\n|---|---|---|---|\n`;
       e.opts.forEach(o => {
-        const gate = [o.need ? '需 ' + cond(o.need) : '', o.closed ? '禁 ' + cond(o.closed) : ''].filter(Boolean).join('<br>') || '—';
-        md += `| **${o.k}** ${o.label} | ${fx(fixedFx(o).map(rawOf).join(','))} | ${fx(o.set)}${o.set ? ' — ' : ''}${o.long} | ${gate} |\n`;
+        const gate = [o.need ? '需 ' + cond(o.need) : '', o.closed ? '禁 ' + cond(o.closed) : ''].filter(Boolean).join('；');
+        md += `- **${o.k} ${o.label}**${gate ? `（${gate}）` : ''}：${o.res || o.long} → **设计参考**：${o.ref || fxRef([...fixedFx(o), ...o.setFx])}\n`;
       });
       md += `\n`;
       e.opts.filter(o => o.hidden).forEach(o => {
@@ -359,7 +414,7 @@ function rawOf(x) {
     case 'gold': return 'g' + (x.n > 0 ? '+' : '') + x.n;
     case 'hp': return 'h' + (x.n > 0 ? '+' : '') + x.n;
     case 'tower': return 'tw:' + x.id;
-    case 'card': return 'c:' + (x.rarity || x.pool) + (x.n > 1 ? ':' + x.n : '');
+    case 'card': return x.name ? 'ncard:' + x.name : 'c:' + (x.rarity || x.pool) + (x.n > 1 ? ':' + x.n : '');
     case 'losecard': return 'lc' + (x.n > 1 ? ':' + x.n : '');
     case 'buff': return `b${x.a >= 0 ? '+' : ''}${x.a}/${x.h >= 0 ? '+' : ''}${x.h}`;
     case 'lvl': return 'lvl+' + x.n;
