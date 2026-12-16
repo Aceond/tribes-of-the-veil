@@ -34,7 +34,7 @@ function keywords(c) {
 }
 function upgradeNote(c) {
   if (c.type !== 'minion') return '';
-  const cost = c.rarity === 'legend' || c.rarity === 'mythic' ? 6 : 4;
+  const cost = 4;
   const skill = c.rarity === 'legend' || c.rarity === 'mythic' ? '，并强化技能' : '';
   return `${cost} 金 +2/+2${skill}`;
 }

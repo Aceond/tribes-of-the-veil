@@ -348,15 +348,15 @@ console.log('· 升级规则');
   const r2 = E.upgrade(G, 0, c.uid);
   ok(!r2.ok && p.gold === g1, '同一随从第二次升级应被拒绝且不扣钱');
 
-  // 传说 / 神话：6 金，+1/+1，技能数值强化
+  // 传说 / 神话：同样 4 金，+2/+2 + 技能强化
   const l = mk('legend');
   const lAtk = l.atk, lHp = l.hp;
   const before = JSON.stringify(l.fx);
-  ok(E.upgradeCost(l) === 6, '传说随从升级应为 6 金，实际 ' + E.upgradeCost(l));
+  ok(E.upgradeCost(l) === 4, '传说随从升级应为 4 金，实际 ' + E.upgradeCost(l));
   const g2 = p.gold;
   const r3 = E.upgrade(G, 0, l.uid);
   ok(r3.ok && r3.skill === true, '传说随从升级应强化技能');
-  ok(p.gold === g2 - 6, '传说应扣 6 金');
+  ok(p.gold === g2 - 4, '传说应扣 4 金');
   ok(l.atk === lAtk + 2 && l.hp === lHp + 2, `传说应 +2/+2，实际 ${lAtk}→${l.atk} / ${lHp}→${l.hp}`);
   const changed = JSON.stringify(l.fx) !== before || l.kw.length > 1;
   ok(changed, '传说随从升级后技能或关键字应有变化');
@@ -364,7 +364,7 @@ console.log('· 升级规则');
 
   // 神话同样强化
   const m = mk('mythic');
-  ok(E.upgradeCost(m) === 6, '神话升级应为 6 金');
+  ok(E.upgradeCost(m) === 4, '神话升级应为 4 金');
   const r4 = E.upgrade(G, 0, m.uid);
   ok(r4.ok && r4.skill === true, '神话升级应强化技能');
 

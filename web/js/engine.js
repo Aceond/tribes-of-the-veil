@@ -6,8 +6,8 @@ window.Engine = (function () {
 
   const RARITY_W = { common: 60, rare: 25, epic: 10, legend: 4, mythic: 1 };
   const SELL = { common: 1, rare: 2, epic: 3, legend: 5, mythic: 8 };
-  // 每名随从一生只能升一次「一级」。传说 / 神话额外强化技能，所以价钱更高。
-  const UPGRADE_COST = { common: 4, rare: 4, epic: 4, legend: 6, mythic: 6 };
+  // 每名随从一生只能升一次「一级」。所有稀有度统一 4 金；传说 / 神话额外强化技能。
+  const UPGRADE_COST = { common: 4, rare: 4, epic: 4, legend: 4, mythic: 4 };
   const UP_ATK = 2, UP_HP = 2;
   const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
   const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
