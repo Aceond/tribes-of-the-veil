@@ -87,13 +87,21 @@
   }
 
   // ───────── 存档 ─────────
-  const SAVE_KEY = 'wowtribes.save';
+  // v2：跑团事件改用事件组数据（gXX:n）。旧版 ev 编号的存档不再兼容，直接作废重新开局。
+  const SAVE_KEY = 'wowtribes.save.v2';
+  const OLD_SAVE_KEY = 'wowtribes.save';
   function save() { if (REMOTE) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { } }
   function load() {
     if (REMOTE) return false;
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) { G = JSON.parse(raw); return true; }
+      if (!raw) { localStorage.removeItem(OLD_SAVE_KEY); return false; }
+      const data = JSON.parse(raw);
+      if (data && data.adventure && Array.isArray(data.adventure.deck)) {
+        const ok = data.adventure.deck.every(id => (window.EVENT_GROUPS || []).some(gr => gr.id === String(id).split(':')[0]));
+        if (!ok) { localStorage.removeItem(SAVE_KEY); return false; }
+      }
+      G = data; return true;
     } catch (e) { }
     return false;
   }
@@ -331,6 +339,7 @@
       let txt = picked ? '✔ 已选择' : '<span class="dim">未选择</span>';
       if (r) {
         if (r.skipped) txt = '未参与';
+        else if (r.involved === false) txt = `未卷入 · ${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${r.applied.length ? esc(r.applied.join('，')) : '无资源变化'}`;
         else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → 设计参考：' + esc(r.ref) : ''}${r.bonus ? '（隐藏奖励：' + esc(r.bonus) + '）' : ''}`;
         else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${r.bonus ? ' 隐藏奖励：' + esc(r.bonus) : ''}`;
       }

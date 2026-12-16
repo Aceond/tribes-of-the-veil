@@ -301,18 +301,22 @@ window.Engine = (function () {
     const [gid, n] = String(id).split(':');
     const group = (window.EVENT_GROUPS || []).find(x => x.id === gid);
     const e = group && group.events[Number(n) - 1];
-    if (!e) {
-      // 兼容已开始的旧存档，直到该局跑团结束。
-      const old = (window.EVENTS || []).find(x => x.id === id);
-      if (!old) return null;
-      const options = old.options.map(o => ({ label: o.label, effects: o.ok }));
-      while (options.length < 4) options.push({ label: ['观察情况', '整理补给', '原地休整', '记下见闻'][options.length], effects: [{ t: 'gold', n: 1 }] });
-      return { ...old, options: options.slice(0, 4) };
-    }
+    if (!e) return null;
     const p = g.players[pid];
     if (p && e.when && !conditionMet(p, e.when)) {
-      const choices = [ ['沿路拾取补给', 'gold', 1], ['扎营修缮', 'hp', 1], ['整理交易凭证', 'free', 1], ['记下旧路标并离开', 'gold', 0] ];
-      return { title: e.title, theme: group.name, text: e.miss.note, options: choices.map(([label,t,n]) => ({ label, effects: [...e.miss.fx, ...(n ? [{t,n}] : [])] })) };
+      // 未卷入该事件：文案与选项都取自事件本身的 miss 设计，不再复用一套全服通用的固定选项
+      const bonus = [['gold', 1], ['hp', 1], ['free', 1], ['gold', 0]];
+      const labels = e.miss && Array.isArray(e.miss.opts) && e.miss.opts.length === 4
+        ? e.miss.opts
+        : ['沿路拾取补给', '扎营修缮', '整理交易凭证', '记下旧路标并离开'];
+      const fx = Array.isArray(e.miss?.fx) ? e.miss.fx : [];
+      return {
+        title: e.title, theme: group.name, text: e.miss?.note || e.bg,
+        options: labels.map((label, i) => {
+          const [t, k] = bonus[i];
+          return { label, miss: true, effects: [...fx, ...(k ? [{ t, n: k }] : [])] };
+        }),
+      };
     }
     return { title: e.title, theme: group.name, text: e.bg, options: e.opts.map(o => ({ ...o, locked: !!p && !!((o.need && !conditionMet(p, o.need)) || (o.closed && conditionMet(p, o.closed))) })) };
   }
@@ -349,7 +353,7 @@ window.Engine = (function () {
       const hidden = opt.hidden && conditionMet(p, opt.hidden.need) ? opt.hidden : null;
       for (const key of Object.keys(p.rep || {})) p.rep[key] -= Math.sign(p.rep[key]);
       const applied = applyEffects(g, p, [...(opt.effects || []), ...(opt.set || []), ...(hidden ? [...hidden.cost, ...hidden.give] : [])]);
-      a.results[p.id] = { optIdx: oi, applied, long: opt.long, res: opt.res || opt.long, ref: opt.ref || '', label: opt.label, bonus: hidden?.why, view: { ...view, options: view.options.map(({ label, locked }) => ({ label, locked })) } };
+      a.results[p.id] = { optIdx: oi, applied, long: opt.long, res: opt.res || opt.long, ref: opt.ref || '', label: opt.label, bonus: hidden?.why, involved: !opt.miss, view: { ...view, options: view.options.map(({ label, locked }) => ({ label, locked })) } };
     }
     const ev = currentEvent(g);
     if (ev) log(g, `<b>事件「${ev.title}」</b>揭晓。`);

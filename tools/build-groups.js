@@ -199,6 +199,12 @@ for (const f of files) {
     const when = parseCond(ev.when, `${E}.when`);
     if (when && !ev.miss) err(`${E}：有 when 就必须有 miss（保住编号不跳号）`);
     if (ev.miss && !ev.miss.note) err(`${E}：miss 缺 note`);
+    if (ev.miss && ev.miss.opts !== undefined) {
+      if (!Array.isArray(ev.miss.opts) || ev.miss.opts.length !== 4 || ev.miss.opts.some(s => typeof s !== 'string' || !s.trim())) {
+        err(`${E}：miss.opts 必须是 4 个非空选项文案`);
+      }
+    }
+    if (when && ev.miss && !Array.isArray(ev.miss.opts)) err(`${E}：有 when 的 miss 必须写 opts（4 个未卷入时的选项）`);
     const missFx = ev.miss ? parseFx(ev.miss.fx, `${E}.miss.fx`) : null;
     // miss 发生在事件开始时，消费的是更早的状态；不定义新状态
 
@@ -293,7 +299,7 @@ for (const f of files) {
     events.push({
       n, title: ev.title, bg: ev.bg,
       when: when ? when.raw : null, whenCond: when,
-      miss: ev.miss ? { note: ev.miss.note, fx: ev.miss.fx || '', fxList: missFx } : null,
+      miss: ev.miss ? { note: ev.miss.note, opts: ev.miss.opts || null, fx: ev.miss.fx || '', fxList: missFx } : null,
       opts,
     });
   });
@@ -357,7 +363,7 @@ const slim = groups.map(g => ({
   id: g.id, name: g.name, focus: g.focus, summary: g.summary, chain: g.chain,
   events: g.events.map(e => ({
     n: e.n, title: e.title, bg: e.bg, when: e.whenCond,
-    miss: e.miss ? { note: e.miss.note, fx: e.miss.fxList } : null,
+    miss: e.miss ? { note: e.miss.note, opts: e.miss.opts || null, fx: e.miss.fxList } : null,
     opts: e.opts.map(o => ({
       k: o.k, label: o.label,
       effects: fixedFx(o), set: o.setFx, long: o.long, res: o.res, ref: o.ref,
@@ -384,7 +390,11 @@ if (!process.argv.includes('--no-doc') && !errors.length) {
     md += `**梗概**：${g.summary}\n\n**因果链**：${g.chain}\n\n`;
     g.events.forEach(e => {
       md += `### ${g.id}-${e.n}　${e.title}\n\n${e.bg}\n\n`;
-      if (e.when) md += `- **触发条件**：${cond(e.when)}\n- **未触发时**：${e.miss ? e.miss.note + (e.miss.fx ? '（' + '`' + e.miss.fx + '`' + '）' : '') : '—'}\n\n`;
+      if (e.when) {
+        md += `- **触发条件**：${cond(e.when)}\n- **未触发时**：${e.miss ? e.miss.note + (e.miss.fx ? '（' + '`' + e.miss.fx + '`' + '）' : '') : '—'}\n`;
+        if (e.miss && e.miss.opts) md += `  - 未卷入时的选项：${e.miss.opts.map((s, i) => `${'ABCD'[i]} ${s}`).join(' / ')}\n`;
+        md += `\n`;
+      }
       e.opts.forEach(o => {
         const gate = [o.need ? '需 ' + cond(o.need) : '', o.closed ? '禁 ' + cond(o.closed) : ''].filter(Boolean).join('；');
         md += `- **${o.k} ${o.label}**${gate ? `（${gate}）` : ''}：${o.res || o.long} → **设计参考**：${o.ref || fxRef([...fixedFx(o), ...o.setFx])}\n`;
