@@ -82,11 +82,12 @@ const valOf = list => list.reduce((s, f) => s + (f.v || 0), 0);
 // 把效果列表写成给人看的设计参考（用于事件文档 / 界面揭晓）
 function fxRef(fxList) {
   const parts = [];
+  let gold = 0;   // 金币正负合并成一条净额，避免「获得 2 金币；失去 1 金币；失去 4 金币」这种拆分
   for (const f of fxList || []) {
     if (!f) continue;
     const n = f.n || 1;
     switch (f.t) {
-      case 'gold': parts.push(n > 0 ? `获得 ${n} 金币` : `失去 ${-n} 金币`); break;
+      case 'gold': gold += n; break;
       case 'hp': parts.push(`基地生命 ${n > 0 ? '+' : ''}${n}`); break;
       case 'rep': parts.push(`${FACTION_CN[f.faction] || f.faction}声望 ${n > 0 ? '+' : ''}${n}`); break;
       case 'card': {
@@ -111,6 +112,7 @@ function fxRef(fxList) {
       default: break; // flag / unflag 属于剧情标记，不写成奖励
     }
   }
+  if (gold) parts.unshift(gold > 0 ? `获得 ${gold} 金币` : `失去 ${-gold} 金币`);
   return parts.length ? parts.join('；') : '无直接属性变化（影响后续剧情）';
 }
 
