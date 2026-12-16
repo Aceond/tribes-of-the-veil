@@ -69,7 +69,7 @@ const CASES = [
   ['3人 默认', { playerCount: 3 }, null],
   ['4人 默认', { playerCount: 4 }, null],
   ['2人 三线', { playerCount: 2, twoPlayerThreeLanes: true }, null],
-  ['3人 严格冷却+18随从', { playerCount: 3, cooldownMode: 'strict', minMinions: 18 }, null],
+  ['3人 严格冷却', { playerCount: 3, cooldownMode: 'strict', minMinions: 10 }, null],
   ['3人 纯随从备战', { playerCount: 3 }, ['minion']],
 ];
 // 决胜期档位扫描

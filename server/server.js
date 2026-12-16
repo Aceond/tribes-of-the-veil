@@ -319,6 +319,7 @@ function applyAction(who, type, args) {
     const allow = ['startGold', 'startHp', 'drawCost', 'eventCount', 'subRounds', 'minMinions',
       'cooldownMode', 'allowEmpty', 'twoPlayerThreeLanes', 'suddenFrom'];
     allow.forEach(k => { if (args[k] !== undefined) room.cfg[k] = args[k]; });
+    if (room.cfg.minMinions !== undefined) room.cfg.minMinions = Math.min(10, Math.max(1, +room.cfg.minMinions || 10));
     return { ok: true };
   }
 

@@ -121,6 +121,15 @@ window.Engine = (function () {
     if (!targetCard || targetCard.type !== 'minion') return { ok: false, msg: '合成目标不存在' };
     const sorted = group.slice().sort((a, b) => (RAR_RANK[a.rarity] || 0) - (RAR_RANK[b.rarity] || 0) || String(a.uid).localeCompare(String(b.uid)));
     const consume = sorted.slice(0, need);
+    // 决斗期已派上场（待结算）的材料不能合掉，否则会把已派出的随从凭空抽走
+    if (g.phase === 'duel' && g.duel && !g.duel.revealed) {
+      const assigned = new Set();
+      for (const fid of Object.keys(g.duel.picks || {})) {
+        const pk = g.duel.picks[fid] && g.duel.picks[fid][pid];
+        if (pk && pk.minion) assigned.add(pk.minion);
+      }
+      if (consume.some(m => assigned.has(m.uid))) return { ok: false, msg: '有材料本小回合已派出，等结算或下一小回合再合成' };
+    }
     const remaining = p.minions.filter(x => !consume.includes(x));
     if (minionSlotCount(remaining) + 1 > MINION_CAP) return { ok: false, msg: `合成后还需 1 个随从格（当前 ${minionSlotCount(p.minions)}/${MINION_CAP}），先腾出空位` };
     for (const m of consume) {
@@ -195,12 +204,13 @@ window.Engine = (function () {
   }
   // 参战累积科技；跨过阈值时给全体随从（含场下）加永久属性
   function addTech(g, p, n) {
-    if (!n) return;
+    if (!n || !p) return;
     p.tech = (p.tech || 0) + n;
-    while ((p.techTier || 0) < TECH_TIERS.length && p.tech >= TECH_TIERS[p.techTier].need) {
-      const t = (p.techTier || 0) + 1;
-      const b = TECH_TIERS[t - 1];
-      p.techTier = t;
+    let tier = p.techTier || 0;
+    while (tier < TECH_TIERS.length && p.tech >= TECH_TIERS[tier].need) {
+      const b = TECH_TIERS[tier];
+      tier++;
+      p.techTier = tier;
       for (const m of p.minions) applyTechMods(p, m);
       const gain = [b.atk ? `攻击力 +${b.atk}` : '', b.hp ? `生命 +${b.hp}` : ''].filter(Boolean).join('、');
       log(g, `<b>科技突破 ${b.need} 点</b>：「${p.name}」全体随从 ${gain}（科技 ${p.tech}）`, p.id);
@@ -304,7 +314,7 @@ window.Engine = (function () {
       const choices = [ ['沿路拾取补给', 'gold', 1], ['扎营修缮', 'hp', 1], ['整理交易凭证', 'free', 1], ['记下旧路标并离开', 'gold', 0] ];
       return { title: e.title, theme: group.name, text: e.miss.note, options: choices.map(([label,t,n]) => ({ label, effects: [...e.miss.fx, ...(n ? [{t,n}] : [])] })) };
     }
-    return { title: e.title, theme: group.name, text: e.bg, options: e.opts.map(o => ({ ...o, locked: !!p && ((o.need && !conditionMet(p, o.need)) || (o.closed && conditionMet(p, o.closed))) })) };
+    return { title: e.title, theme: group.name, text: e.bg, options: e.opts.map(o => ({ ...o, locked: !!p && !!((o.need && !conditionMet(p, o.need)) || (o.closed && conditionMet(p, o.closed))) })) };
   }
   function conditionMet(p, cond) {
     if (!cond) return true;
@@ -379,7 +389,18 @@ window.Engine = (function () {
               const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[f.rarity] || f.rarity;
               c = f.race ? pick((window.CARDS || []).filter(x => x.race === f.race)) : rollCard(g, p, f.pool, rarity);
             }
-            if (c) { pushCard(p, c); out.push(`获得「${c.name}」`); }
+            if (!c) continue;
+            // 跑团奖励的随从同样受 10 格上限约束：满格时（且不能并入已有合成组）折算成等价金币
+            if (c.type === 'minion' && g.phase === 'adventure' && minionSlotCount(p.minions) >= MINION_CAP) {
+              const mergeSynth = c.synth && p.minions.some(x => x.synth && x.synth.type === c.synth.type);
+              if (!mergeSynth) {
+                const gold = SELL[c.rarity] || 1;
+                p.gold += gold;
+                out.push(`随从已满，奖励折算为 ${gold} 金币`);
+                continue;
+              }
+            }
+            pushCard(p, c); out.push(`获得「${c.name}」`);
           }
           break;
         }
@@ -763,14 +784,15 @@ window.Engine = (function () {
     }
   }
 
-  // 保底：补齐到 minMinions 张随从
+  // 保底：补齐到 minMinions 张随从（但绝不超过随从上限 10 格）
   function topUpMinions(g, pid) {
     const p = g.players[pid];
-    const need = g.cfg.minMinions - minionSlotCount(p.minions);
+    const target = Math.max(1, Math.min(g.cfg.minMinions || 10, MINION_CAP));
+    const need = target - minionSlotCount(p.minions);
     if (need <= 0) return 0;
     const commons = cardsOf(p.race, 'minion').filter(c => c.rarity === 'common');
     let added = 0;
-    while (minionSlotCount(p.minions) < g.cfg.minMinions && added < 80) {
+    while (minionSlotCount(p.minions) < target && added < 80) {
       const inst = makeMinion(pick(commons));
       p.minions.push(inst);
       applyTechMods(p, inst);
@@ -926,19 +948,21 @@ window.Engine = (function () {
 
   // 基地受伤。minDmg：随从自杀式攻击至少造成的伤害，防止对局僵死
   function damageBase(g, target, dmg, sourcePlayer, note, minDmg) {
+    if (!target.alive) return 0;   // 已出局的基地不再吃伤害，避免出现负生命
     let d = dmg;
     if (d < 0) d = 0;
     if (minDmg && d < minDmg) d = minDmg;
     target.hp -= d;
+    if (target.hp <= 0) target.hp = 0;
     log(g, `${target.name} 基地 -${d}${note.length ? '（' + note.join('，') + '）' : ''}`);
-    if (target.hp <= 0 && target.alive) {
+    if (target.hp <= 0) {
       target.alive = false; target.hp = 0;
       log(g, `<b style="color:#e74c3c">${target.name} 的基地被摧毁！</b>`);
     }
     return d;
   }
 
-  function healBase(p, n) { p.hp = Math.min(p.maxHp, p.hp + n); }
+  function healBase(p, n) { if (!p.alive) return; p.hp = Math.min(p.maxHp, p.hp + n); }
 
   // 单次打击
   function strike(g, attacker, defender) {
@@ -1177,13 +1201,13 @@ window.Engine = (function () {
         }
         i = j;
       }
-      // 战吼
+      // 战吼（基地已在本场法术阶段被摧毁的玩家不再触发战吼/参战）
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
-        if (m && m.hp > 0) runBattlecry(g, m, g.players[pid], ctx);
+        if (g.players[pid].alive && m && m.hp > 0) runBattlecry(g, m, g.players[pid], ctx);
       }
       // 战斗
-      const alive = ctx.fieldPlayers.filter(pid => ctx.units[pid] && ctx.units[pid].hp > 0);
+      const alive = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0);
       if (alive.length >= 2) {
         if (f.cycle || (f.melee && alive.length > 2)) {
           // 混战（中央 F）：统一结算 —— 所有存活随从同时出手，各对其余随从造成一次攻击伤害，
@@ -1205,7 +1229,7 @@ window.Engine = (function () {
         }
       }
       // 胜者：只有「击杀对方」才算赢；双方都存活视为平局（低攻击力下很常见）
-      const fielded = ctx.fieldPlayers.filter(pid => ctx.units[pid]);
+      const fielded = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid]);
       const survivors = fielded.filter(pid => ctx.units[pid].hp > 0);
       let winner = null;
       if (survivors.length === 1) {
@@ -1233,7 +1257,16 @@ window.Engine = (function () {
         log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜，攻击基地 ${dmg}</b>`);
         applyWin(g, wm, wp);
       } else {
-        log(g, `战场 ${f.id}：平局，无人攻击基地`);
+        // 决胜期平局余波：残局里双方同归于尽 / 都打不死对方时，只靠攻击力递增仍可能无限平局。
+        // 从决胜期起，平局的战场所有参战玩家基地各受 1 点伤害（空场也算），保证对局一定收束。
+        if (d.round >= g.cfg.suddenFrom) {
+          const aliveInField = ctx.fieldPlayers.filter(pid => g.players[pid].alive);
+          aliveInField.forEach(pid => damageBase(g, g.players[pid], 1, null, []));
+          res.dmg = 1;
+          log(g, `战场 ${f.id}：平局；决胜期余波，${aliveInField.map(pid => g.players[pid].name).join('、')} 基地各 -1`);
+        } else {
+          log(g, `战场 ${f.id}：平局，无人攻击基地`);
+        }
       }
       // 冷却
       for (const pid of ctx.fieldPlayers) {

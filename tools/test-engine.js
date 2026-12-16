@@ -88,8 +88,8 @@ console.log('· 2 人 / 三线');
 let g2 = playGame(2, 'round', 10);
 console.log('  结束于大回合', g2.duel.round, '胜者', g2.winner);
 
-console.log('· 3 人 / 严格冷却 + 保底 18');
-let gs = playGame(3, 'strict', 18);
+console.log('· 3 人 / 严格冷却（保底 10 上限）');
+let gs = playGame(3, 'strict', 10);
 console.log('  结束于大回合', gs.duel.round, '胜者', gs.winner);
 
 // 战场数校验

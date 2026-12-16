@@ -177,7 +177,7 @@
     <label>抽卡费用 <input type="number" id="cDraw" value="${cfg.drawCost}"></label>
     <label>跑团事件数 <input type="number" id="cEv" value="${cfg.eventCount}"></label>
     <label>每大回合小回合数 <input type="number" id="cSub" value="${cfg.subRounds}"></label>
-    <label>保底随从数 <input type="number" id="cMin" value="${cfg.minMinions}"></label>
+    <label>保底随从数 <input type="number" id="cMin" value="${Math.min(E.MINION_CAP, cfg.minMinions || 10)}" min="1" max="${E.MINION_CAP}"></label>
     <label>决胜期起始大回合 <input type="number" id="cSudden" value="${cfg.suddenFrom}" min="2"></label>
     <label>随从 / 法术冷却
       <select id="cCd">
@@ -196,7 +196,7 @@
       drawCost: +$('#cDraw').value || 2,
       eventCount: +$('#cEv').value || 10,
       subRounds: +$('#cSub').value || 3,
-      minMinions: +$('#cMin').value || 10,
+      minMinions: Math.min(E.MINION_CAP, Math.max(1, +$('#cMin').value || 10)),
       suddenFrom: Math.max(2, +$('#cSudden').value || 6),
       cooldownMode: $('#cCd').value,
       allowEmpty: $('#cEmpty').checked,
@@ -498,7 +498,7 @@
     <h2>决斗 · 大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</h2>
     <div class="res">当前操作：<b>${esc(p.name)}</b></div>
   </div>
-  ${d.round >= G.cfg.suddenFrom ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${(d.round - G.cfg.suddenFrom + 1) * G.cfg.suddenStep}</div>` : ''}
+  ${d.round >= G.cfg.suddenFrom ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${(d.round - G.cfg.suddenFrom + 1) * G.cfg.suddenStep}；平局战场双方基地各 -1</div>` : ''}
   <div class="howto">① 先在下方点选随从　② 再点上方己方战场槽位派遣　③ 撤回：点已派遣的槽位。法术同理（每战场至多 1 个）。</div>
   <div class="fields">
     ${d.fields.map(f => {
@@ -765,6 +765,8 @@
   <p>双方互相造成攻击力伤害；生命 ≤0 死亡；同归于尽为平局。<br>
   胜者对敌方基地造成攻击力伤害（自杀式），随后进入冷却（本大回合不可再用）。<br>
   战吼在战斗前触发，亡语在死亡时触发；成长 / 进化在获胜后结算。</p>
+  <h3>决胜期</h3>
+  <p>从决胜期起始大回合（默认第 6 回合）起：全体随从战斗攻击力每大回合递增；<b>平局战场双方基地各 -1</b>（双方同归于尽 / 都存活 / 都空场都算平局），避免残局无限僵持。</p>
   <h3>冷却</h3>
   <p>默认「本大回合内不可复用」，大回合结束刷新。每人每大回合要派 9 次，10 张随从刚好够。</p>
   <h3>属性层 · 持续法术 · 装备</h3>

@@ -314,7 +314,7 @@
     <h2>大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</h2>
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}${p.tech ? `　⚙ 科技 ${p.tech}` : ''}</div>
   </div>
-  ${sudden ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${sudden}</div>` : ''}
+  ${sudden ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${sudden}；平局战场双方基地各 -1</div>` : ''}
   <div class="howto">① 先在下方点选随从　② 再点上方你的战场槽位派遣　③ 撤回：点已派遣的槽位。法术同理（每战场至多 1 个）。</div>
   <div class="fields">
     ${myFields.map(f => {

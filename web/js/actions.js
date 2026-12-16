@@ -83,6 +83,7 @@
       phase: null,
       run(E, G, pid, a) {
         if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能抽卡' };
+        if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已结算，下一小回合再操作' };
         return E.draw(G, pid, a.pool, a.replaceUid || null);
       },
     },

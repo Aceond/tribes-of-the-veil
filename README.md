@@ -57,6 +57,7 @@ web/data/           构建产物，已随仓库提交，克隆即可运行
 node tools/build-cards.js     # 校验并生成 web/data/cards.json（1760 张）
 node tools/build-groups.js    # 校验并生成 web/data/groups.json + docs/事件组全览.md
 node tools/test-engine.js     # 引擎回归
+node tools/test-play.js       # 可玩性回归（20 组事件全遍历 / 奖励发放 / 完整对局 / 随机模糊）
 node tools/test-server.js     # 联机服务器回归
 node tools/balance-sim.js     # 对局长度模拟
 node tools/export-cards.js    # 导出全部卡牌到 docs/cards/（CSV / Markdown / JSON）
