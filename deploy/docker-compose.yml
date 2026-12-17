@@ -1,14 +1,10 @@
-# 种族纷争（wow-tribes）公网部署编排
+# 种族纷争（wow-tribes）部署编排示例
 # 说明：零依赖 Node 服务，官方 node:22-alpine 镜像直接运行，无需构建；
 # 应用代码挂载在 ./app（只读），房间与自定义事件/卡牌存档挂载在 ./data。
 #
-# 部署目录：/srv/wow-tribes
-#   app/    ← 解压发行包（server/ web/ docs/ ...）
-#   data/   ← room.json / custom-groups.json / custom-cards.json
-#
-# 公网入口：直接开放 TCP 8377 端口（host 0.0.0.0:8377 → 容器 8377）。
-# 需要在云控制台安全组放行入站 TCP 8377；不使用宿主 80 端口的 Caddy 反代，
-# 避免和同机其他站点（example.com）共用入口。
+# 部署前请替换：
+#   HOST_PASS   → 你自己的主持密码（公网务必设置）
+#   PUBLIC_URL  → 你的公网入口地址（如 http://YOUR_SERVER_IP:8377）
 services:
   wow-tribes:
     image: node:22-alpine
@@ -21,9 +17,9 @@ services:
       ROOM_FILE: /data/room.json
       CUSTOM_GROUPS_FILE: /data/custom-groups.json
       CUSTOM_CARDS_FILE: /data/custom-cards.json
-      # 公网部署：打开主持台需要输入此密码（改完 docker compose up -d 重建生效）
+      # 公网部署：打开主持台需要输入此密码（改完 docker compose up -d --force-recreate 生效）
       HOST_PASS: "CHANGE_ME"
-      # 大厅里给主持台展示的公网入口地址（带端口）
+      # 联机大厅给主持台展示的公网入口地址（带端口）
       PUBLIC_URL: "http://YOUR_SERVER_IP:8377"
     ports:
       - "8377:8377"

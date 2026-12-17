@@ -1,10 +1,8 @@
-# ── 备选方案（当前未启用）：用宿主 80 端口反代 ──
-# 若云控制台无法放行 8377 端口，可在 /etc/caddy/Caddyfile 末尾追加本段，
-# 然后 `docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`。
-# 同时把 compose 里的 PUBLIC_URL 改回 http://YOUR_SERVER_IP 。
-http://YOUR_SERVER_IP {
+# ── 备选方案：用 80 端口反向代理到 8377 ──
+# 将 YOUR_SERVER_IP 换成你的公网 IP 或域名；host 反代地址按实际环境修改。
+YOUR_SERVER_IP {
 	encode zstd gzip
-	reverse_proxy 172.17.0.1:8377 {
+	reverse_proxy 127.0.0.1:8377 {
 		flush_interval -1
 	}
 }

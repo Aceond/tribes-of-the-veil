@@ -512,7 +512,7 @@ if (!FRESH && loadRoom()) {
   console.log(`[读档] 房间 ${room.code}，${room.seats.length} 名玩家，${room.game ? '对局进行中（' + room.game.phase + '）' : '大厅'}`);
 }
 
-// 每次启动隧道都是新域名，旧的作废；公网部署可用 PUBLIC_URL 固定公告地址（如 http://YOUR_SERVER_IP）
+// 每次启动隧道都是新域名，旧的作废；公网部署可用 PUBLIC_URL 固定公告地址
 room.publicUrl = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 if (PASS_ARG) room.hostPass = PASS_ARG;
 if (PUBLIC && !room.hostPass) {

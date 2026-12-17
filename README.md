@@ -45,14 +45,13 @@ node server/server.js --tunnel
 导入的事件组会**优先进入跑团牌堆**（事件数不足 10 个时用内置组补齐）；离线存本机浏览器，联机存 `server/custom-groups.json` 并广播给所有玩家。也支持直接粘贴 JSON 格式事件组。
 语法与示例见 [`docs/事件导入器.md`](docs/事件导入器.md)，导入器内置「载入示例」与语法速查。
 
-## 公网部署
+## 公网部署（可选）
 
-示例部署在云服务器 `YOUR_SERVER_IP`：
+游戏是零依赖 Node 服务，可部署到任意有公网 IP 的机器（Docker 或直接 `node server/server.js`）：
 
-- **游戏入口**：http://YOUR_SERVER_IP:8377/ （玩家端同地址加 `#play`；需在云控制台安全组放行入站 TCP 8377）
-- **主持密码**：见 `deploy/docker-compose.yml` 的 `HOST_PASS`（当前 `CHANGE_ME`；公网入口必须带密码）
-- 部署方式：`node:22-alpine` 容器，直接映射 `8377:8377`（不借用宿主 80 端口 / Caddy），完整说明与更新/回滚步骤见 [`docs/部署说明.md`](docs/部署说明.md)；编排见 `deploy/docker-compose.yml`（`deploy/Caddyfile.snippet` 为 80 端口反代备选）。
-- 服务器目录：`/srv/wow-tribes/{docker-compose.yml,app,data}`；文件下载目录 `/srv/downloads/` 保留每次发行的 zip 包。
+- 部署编排示例见 `deploy/docker-compose.yml`（部署前把 `HOST_PASS` 与 `PUBLIC_URL` 改成你自己的值）
+- 完整步骤、更新与反向代理示例见 [`docs/部署说明.md`](docs/部署说明.md)
+- 公网入口请在云控制台安全组放行对应 TCP 端口，并务必设置主持密码 `HOST_PASS`
 
 ## 卡牌导入器（自定义卡牌）
 
