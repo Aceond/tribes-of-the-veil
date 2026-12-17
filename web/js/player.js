@@ -332,19 +332,26 @@
             const pl = G.players[pid];
             const pk = (d.picks[f.id] || {})[pid] || {};
             const mine = pid === ME;
+            const mn = pk.minion ? pl.minions.find(x => x.uid === pk.minion) : null;
+            const sp = pk.spell ? pl.spells.find(x => x.uid === pk.spell) : null;
             const r = res && res.units ? res.units[pid] : null;
             let inner;
             if (d.revealed) {
               if (!shown) inner = '<div class="hidden">结算中…</div>';
               else if (r) inner = `<div class="rv ${r.dead ? 'dead' : ''}"><b>${esc(r.name)}</b><span>${r.dead ? '阵亡' : '存活 ' + r.hp}</span></div>`;
               else inner = '<div class="rv none">未派遣</div>';
+              if (shown && pk.spell && sp) inner += `<div class="rvsp">✦ ${esc(sp.name)}</div>`;
             } else if (mine) {
-              inner = pk.minion ? `<div class="hidden">✔ 已派遣${pk.spell ? ' + 法术' : ''}</div>` : '<div class="empty">点击派遣</div>';
+              // 自己派出的暗置牌：别人看不到，但自己要看到放的是哪张随从 / 法术
+              const bits = [];
+              if (mn) bits.push(`<div class="placed"><span class="pico">⚔</span><b>${esc(mn.name)}</b><span class="pstat">${mn.atk}/${mn.hp}</span></div>`);
+              if (sp) bits.push(`<div class="placed sp"><span class="pico">✦</span><b>${esc(sp.name)}</b><span class="pstat">速 ${sp.speed}</span></div>`);
+              inner = bits.length ? bits.join('') : '<div class="empty">点击派遣</div>';
             } else {
               // 别人派没派、派了什么，揭晓前一律不可见
               inner = '<div class="hidden">暗置中</div>';
             }
-            return `<div class="fslot ${mine ? 'mine' : ''} ${mine && pk.minion ? 'filled' : ''}" data-fid="${f.id}" data-pid="${pid}">
+            return `<div class="fslot ${mine ? 'mine' : ''} ${mine && (pk.minion || pk.spell) ? 'filled' : ''}" data-fid="${f.id}" data-pid="${pid}">
               <div class="who">${esc(pl.name)}${mine ? '（你）' : ''}</div>${inner}
             </div>`;
           }).join('')}
