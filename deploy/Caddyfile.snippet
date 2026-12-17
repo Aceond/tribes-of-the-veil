@@ -1,6 +1,7 @@
-
-# ── 种族纷争（wow-tribes）网页游戏：80 端口 IP 直连入口 ──
-# 反代到宿主机 8377 端口的 wow-tribes 容器；与 example.com 的站点块互不影响。
+# ── 备选方案（当前未启用）：用宿主 80 端口反代 ──
+# 若云控制台无法放行 8377 端口，可在 /etc/caddy/Caddyfile 末尾追加本段，
+# 然后 `docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`。
+# 同时把 compose 里的 PUBLIC_URL 改回 http://YOUR_SERVER_IP 。
 http://YOUR_SERVER_IP {
 	encode zstd gzip
 	reverse_proxy 172.17.0.1:8377 {

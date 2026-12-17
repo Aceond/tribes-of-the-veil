@@ -49,9 +49,9 @@ node server/server.js --tunnel
 
 示例部署在云服务器 `YOUR_SERVER_IP`：
 
-- **游戏入口**：http://YOUR_SERVER_IP/ （玩家端同地址 + `#play`）
+- **游戏入口**：http://YOUR_SERVER_IP:8377/ （玩家端同地址加 `#play`；需在云控制台安全组放行入站 TCP 8377）
 - **主持密码**：见 `deploy/docker-compose.yml` 的 `HOST_PASS`（当前 `CHANGE_ME`；公网入口必须带密码）
-- 部署方式：`node:22-alpine` 容器 + 宿主机 Caddy（80 端口按 IP 反代到 8377），完整说明与更新/回滚步骤见 [`docs/部署说明.md`](docs/部署说明.md)；编排与 Caddy 片段见 `deploy/`。
+- 部署方式：`node:22-alpine` 容器，直接映射 `8377:8377`（不借用宿主 80 端口 / Caddy），完整说明与更新/回滚步骤见 [`docs/部署说明.md`](docs/部署说明.md)；编排见 `deploy/docker-compose.yml`（`deploy/Caddyfile.snippet` 为 80 端口反代备选）。
 - 服务器目录：`/srv/wow-tribes/{docker-compose.yml,app,data}`；文件下载目录 `/srv/downloads/` 保留每次发行的 zip 包。
 
 ## 卡牌导入器（自定义卡牌）

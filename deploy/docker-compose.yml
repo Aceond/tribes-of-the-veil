@@ -6,8 +6,9 @@
 #   app/    ← 解压发行包（server/ web/ docs/ ...）
 #   data/   ← room.json / custom-groups.json / custom-cards.json
 #
-# 公网入口通过宿主 80 端口的 Caddy 反向代理到本容器（端口 8377 不对公网开放：
-# 云安全组仅放行 80/443 等白名单端口，8377 外部不可达）。
+# 公网入口：直接开放 TCP 8377 端口（host 0.0.0.0:8377 → 容器 8377）。
+# 需要在云控制台安全组放行入站 TCP 8377；不使用宿主 80 端口的 Caddy 反代，
+# 避免和同机其他站点（example.com）共用入口。
 services:
   wow-tribes:
     image: node:22-alpine
@@ -22,8 +23,8 @@ services:
       CUSTOM_CARDS_FILE: /data/custom-cards.json
       # 公网部署：打开主持台需要输入此密码（改完 docker compose up -d 重建生效）
       HOST_PASS: "CHANGE_ME"
-      # 大厅里给主持台展示的公网入口地址
-      PUBLIC_URL: "http://YOUR_SERVER_IP"
+      # 大厅里给主持台展示的公网入口地址（带端口）
+      PUBLIC_URL: "http://YOUR_SERVER_IP:8377"
     ports:
       - "8377:8377"
     volumes:
