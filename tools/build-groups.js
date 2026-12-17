@@ -265,13 +265,14 @@ for (const f of files) {
       for (const x of ok.concat(fail, set)) if (x.t === 'rep') optRep[x.faction] = (optRep[x.faction] || 0) + Math.abs(x.n);
       Object.entries(optRep).forEach(([fac, v]) => { evRep[fac] = Math.max(evRep[fac] || 0, v); });
 
-      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p });
+      const hiddenCostGold = hidden ? hidden.cost.filter(x => x.t === 'gold' && x.n < 0).reduce((s, x) => s + x.n, 0) : 0;
+      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p, hiddenCostGold });
       opts.push({
         k: K, label: o.label, risk: o.risk, p: o.p,
         ok: o.ok || '', fail: o.fail || '', set: o.set || '', long: o.long,
         res: o.res || o.long, ref: o.ref || fxRef([...fixed, ...set]),
         need: o.need || null, closed: o.closed || null,
-        okFx: ok, failFx: fail, setFx: set, hidden, ev: +ev.toFixed(2),
+        okFx: ok, failFx: fail, setFx: set, hidden, hiddenCostGold, ev: +ev.toFixed(2),
       });
     });
 
@@ -356,7 +357,15 @@ function fixedFx(o) {
   const premium = o.okFx.filter(x => x.t === 'card' || x.t === 'buff').reduce((sum, x) => sum + x.v, 0);
   const fee = Math.round(premium * (1 - o.p));
   if (fee) fx.push({ t: 'gold', n: -fee });
-  return fx;
+  // 金币合并为一笔净值，且任何选项的净金币损失最多 2（惩罚不再叠加成一串扣款）；
+  // 若该选项还挂着隐藏奖励的金币代价，基础扣款收紧到「连同隐藏代价合计仍不超过 2」。
+  const gold = fx.filter(x => x.t === 'gold').reduce((s, x) => s + x.n, 0);
+  const rest = fx.filter(x => x.t !== 'gold');
+  const hcg = o.hiddenCostGold != null ? o.hiddenCostGold
+    : (o.hidden && Array.isArray(o.hidden.cost) ? o.hidden.cost.filter(x => x.t === 'gold' && x.n < 0).reduce((s, x) => s + x.n, 0) : 0);
+  const floor = -2 - hcg;
+  const net = Math.max(floor, gold);
+  return net ? [{ t: 'gold', n: net }, ...rest] : rest;
 }
 
 const slim = groups.map(g => ({

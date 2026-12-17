@@ -47,7 +47,7 @@ function playGame(playerCount, cooldownMode, minMinions) {
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   ok(G.phase === 'duel', '应进入决斗');
   G.players.forEach(p => ok(p.minions.length >= minMinions, `保底随从不足：${p.minions.length}`));
 
@@ -125,7 +125,7 @@ console.log('· 战场重排');
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   ok(G.duel.fields.length === 5, '4 人开局应有 5 个战场，实际 ' + G.duel.fields.length);
   // 干掉玩家 4
   G.players[3].hp = 0; G.players[3].alive = false;
@@ -152,7 +152,7 @@ console.log('· 三人 F 统一结算');
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   const F = G.duel.fields.find(f => f.id === 'F');
   ok(!!F, '3 人局应有 F 战场，实际 ' + G.duel.fields.map(f => f.id).join('/'));
   ok(F && F.cycle === true, 'F 应为中央混战战场');
@@ -189,7 +189,7 @@ console.log('· F 统一结算，无先后手');
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   const [p0, p1, p2] = [G.players[0], G.players[1], G.players[2]];
   const run = sub => {
     G.duel.sub = sub;
@@ -223,7 +223,7 @@ console.log('· F 里出局后下一小回合收缩');
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   const [p0, p1, p2] = [G.players[0], G.players[1], G.players[2]];
   const m0 = p0.minions[0], m2 = p2.minions[0];
   m0.atk = 2; m0.hp = m0.maxHp = 99;   // 2 攻：够杀丙的随从和 1 血基地，又不至于顺带打死乙
@@ -253,7 +253,7 @@ console.log('· 四人 F 里出局后下一小回合收缩');
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   ok(G.duel.fields.length === 5, '4 人开局应有 5 个战场');
   const [p0, p1, p2, p3] = G.players.slice(0, 4);
   const m2 = p2.minions[0], m3 = p3.minions[0];
@@ -287,7 +287,7 @@ console.log('· 冷却与装备');
   }
   E.startDuel(G);
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
-  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }); });
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   const p = G.players[0];
   const m0 = p.minions[0], m1 = p.minions[1];
 
@@ -526,7 +526,7 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     }
     E.startDuel(G);
     G.players.forEach(pp => {
-      pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
+      pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
     });
     return G;
   };
@@ -711,7 +711,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
       E.revealEvent(G); E.nextEvent(G);
     }
     E.startDuel(G);
-    G.players.forEach(pp => pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; }));
+    G.players.forEach(pp => pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }));
     return G;
   };
   const card = n => window.CARDS.find(c => c.name === n);
@@ -861,7 +861,7 @@ console.log('· 下一回合生效（临时·挂起→下回合生效）');
     }
     E.startDuel(G);
     G.players.forEach(pp => {
-      pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
+      pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; mm.atk = 0; mm.hp = mm.maxHp = 999; mm.cdRound = -99; });
     });
     return G;
   };
