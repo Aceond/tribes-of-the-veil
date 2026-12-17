@@ -153,7 +153,7 @@ module.exports = {
             why: '按三七分的旧账，船长给你留了两次「不提货」的额度——港官那边很快会来查这笔空单。' } },
         { k: 'B', label: '把货全部交给人族', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:human+1,rep:naga-1',
           long: '人族拿走了全部；娜迦只拿走了你的名字。', need: null, closed: 'flag:sunk_ship',
-          hidden: { need: 'flag:port_official', give: 'g+6', cost: 'rep:smuggler-1',
+          hidden: { need: 'flag:port_official', give: 'g+4', cost: 'rep:smuggler-1',
             why: '那位被你拉下水的港官，悄悄在码头给你留了一箱没记账的货钱——走私者以为那是给他们的。' } },
         { k: 'C', label: '把货全部交给娜迦', risk: '险', p: 0.5, ok: 'g+6,c:r', fail: 'g-2', set: 'rep:naga+1,rep:human-1',
           long: '娜迦带走了货；人族在岸边站了很久。', need: null, closed: null },

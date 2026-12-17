@@ -154,7 +154,7 @@ module.exports = {
             why: '你替那个村子垫过粮钱。商盟清盘时，账房按旧例把垫款折成了一张提货单——那村子已经没人来取了。' } },
         { k: 'B', label: '带着股本走', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:guild-1',
           long: '你带走了最后一箱金；也带走了商盟的记恨。', need: 'flag:guild_partner', closed: null,
-          hidden: { need: 'flag:ledger_truth', give: 'g+6', cost: 'g-2',
+          hidden: { need: 'flag:ledger_truth', give: 'g+4', cost: 'g-2',
             why: '学者按账本最后一页的算法，替你算出了界蚀下一波的来向，又把那份推演的赏金一并给了你——代价是他要你把这套算法藏在心里。' } },
         { k: 'C', label: '趁清盘捞一把', risk: '险', p: 0.5, ok: 'g+10,c:r', fail: 'g-2', set: 'rep:guild-2',
           long: '你捞到了；商盟的人会记一辈子。', need: null, closed: null },

@@ -153,7 +153,7 @@ module.exports = {
       opts: [
         { k: 'A', label: '带他走', risk: '稳', p: 1, ok: 'g+1,h+1', fail: '', set: 'rep:undead+1',
           long: '你带着一个死人上路；他会替你记住所有事。', need: null, closed: null,
-          hidden: { need: 'flag:took_resin', give: 'g+6', cost: 'rep:elf-1',
+          hidden: { need: 'flag:took_resin', give: 'g+4', cost: 'rep:elf-1',
             why: '你怀里那瓶界树树脂在夜里发出微光——王子说，这瓶东西值一整座庄园。精灵很快会发现它不见了。' } },
         { k: 'B', label: '交给人族换赏', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:human+1,rep:undead-1',
           long: '赏金到手；他看了你最后一眼。', need: null, closed: null,

@@ -155,7 +155,7 @@ module.exports = {
             why: '葬礼那天，老兵们凑了一副护甲塞给你——那是他们唯一能给的谢礼。' } },
         { k: 'B', label: '让两族各葬一半', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:orc+1,rep:undead+1',
           long: '一半人回了土，一半人回了队列。', need: null, closed: null,
-          hidden: { need: 'flag:sealed_pact', give: 'g+6', cost: 'rep:undead-1',
+          hidden: { need: 'flag:sealed_pact', give: 'g+4', cost: 'rep:undead-1',
             why: '萨满封印契约时用的那道符还留着一角——拿去黑市能换不少钱。亡灵认得它，也认得是谁封的。' } },
         { k: 'C', label: '全交给亡灵', risk: '险', p: 0.5, ok: 'g+11', fail: 'g-2', set: 'rep:undead+2,rep:orc-2',
           long: '所有人都归了亡灵；兽族再没提过这件事。', need: 'flag:undead_deal', closed: null },

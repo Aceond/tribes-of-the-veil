@@ -155,7 +155,7 @@ module.exports = {
       opts: [
         { k: 'A', label: '把炉火分给两家', risk: '稳', p: 1, ok: 'g-1', fail: '', set: 'rep:dwarf+1,rep:elemental+1',
           long: '两家都不满意，但两家都留了下来。', need: null, closed: null,
-          hidden: { need: 'flag:shared_forge', give: 'g+6', cost: 'g-2',
+          hidden: { need: 'flag:shared_forge', give: 'g+4', cost: 'g-2',
             why: '铁匠按军械库里打铁时结下的交情，塞给你一笔军械份子钱——他们不承认这是谢礼，只说是「按规矩办事」。' } },
         { k: 'B', label: '带矮人的工匠走', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:dwarf+1',
           long: '你的营地从此有了会打铁的人。', need: null, closed: null,

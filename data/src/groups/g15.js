@@ -157,7 +157,7 @@ module.exports = {
       opts: [
         { k: 'A', label: '不用它', risk: '稳', p: 1, ok: 'g+2', fail: '', set: 'rep:human+1',
           long: '你退开一步；印面自己暗了下去。', need: null, closed: null,
-          hidden: { need: 'flag:fifth_tomb', give: 'g+6', cost: 'rep:human-1',
+          hidden: { need: 'flag:fifth_tomb', give: 'g+4', cost: 'rep:human-1',
             why: '你去过那处坟，坟里留着一枚副印。你没用它开门——但它认得你，坟里陪葬的一袋旧币成了你的路资。代价是四族也认得它。' } },
         { k: 'B', label: '只用它看一眼门后', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:naga+1',
           long: '你看了一眼；那一眼够你用很多年。', need: null, closed: null },

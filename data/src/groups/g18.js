@@ -176,7 +176,7 @@ module.exports = {
       opts: [
         { k: 'A', label: '认输', risk: '稳', p: 1, ok: 'g+2', fail: '', set: 'rep:dragon+1',
           long: '你认了；龙把输掉的东西推到你面前，推得很慢。', need: null, closed: null,
-          hidden: { need: 'flag:egg_warm', give: 'g+6', cost: 'rep:dragon-1',
+          hidden: { need: 'flag:egg_warm', give: 'g+4', cost: 'rep:dragon-1',
             why: '蛋认过你，这份认账龙抹不掉。它把巢里一处藏金的位置告诉了你——代价是它要向整个龙眠神殿解释，为什么一个人类可以进巢。' } },
         { k: 'B', label: '认赢', risk: '中', p: 0.7, ok: 'c:r', fail: 'g-1', set: 'rep:dragon-1',
           long: '你赢了；龙输得很平静，平静得像是本来就打算输。', need: 'flag:bet_changed', closed: null },

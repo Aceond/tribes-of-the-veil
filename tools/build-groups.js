@@ -266,7 +266,7 @@ for (const f of files) {
       Object.entries(optRep).forEach(([fac, v]) => { evRep[fac] = Math.max(evRep[fac] || 0, v); });
 
       const hiddenCostGold = hidden ? hidden.cost.filter(x => x.t === 'gold' && x.n < 0).reduce((s, x) => s + x.n, 0) : 0;
-      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p, hiddenCostGold });
+      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p, hiddenCostGold, need, closed, hidden });
       opts.push({
         k: K, label: o.label, risk: o.risk, p: o.p,
         ok: o.ok || '', fail: o.fail || '', set: o.set || '', long: o.long,
@@ -364,7 +364,14 @@ function fixedFx(o) {
   const hcg = o.hiddenCostGold != null ? o.hiddenCostGold
     : (o.hidden && Array.isArray(o.hidden.cost) ? o.hidden.cost.filter(x => x.t === 'gold' && x.n < 0).reduce((s, x) => s + x.n, 0) : 0);
   const floor = -2 - hcg;
-  const net = Math.max(floor, gold);
+  let net = Math.max(floor, gold);
+  // 金币奖励封顶 +4：有联动的选项（需要前置条件 need / 被条件关闭 closed / 带隐藏奖励 hidden）给 +4；
+  // 其余普通选项压到 +1 或 +2（原本 ≥2 的统一下调到 +2）。
+  if (net > 0) {
+    const linked = !!(o.need || o.closed || o.hidden);
+    if (linked) net = 4;
+    else if (net >= 2) net = 2;
+  }
   return net ? [{ t: 'gold', n: net }, ...rest] : rest;
 }
 

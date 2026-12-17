@@ -154,7 +154,7 @@ module.exports = {
             why: '临走前，被你护过家眷的那队人给你留了一副甲——他们说这是「押金」，意思是以后还会来要。' } },
         { k: 'B', label: '续约', risk: '中', p: 0.7, ok: 'g+5,h+1', fail: 'g-1', set: 'rep:merc+1',
           long: '他们留下了；价码也留下了。', need: null, closed: null,
-          hidden: { need: 'flag:merc_hostage', give: 'g+6', cost: 'rep:merc-1',
+          hidden: { need: 'flag:merc_hostage', give: 'g+4', cost: 'rep:merc-1',
             why: '被你拿家眷逼过的那队人，把一袋没分的佣金留在了你营里——拿钱的人不会喜欢你。' } },
         { k: 'C', label: '把他们推荐给对手', risk: '险', p: 0.5, ok: 'g+11', fail: 'g-2', set: 'rep:merc+1,rep:human-1',
           long: '他们去了对面；下次见面就是敌人。', need: null, closed: 'flag:merc_sold' },

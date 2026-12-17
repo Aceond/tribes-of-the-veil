@@ -130,7 +130,7 @@ module.exports = {
           long: '契约上没写这一条，商盟会照着账本讨。', need: 'flag:guild_contract', closed: null },
         { k: 'D', label: '夜探废弃粮窖', risk: '赌', p: 0.45, ok: 'g+14', fail: 'g-2', set: '',
           long: '守窖人不是人，是旧纪元留下的机关。', need: '!flag:lost_supplies', closed: null,
-          hidden: { need: 'flag:saved_caravan', give: 'g+6', cost: 'g-2',
+          hidden: { need: 'flag:saved_caravan', give: 'g+4', cost: 'g-2',
             why: '粮窖暗格里压着一张旧押单——正是你在雪线上救下的那支商队留下的。守窖人认单不认人，把窖里最后一笔押金交到你手上。' } },
       ],
     },
