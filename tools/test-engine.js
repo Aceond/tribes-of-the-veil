@@ -955,11 +955,49 @@ console.log('· 混战胜者基地伤害逐目标显示（不把多目标合计�
   ok(rF && Array.isArray(rF.hits) && rF.hits.length === 2, 'F：混战胜者应记录 2 个受击基地，实际 ' + JSON.stringify(rF && rF.hits));
   ok(rF && rF.hits.every(h => h.dmg === 2), 'F：2 攻随从对每个对手基地各造成 2 点伤害，实际 ' + JSON.stringify(rF && rF.hits));
   ok(p1.hp === hp1 - 2 && p2.hp === hp2 - 2, `F：乙、丙基地应各 -2，实际 ${hp1}→${p1.hp}、${hp2}→${p2.hp}`);
-  const txt = E.fieldResultText(G, rF);
-  ok(/玩家1 胜/.test(txt) && /玩家2、玩家3 基地各 -2/.test(txt), 'F：结算文案应写清每个对手基地各 -2，实际「' + txt + '」');
-  ok(!/-4/.test(txt), 'F：不应显示合计的 -4');
-  // 单人战场仍保持「X 胜，基地 -N」
-  ok(E.fieldResultText(G, { winner: 0, dmg: 3, hits: [{ pid: 1, dmg: 3 }] }) === '玩家1 胜，基地 -3', '单人战场文案应保持「玩家1 胜，基地 -3」');
+  ok(E.fieldResultText(G, rF) === '玩家1 胜', 'F：结果徽标只写「玩家1 胜」，实际「' + E.fieldResultText(G, rF) + '」');
+  const lines = E.fieldDamageLines(G, rF);
+  ok(lines.length === 2, 'F：应逐条列出 2 条基地伤害（不是合计 1 条），实际 ' + JSON.stringify(lines));
+  ok(lines.some(s => /玩家1「.+」对 玩家2 基地造成 2 点伤害/.test(s)), 'F：应写明谁对玩家2基地造成 2 点伤害，实际 ' + JSON.stringify(lines));
+  ok(lines.some(s => /玩家1「.+」对 玩家3 基地造成 2 点伤害/.test(s)), 'F：应写明谁对玩家3基地造成 2 点伤害，实际 ' + JSON.stringify(lines));
+  ok(lines.every(s => !/-4/.test(s)), 'F：不应出现合计的 -4');
+  ok(E.fieldResultText(G, { winner: 0, dmg: 3, hits: [{ pid: 1, dmg: 3 }] }) === '玩家1 胜', '单人战场结果徽标也应为「玩家1 胜」');
+}
+
+console.log('· 结算明细写清「谁对谁造成多少伤害」+ 亡语灼烧不伤己方基地');
+{
+  const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true });
+  for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+  E.startAdventure(G);
+  while (G.phase === 'adventure') {
+    G.players.forEach(p => E.choose(G, p.id, 0));
+    E.revealEvent(G); E.nextEvent(G);
+  }
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+  const [p0, p1, p2] = G.players;
+  // 甲：1 攻 1 血、带「亡语：对敌方基地造成 1 点伤害」的兽人血斧手
+  const card = window.CARDS.find(c => c.id === 'orc_m061');
+  ok(!!card && card.fx.some(f => f.trigger === 'deathrattle' && f.op === 'siege'), '测试需要带亡语灼烧的兽人血斧手');
+  const weak = E.makeInstance(card);
+  weak.kw = []; weak.fx = card.fx.map(f => ({ ...f }));
+  weak.atk = 1; weak.hp = 1; weak.maxHp = 1;
+  // 乙：5 攻 8 血白板，在战场 A 击杀血斧手
+  const strong = E.makeInstance(window.CARDS.find(c => c.type === 'minion' && c.race === 'human' && !c.synth));
+  strong.kw = []; strong.fx = []; strong.atk = 5; strong.hp = 8; strong.maxHp = 8;
+  p0.minions = [weak]; p1.minions = [strong]; p2.minions = [];
+  G.duel.picks.A = { 0: { minion: weak.uid }, 1: { minion: strong.uid } };
+  G.duel.picks.B = {}; G.duel.picks.C = {}; G.duel.picks.F = {};
+  const ha = p0.hp, hb = p1.hp, hc = p2.hp;
+  E.revealAndResolve(G);
+  const rA = G.duel.results.find(r => r.field === 'A');
+  ok(p0.hp === ha - 5, `A：甲基地只应承受乙 5 攻随从的一击（-${5}），实际 ${ha}→${p0.hp}`);
+  ok(p1.hp === hb - 1, `A：乙基地只应承受血斧手亡语 1 点（不是额外被反击/自家亡语误伤），实际 ${hb}→${p1.hp}`);
+  ok(p2.hp === hc, `A：未参战的丙基地不应掉血，实际 ${hc}→${p2.hp}`);
+  const lines = E.fieldDamageLines(G, rA);
+  ok(lines.some(s => /玩家1「兽人血斧手（亡语）」对 玩家2 基地造成 1 点伤害/.test(s)), 'A：明细应写清亡语来源与目标，实际 ' + JSON.stringify(lines));
+  ok(lines.some(s => /玩家2「.+」对 玩家1「兽人血斧手」造成 5 点伤害/.test(s)), 'A：明细应写清随从对随从的伤害来源与目标，实际 ' + JSON.stringify(lines));
+  ok(lines.some(s => /玩家2「.+」对 玩家1 基地造成 5 点伤害/.test(s)), 'A：明细应写清胜者对甲基地造成 5 点伤害，实际 ' + JSON.stringify(lines));
 }
 
 console.log('· 决胜期');

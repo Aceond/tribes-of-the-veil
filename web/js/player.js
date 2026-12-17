@@ -357,6 +357,7 @@
           }).join('')}
         </div>
         ${res ? `<div class="fres ${res.winner != null ? 'win' : 'draw'}">${esc(E.fieldResultText(G, res))}</div>` : ''}
+        ${res && E.fieldDamageLines(G, res).length ? `<div class="fdmg">${E.fieldDamageLines(G, res).map(t => `<div class="fdmgline">${esc(t)}</div>`).join('')}</div>` : ''}
       </div>`;
     }).join('')}
   </div>

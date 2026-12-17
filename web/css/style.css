@@ -203,6 +203,9 @@ small{color:var(--dim);font-weight:400}
 .fres{margin-top:8px;padding:4px 8px;border-radius:4px;font-size:12px;text-align:center}
 .fres.win{background:#1f3a2a;color:var(--green)}
 .fres.draw{background:#2a2f3d;color:var(--dim)}
+/* 结算明细：逐条写清谁对谁造成多少伤害 */
+.fdmg{margin-top:5px;background:#171b26;border:1px solid #2a3142;border-radius:5px;padding:4px 7px;display:flex;flex-direction:column;gap:2px}
+.fdmgline{font-size:11px;line-height:1.5;color:#c6cbda;word-break:break-word}
 .tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:10px 0}
 .tray.small{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
 .tslot.cooling{opacity:.5}

@@ -1019,15 +1019,37 @@ window.Engine = (function () {
     return true;
   }
 
+  // 结算期伤害明细：记录「谁（玩家 + 随从/法术/效果名）对谁（随从或基地）造成多少伤害」，
+  // 揭晓界面按条展示。非结算期（g._dmgEvents 未开）静默跳过。
+  function noteDamage(g, ev) {
+    if (!Array.isArray(g._dmgEvents)) return;
+    g._dmgEvents.push(ev);
+  }
+  // 一条明细的文案：「玩家1「大酋长」对 玩家2「圣骑士」造成 4 点伤害」
+  function eventDmgText(g, e) {
+    const fp = e.fp != null && g.players[e.fp] ? g.players[e.fp] : null;
+    const tp = e.tp != null && g.players[e.tp] ? g.players[e.tp] : null;
+    const from = fp ? `${fp.name}${e.fn ? '「' + e.fn + '」' : ''}` : '';
+    const to = tp ? `${tp.name}${e.kind === 'base' ? ' 基地' : (e.tn ? '「' + e.tn + '」' : '')}` : (e.tn || '');
+    return from ? `${from}对 ${to}造成 ${e.n} 点伤害` : `${e.fn || '余波'}：${to}受到 ${e.n} 点伤害`;
+  }
+
   // 基地受伤。minDmg：随从自杀式攻击至少造成的伤害，防止对局僵死
-  function damageBase(g, target, dmg, sourcePlayer, note, minDmg) {
+  // sourceName：造成伤害的随从 / 法术 / 效果名（有则写进日志与明细）
+  function damageBase(g, target, dmg, sourcePlayer, note, minDmg, sourceName) {
     if (!target.alive) return 0;   // 已出局的基地不再吃伤害，避免出现负生命
     let d = dmg;
     if (d < 0) d = 0;
     if (minDmg && d < minDmg) d = minDmg;
     target.hp -= d;
     if (target.hp <= 0) target.hp = 0;
-    log(g, `${target.name} 基地 -${d}${note.length ? '（' + note.join('，') + '）' : ''}`);
+    const tpid = g.players.indexOf(target);
+    noteDamage(g, { fp: sourcePlayer ? sourcePlayer.id : null, fn: sourceName || null, tp: tpid, kind: 'base', n: d });
+    const from = sourcePlayer
+      ? `${sourcePlayer.name}${sourceName ? '「' + sourceName + '」' : ''} 对 `
+      : (sourceName ? `${sourceName}：` : '');
+    const tail = note.length ? `（${note.join('，')}）` : '';
+    log(g, `${from}${target.name} 基地造成 ${d} 点伤害${tail}`);
     if (target.hp <= 0) {
       target.alive = false; target.hp = 0;
       log(g, `<b style="color:#e74c3c">${target.name} 的基地被摧毁！</b>`);
@@ -1043,7 +1065,11 @@ window.Engine = (function () {
     if (dmg <= 0) return;
     defender.hp -= dmg;
     if (defender._enrageNow > 0) { defender._atkNow += defender._enrageNow; }
-    log(g, `「${attacker.name}」→「${defender.name}」造成 ${dmg} 伤害`);
+    const fp = attacker._owner, tp = defender._owner;
+    noteDamage(g, { fp, fn: attacker.name, tp, tn: defender.name, kind: 'unit', n: dmg });
+    const from = fp != null && g.players[fp] ? `${g.players[fp].name}「${attacker.name}」` : `「${attacker.name}」`;
+    const to = tp != null && g.players[tp] ? `${g.players[tp].name}「${defender.name}」` : `「${defender.name}」`;
+    log(g, `${from} 对 ${to} 造成 ${dmg} 点伤害`);
   }
 
   function checkDeath(g, m, owner, ctx) {
@@ -1058,18 +1084,23 @@ window.Engine = (function () {
     for (const f of m.fx) {
       if (f.trigger !== 'deathrattle') continue;
       if (f.op === 'siege') {
-        const others = ctx.fieldPlayers.filter(x => x !== owner);
+        // owner 是玩家对象，这里要按 player id 排除自己，否则亡语灼烧会误伤己方基地
+        const others = ctx.fieldPlayers.filter(x => x !== owner.id);
         others.forEach(tid => {
           const note = [];
-          damageBase(g, g.players[tid], f.n, owner, note);
+          damageBase(g, g.players[tid], f.n, owner, note, 0, `${m.name}（亡语）`);
         });
       } else if (f.op === 'heal') healBase(owner, f.n);
       else if (f.op === 'gold') owner.gold += f.n;
       else if (f.op === 'dmg') {
-        const others = ctx.fieldPlayers.filter(x => x !== owner);
+        const others = ctx.fieldPlayers.filter(x => x !== owner.id);
         others.forEach(tid => {
           const om = ctx.units[tid];
-          if (om && om.hp > 0) { om.hp -= f.n; log(g, `亡语：「${m.name}」对「${om.name}」造成 ${f.n} 伤害`); }
+          if (om && om.hp > 0) {
+            om.hp -= f.n;
+            noteDamage(g, { fp: owner.id, fn: `${m.name}（亡语）`, tp: tid, tn: om.name, kind: 'unit', n: f.n });
+            log(g, `${owner.name}「${m.name}」亡语 对 ${g.players[tid].name}「${om.name}」造成 ${f.n} 点伤害`);
+          }
         });
       }
     }
@@ -1105,10 +1136,14 @@ window.Engine = (function () {
     if (f.op === 'dmg') {
       ctx.fieldPlayers.filter(x => x !== owner.id).forEach(tid => {
         const om = ctx.units[tid];
-        if (om && om.hp > 0) { om.hp -= f.n; log(g, `「${m.name}」对「${om.name}」造成 ${f.n} 伤害`); }
+        if (om && om.hp > 0) {
+          om.hp -= f.n;
+          noteDamage(g, { fp: owner.id, fn: m.name, tp: tid, tn: om.name, kind: 'unit', n: f.n });
+          log(g, `${owner.name}「${m.name}」战吼 对 ${g.players[tid].name}「${om.name}」造成 ${f.n} 点伤害`);
+        }
       });
     } else if (f.op === 'siege') {
-      ctx.fieldPlayers.filter(x => x !== owner.id).forEach(tid => damageBase(g, g.players[tid], f.n, owner, []));
+      ctx.fieldPlayers.filter(x => x !== owner.id).forEach(tid => damageBase(g, g.players[tid], f.n, owner, [], 0, m.name));
     } else if (f.op === 'heal') { healBase(owner, f.n); log(g, `「${m.name}」为基地 +${f.n}`); }
     else if (f.op === 'gold') { owner.gold += f.n; }
     else if (f.op === 'atk' || f.op === 'hp') {
@@ -1200,8 +1235,15 @@ window.Engine = (function () {
         continue;
       }
       switch (f.op) {
-        case 'dmg': enemies.forEach(tid => { const om = ctx.units[tid]; if (om && om.hp > 0) { om.hp -= f.n; log(g, `法术「${sp.name}」对「${om.name}」造成 ${f.n} 伤害`); } }); break;
-        case 'siege': enemies.forEach(tid => damageBase(g, g.players[tid], f.n, owner, [])); break;
+        case 'dmg': enemies.forEach(tid => {
+          const om = ctx.units[tid];
+          if (om && om.hp > 0) {
+            om.hp -= f.n;
+            noteDamage(g, { fp: owner.id, fn: `法术·${sp.name}`, tp: tid, tn: om.name, kind: 'unit', n: f.n });
+            log(g, `${owner.name} 的法术「${sp.name}」对 ${g.players[tid].name}「${om.name}」造成 ${f.n} 点伤害`);
+          }
+        }); break;
+        case 'siege': enemies.forEach(tid => damageBase(g, g.players[tid], f.n, owner, [], 0, `法术·${sp.name}`)); break;
         case 'heal': healBase(owner, f.n); log(g, `法术「${sp.name}」为基地 +${f.n}`); break;
         case 'gold': owner.gold += f.n; break;
         case 'draw': for (let i = 0; i < f.n; i++) { const c = rollCard(g, owner, 'any'); if (c) pushCard(owner, c); } break;
@@ -1238,8 +1280,9 @@ window.Engine = (function () {
       // 场上不足 2 名存活参与者：没有对手，本小回合不结算（下一小回合会重排战场）
       if (ctx.fieldPlayers.length < 2) {
         log(g, `战场 ${f.id}：无对手，本小回合不结算`);
-        return { field: f.id, winner: null, dmg: 0, units: {} };
+        return { field: f.id, winner: null, dmg: 0, hits: [], events: [], units: {} };
       }
+      g._dmgEvents = [];   // 开启本场伤害明细收集（法术 / 战吼 / 亡语 / 对打 / 基地）
       // 装配单位
       for (const pid of ctx.fieldPlayers) {
         const p = g.players[pid];
@@ -1327,7 +1370,7 @@ window.Engine = (function () {
         targets.forEach(tid => {
           const tp = g.players[tid];
           const note = [];
-          const dealt = damageBase(g, tp, dmg, wp, note, 1);
+          const dealt = damageBase(g, tp, dmg, wp, note, 1, wm.name);
           res.dmg += dealt;
           res.hits.push({ pid: tid, dmg: dealt });
         });
@@ -1338,10 +1381,10 @@ window.Engine = (function () {
         // 从决胜期起，平局的战场所有参战玩家基地各受 1 点伤害（空场也算），保证对局一定收束。
         if (d.round >= g.cfg.suddenFrom) {
           const aliveInField = ctx.fieldPlayers.filter(pid => g.players[pid].alive);
-          aliveInField.forEach(pid => damageBase(g, g.players[pid], 1, null, []));
+          aliveInField.forEach(pid => damageBase(g, g.players[pid], 1, null, [], 0, '决胜期余波'));
           res.dmg = 1;
           res.hits = aliveInField.map(pid => ({ pid, dmg: 1 }));
-          log(g, `战场 ${f.id}：平局；决胜期余波，${aliveInField.map(pid => g.players[pid].name).join('、')} 基地各 -1`);
+          log(g, `战场 ${f.id}：平局；${aliveInField.map(pid => g.players[pid].name).join('、')} 基地受到决胜期余波各 1 点伤害`);
         } else {
           log(g, `战场 ${f.id}：平局，无人攻击基地`);
         }
@@ -1356,6 +1399,8 @@ window.Engine = (function () {
         applyEquipDurability(g, pid, m);
         delete m._atkNow; delete m._enrageNow; delete m._owner;
       }
+    res.events = g._dmgEvents || [];
+    delete g._dmgEvents;
     return res;
   }
 
@@ -1481,31 +1526,20 @@ window.Engine = (function () {
     });
   }
 
-  // 把一次战场结算显示成一句话：
-  //  单人战场：玩家1 胜，基地 -3
-  //  混战多目标：玩家1 胜，玩家2、玩家3 基地各 -2（胜者攻击力 2 分别打向每个对手，不是合计 4）
-  //  决胜期平局余波：平局，玩家1、玩家2 基地各 -1
+  // 战场结算标题（结果徽标用）：只写谁赢 / 平局，具体伤害由 fieldDamageLines 逐条列出
   function fieldResultText(g, res) {
     if (!res) return '';
-    const hits = res.hits || [];
-    if (res.winner == null) {
-      if (res.dmg > 0) {
-        const names = hits.length ? hits.map(h => g.players[h.pid].name).join('、') : ('双方');
-        return `平局，${names} 基地各 -${res.dmg}`;
-      }
-      return '平局';
-    }
-    const w = g.players[res.winner].name;
-    if (hits.length <= 1) return `${w} 胜，基地 -${res.dmg}`;
-    const same = hits.every(h => h.dmg === hits[0].dmg);
-    return same
-      ? `${w} 胜，${hits.map(h => g.players[h.pid].name).join('、')} 基地各 -${hits[0].dmg}`
-      : `${w} 胜，` + hits.map(h => `${g.players[h.pid].name} 基地 -${h.dmg}`).join('、');
+    if (res.winner == null) return res.dmg > 0 ? '平局 · 决胜期余波' : '平局';
+    return `${g.players[res.winner].name} 胜`;
+  }
+  // 结算明细：逐条列出「谁对谁造成了多少伤害」（随从对打、法术、战吼、亡语、攻击基地、余波）
+  function fieldDamageLines(g, res) {
+    return ((res && res.events) || []).map(e => eventDmgText(g, e));
   }
 
   return {
     RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
-    fieldResultText,
+    fieldResultText, fieldDamageLines,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
