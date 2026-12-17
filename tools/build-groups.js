@@ -266,7 +266,7 @@ for (const f of files) {
       Object.entries(optRep).forEach(([fac, v]) => { evRep[fac] = Math.max(evRep[fac] || 0, v); });
 
       const hiddenCostGold = hidden ? hidden.cost.filter(x => x.t === 'gold' && x.n < 0).reduce((s, x) => s + x.n, 0) : 0;
-      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p, hiddenCostGold, need, closed, hidden });
+      const fixed = fixedFx({ okFx: ok, failFx: fail, p: o.p, hiddenCostGold, need, closed, hidden, risk: o.risk });
       opts.push({
         k: K, label: o.label, risk: o.risk, p: o.p,
         ok: o.ok || '', fail: o.fail || '', set: o.set || '', long: o.long,
@@ -365,12 +365,13 @@ function fixedFx(o) {
     : (o.hidden && Array.isArray(o.hidden.cost) ? o.hidden.cost.filter(x => x.t === 'gold' && x.n < 0).reduce((s, x) => s + x.n, 0) : 0);
   const floor = -2 - hcg;
   let net = Math.max(floor, gold);
-  // 金币奖励封顶 +4：有联动的选项（需要前置条件 need / 被条件关闭 closed / 带隐藏奖励 hidden）给 +4；
-  // 其余普通选项压到 +1 或 +2（原本 ≥2 的统一下调到 +2）。
+  // 金币奖励封顶 +4，按选项难度（稳 / 中 / 险 / 赌）分档：
+  //   普通选项：稳 +1、中 +2、险 +3、赌 +4；
+  //   联动选项（need / closed / hidden）：在难度档基础上 +1 档，封顶 +4（稳 +2、中 +3、险/赌 +4）。
   if (net > 0) {
     const linked = !!(o.need || o.closed || o.hidden);
-    if (linked) net = 4;
-    else if (net >= 2) net = 2;
+    const baseTier = ({ '稳': 1, '中': 2, '险': 3, '赌': 4 })[o.risk] || 1;
+    net = Math.min(4, baseTier + (linked ? 1 : 0));
   }
   return net ? [{ t: 'gold', n: net }, ...rest] : rest;
 }
