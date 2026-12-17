@@ -14,9 +14,10 @@ services:
     command: ["node", "server/server.js", "8377"]
     environment:
       PORT: "8377"
+      # 多房间存档目录（每房间一个 <房间码>.json）
+      ROOMS_DIR: /data/rooms
+      # 旧单房间存档迁移源（首次启动自动迁入 /data/rooms）
       ROOM_FILE: /data/room.json
-      CUSTOM_GROUPS_FILE: /data/custom-groups.json
-      CUSTOM_CARDS_FILE: /data/custom-cards.json
       # 公网部署：打开主持台需要输入此密码（改完 docker compose up -d --force-recreate 生效）
       HOST_PASS: "CHANGE_ME"
       # 联机大厅给主持台展示的公网入口地址（带端口）

@@ -22,3 +22,5 @@ web/assets/cards/*.jpg
 web/assets/cards/*.webp
 server/custom-groups.json
 server/custom-cards.json
+
+server/rooms/

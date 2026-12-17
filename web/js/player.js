@@ -42,7 +42,9 @@
   // 逐场揭晓节奏（和主持台一致）
   let revealStep = 0, revealTimer = null, revealKey = '';
 
-  const TOKEN_KEY = 'wowtribes.playerToken';
+  let ROOM_ID = String(window.PLAYER_ROOM_ID || '').toUpperCase() || '';
+  let ROOM_CODE = ROOM_ID;
+  function tokenKey() { return 'wowtribes.room.' + ROOM_ID + '.playerToken'; }
   const cardHTML = (c, o) => window.CardView.cardHTML(c, Object.assign({ game: G }, o || {}));
 
   function act(type, args) {
@@ -83,27 +85,30 @@
   <p class="dim">输入名字和房间码，加入主持台开的房间</p>
   <div class="joinform">
     <input id="jName" placeholder="你的名字" maxlength="16" autocomplete="off">
-    <input id="jCode" placeholder="房间码（主持台屏幕上那串，必填）" maxlength="8" autocomplete="off">
+    <input id="jCode" placeholder="房间码（6 位，必填）" maxlength="8" autocomplete="off" value="${esc(ROOM_ID || '')}">
     <button class="btn primary big" id="jBtn">加入房间</button>
   </div>
   <div id="jMsg" class="dim"></div>
 </div>`;
     const go = async () => {
       const name = $('#jName').value.trim();
-      const code = $('#jCode').value.trim();
+      const code = ($('#jCode').value || '').trim().toUpperCase();
       if (!name) return ($('#jMsg').textContent = '先填名字');
       if (!code) return ($('#jMsg').textContent = '房间码也要填，问一下主持人');
       $('#jMsg').textContent = '连接中…';
       try {
-        const r = await fetch('/api/join', {
+        const r = await fetch('/api/rooms/' + encodeURIComponent(code) + '/join', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, code }),
         }).then(x => x.json());
         if (!r.ok) return ($('#jMsg').textContent = r.msg || '加入失败');
-        try { localStorage.setItem(TOKEN_KEY, r.token); } catch (e) { }
+        ROOM_ID = r.roomId || code; ROOM_CODE = r.code || ROOM_ID;
+        try { localStorage.setItem(tokenKey(), r.token); } catch (e) { }
+        if (window.RoomStore) RoomStore.setRoomMeta(ROOM_ID, { code: ROOM_CODE, name, role: 'player' });
+        history.replaceState(null, '', '#play=' + ROOM_ID);
         connect(r.token);
       } catch (e) {
-        $('#jMsg').textContent = '连不上服务器，确认地址没打错、主机开着服务器';
+        $('#jMsg').textContent = '连不上服务器，确认地址没打错、服务器开着';
       }
     };
     $('#jBtn').onclick = go;
@@ -581,9 +586,10 @@
   }
 
   function connect(token) {
-    Net.connect(token, {
+    Net.connect(ROOM_ID, token, {
       onState: s => {
         if (!s || !s.you || s.you.role !== 'player') { return; }
+        if (s.roomId) { ROOM_ID = s.roomId; ROOM_CODE = s.code || ROOM_CODE; }
         if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
         if (window.CardDSL && Array.isArray(s.customCards)) CardDSL.installCustom(window.CARDS, s.customCards);
         S = s;
@@ -593,20 +599,38 @@
         render();
       },
       onStatus: ok => { ONLINE = ok; renderTop(); },
+      onNotice: n => {
+        if (!n) return;
+        if (n.type === 'roomClosed' || n.type === 'kicked') {
+          toast(n.msg || '房间已关闭');
+          try { localStorage.removeItem(tokenKey()); } catch (e) { }
+          setTimeout(() => { location.hash = 'gate'; location.reload(); }, 900);
+        }
+      },
     });
+  }
+
+  async function leaveRoom() {
+    if (!S) { location.hash = 'gate'; location.reload(); return; }
+    if (!confirm('离开这个房间？大厅离开会释放席位，对局中离开席位会转为托管。')) return;
+    try { await Net.leave(); } catch (e) { }
+    try { localStorage.removeItem(tokenKey()); } catch (e) { }
+    location.hash = 'gate'; location.reload();
   }
 
   async function init() {
     window.CardView.indexCards();
     E.applyOverrides();
     const lg = $('#btnPGate');
-    if (lg) lg.onclick = () => { location.hash = 'gate'; location.reload(); };
+    if (lg) lg.onclick = leaveRoom;
+    if (!ROOM_ID) { render(); return; }
     let token = null;
-    try { token = localStorage.getItem(TOKEN_KEY); } catch (e) { }
+    try { token = localStorage.getItem(tokenKey()); } catch (e) { }
     if (token) {
-      const st = await Net.get('/api/state');
+      let st = null;
+      try { st = await fetch('/api/rooms/' + encodeURIComponent(ROOM_ID) + '/state?token=' + encodeURIComponent(token)).then(x => x.json()); } catch (e) { }
       if (st && st.you && st.you.role === 'player') { connect(token); return; }
-      try { localStorage.removeItem(TOKEN_KEY); } catch (e) { }
+      try { localStorage.removeItem(tokenKey()); } catch (e) { }
     }
     render();
   }

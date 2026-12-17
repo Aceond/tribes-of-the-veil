@@ -1,19 +1,17 @@
-/* 种族纷争 · 统一入口
+/* 种族纷争 · 统一入口（房间制）
  *
- * 一个 index.html 同时覆盖三种用法：
- *   双击打开（file://）          → 离线单机主持台，不联网
- *   主机开了服务器，从它地址打开  → 入口选择页：我是主持人 / 我是玩家
- *   主机没开服务器（http 静态）  → 回落离线单机
- *
- * 也可用 URL 直接指定角色，省掉入口页：
- *   index.html#host     主持台
- *   index.html#play     玩家端
- *   index.html#offline  强制离线单机
+ * 一个 index.html 同时覆盖：
+ *   双击打开（file://）          → 离线单机主持台
+ *   连上服务器                   → 入口页：创建房间 / 加入房间 / 继续我的房间 / 离线单机
+ *   #host=CODE  / #play=CODE     → 直接进入对应房间的主持台 / 玩家端
+ *   #host / #play                → 打开入口页（若本地有房间令牌可直接进入）
+ *   #offline                     → 强制离线单机
  */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
   const SHELLS = ['gate', 'shellHost', 'shellPlay'];
+  const PREFIX = 'wowtribes.room.';
 
   function show(id) { SHELLS.forEach(k => { const el = $('#' + k); if (el) el.hidden = k !== id; }); }
 
@@ -26,53 +24,86 @@
       document.head.appendChild(s);
     });
   }
-
   function loadCSS(href) {
     const l = document.createElement('link');
-    l.rel = 'stylesheet';
-    l.href = href;
+    l.rel = 'stylesheet'; l.href = href;
     document.head.appendChild(l);
   }
 
-  // 探测本机/服务器是否在跑。file:// 一定探测不到，直接短路，省掉一次失败请求。
+  function roomMeta(rid) {
+    try { return JSON.parse(localStorage.getItem(PREFIX + rid + '.meta') || 'null'); } catch (e) { return null; }
+  }
+  function setRoomMeta(rid, meta) {
+    try { localStorage.setItem(PREFIX + rid + '.meta', JSON.stringify(Object.assign({ ts: Date.now() }, meta || {}))); } catch (e) { }
+  }
+  function getRoomToken(rid, role) {
+    try { return localStorage.getItem(PREFIX + rid + '.' + (role === 'host' ? 'hostToken' : 'playerToken')) || ''; } catch (e) { return ''; }
+  }
+  function savedRooms() {
+    const seen = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(PREFIX)) continue;
+        const m = k.slice(PREFIX.length).match(/^([0-9A-Za-z]+)\.(hostToken|playerToken)$/);
+        if (!m) continue;
+        const rid = m[1].toUpperCase();
+        if (!seen[rid]) seen[rid] = { rid, roles: [] };
+        if (!seen[rid].roles.includes(m[2])) seen[rid].roles.push(m[2]);
+      }
+    } catch (e) { }
+    return Object.keys(seen).map(rid => {
+      const info = seen[rid];
+      const meta = roomMeta(rid) || {};
+      return { rid, roles: info.roles, name: meta.name || '', code: meta.code || rid, ts: meta.ts || 0 };
+    }).sort((a, b) => b.ts - a.ts);
+  }
+  function forgetRoom(rid) {
+    try {
+      localStorage.removeItem(PREFIX + rid + '.hostToken');
+      localStorage.removeItem(PREFIX + rid + '.playerToken');
+      localStorage.removeItem(PREFIX + rid + '.meta');
+    } catch (e) { }
+  }
+  window.RoomStore = { roomMeta, setRoomMeta, getRoomToken, savedRooms, forgetRoom };
+
   async function probe() {
     if (location.protocol === 'file:') return null;
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), 2500) : null;
     try {
-      const r = await fetch('/api/info', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      const r = await fetch('/api/meta', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
       const j = await r.json();
-      return j && j.code ? j : null;
-    } catch (e) {
-      return null;
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+      return j && j.ok ? j : null;
+    } catch (e) { return null; }
+    finally { if (timer) clearTimeout(timer); }
   }
 
-  function wantedRole() {
-    const h = (location.hash || '').replace(/^#/, '').toLowerCase();
-    if (h === 'host' || h === 'play' || h === 'offline' || h === 'gate') return h;
-    const q = new URLSearchParams(location.search).get('role');
-    return q === 'host' || q === 'play' || q === 'offline' || q === 'gate' ? q : null;
+  function route() {
+    const raw = (location.hash || '').replace(/^#/, '');
+    if (!raw) return { role: null, rid: null };
+    const [r, v] = raw.split('=');
+    const role = (r || '').toLowerCase();
+    if (!['host', 'play', 'offline', 'gate', 'join'].includes(role)) return { role: null, rid: null };
+    return { role, rid: v ? decodeURIComponent(v).trim().toUpperCase() : null };
   }
 
-  // ───────── 三条启动路径 ─────────
-  async function startHost(remote) {
+  async function startHost(remote, rid) {
     show('shellHost');
     document.body.classList.remove('play');
     window.UI_REMOTE = !!remote;
-    $('#btnMask').hidden = !remote;
-    $('#btnGate').hidden = !remote;
-    $('#btnReset').textContent = remote ? '回大厅' : '重开';
+    window.UI_ROOM_ID = rid || null;
+    const bm = $('#btnMask'); if (bm) bm.hidden = !remote;
+    const bg = $('#btnGate'); if (bg) { bg.hidden = false; bg.textContent = remote ? '⇄ 回首页' : '⇄ 切换'; bg.title = remote ? '回到首页（房间不会关闭）' : '回到入口选择'; }
     if (!remote) $('#phaseLabel').textContent = '离线单机';
     await loadScript('js/ui.js');
     window.UI.init();
   }
 
-  async function startPlay() {
+  async function startPlay(rid) {
     show('shellPlay');
     document.body.classList.add('play');
+    window.PLAYER_ROOM_ID = rid || null;
     loadCSS('css/play.css');
     await loadScript('js/player.js');
     window.Player.init();
@@ -81,14 +112,80 @@
   function renderGate(info) {
     show('gate');
     const sub = $('#gateSub');
-    const extra = [];
-    if (info.inLobby) extra.push('主持台还没开局，可以直接加入');
-    else extra.push('对局已经开始，新玩家进不来');
-    if (info.seats && info.seats.length) extra.push(`座位 ${info.seats.length}/4`);
-    sub.textContent = '已连上服务器 · ' + extra.join(' · ');
-    $('#gateHost').onclick = () => { location.hash = 'host'; startHost(true); };
-    $('#gatePlay').onclick = () => { location.hash = 'play'; startPlay(); };
-    $('#gateOffline').onclick = () => { location.hash = 'offline'; startHost(false); };
+    sub.textContent = '服务器在线' + (info && info.rooms != null ? ` · 已有 ${info.rooms} 个房间` : '') + ' · 创建或加入一个房间';
+    const msg = $('#gateMsg');
+    const setMsg = s => { if (msg) msg.textContent = s || ''; };
+
+    // 继续我的房间（只列本机保存过令牌的房间）
+    const rooms = savedRooms();
+    const box = $('#gateRooms');
+    if (box) {
+      if (!rooms.length) box.innerHTML = '';
+      else {
+        box.innerHTML = `<h3 class="gate-h3">继续我的房间</h3><div class="gate-roomlist">${rooms.map(r => `
+          <div class="gate-roomrow">
+            <span>房间 <b>${r.rid}</b>${r.name ? ' · ' + r.name : ''}</span>
+            ${r.roles.includes('hostToken') ? `<button class="btn sm primary" data-continue="host" data-rid="${r.rid}">主持台</button>` : ''}
+            ${r.roles.includes('playerToken') ? `<button class="btn sm" data-continue="player" data-rid="${r.rid}">玩家端</button>` : ''}
+            <button class="btn sm danger" data-forget="${r.rid}" title="只清除本机记录，不关闭服务器房间">移除</button>
+          </div>`).join('')}</div>`;
+        box.querySelectorAll('[data-continue]').forEach(b => b.onclick = () => {
+          const rid = b.dataset.rid;
+          if (b.dataset.continue === 'host') { location.hash = 'host=' + rid; startHost(true, rid); }
+          else { location.hash = 'play=' + rid; startPlay(rid); }
+        });
+        box.querySelectorAll('[data-forget]').forEach(b => b.onclick = () => {
+          if (!confirm('清除本机保存的这个房间令牌？')) return;
+          forgetRoom(b.dataset.forget); renderGate(info);
+        });
+      }
+    }
+
+    const createBtn = $('#gateCreate');
+    if (createBtn) createBtn.onclick = async () => {
+      const name = ($('#gateHostName').value || '').trim();
+      if (!name) return setMsg('先填你的名字');
+      setMsg('创建中…');
+      try {
+        const r = await fetch('/api/rooms', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hostName: name, joinAsPlayer: true }),
+        }).then(x => x.json());
+        if (!r.ok) return setMsg(r.msg || '创建失败');
+        const rid = r.roomId;
+        try { localStorage.setItem(PREFIX + rid + '.hostToken', r.hostToken); } catch (e) { }
+        if (r.playerToken) { try { localStorage.setItem(PREFIX + rid + '.playerToken', r.playerToken); } catch (e) { } }
+        setRoomMeta(rid, { code: r.code, name, role: 'host' });
+        location.hash = 'host=' + rid;
+        startHost(true, rid);
+      } catch (e) { setMsg('连不上服务器'); }
+    };
+    const joinBtn = $('#gateJoin');
+    if (joinBtn) joinBtn.onclick = async () => {
+      const code = ($('#gateJoinCode').value || '').trim().toUpperCase();
+      const name = ($('#gateJoinName').value || '').trim();
+      if (!code) return setMsg('填一下 6 位房间码');
+      if (!name) return setMsg('填一下你的名字');
+      setMsg('加入中…');
+      try {
+        const r = await fetch('/api/rooms/' + encodeURIComponent(code) + '/join', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, code }),
+        }).then(x => x.json());
+        if (!r.ok) return setMsg(r.msg || '加入失败');
+        const rid = r.roomId || code;
+        try { localStorage.setItem(PREFIX + rid + '.playerToken', r.token); } catch (e) { }
+        setRoomMeta(rid, { code: r.code || rid, name, role: 'player' });
+        location.hash = 'play=' + rid;
+        startPlay(rid);
+      } catch (e) { setMsg('连不上服务器'); }
+    };
+    const goJoin = () => joinBtn && joinBtn.click();
+    const gc = $('#gateJoinCode'); if (gc) gc.onkeydown = e => { if (e.key === 'Enter') goJoin(); };
+    const gn = $('#gateJoinName'); if (gn) gn.onkeydown = e => { if (e.key === 'Enter') goJoin(); };
+    const gh = $('#gateHostName'); if (gh) gh.onkeydown = e => { if (e.key === 'Enter') createBtn && createBtn.click(); };
+    const off = $('#gateOffline');
+    if (off) off.onclick = () => { location.hash = 'offline'; startHost(false); };
   }
 
   function fatal(e) {
@@ -98,39 +195,32 @@
   }
 
   async function main() {
-    const role = wantedRole();
+    const { role, rid } = route();
     const info = await probe();
 
-    // 明确要求离线，或者压根没有服务器
     if (role === 'offline' || !info) {
-      if (role === 'host' || role === 'play') {
-        // 指定了联机角色但连不上：老实说一声，别让人以为进了房间
+      if ((role === 'host' || role === 'play') && !info) {
         show('gate');
-        $('#gateSub').textContent = '连不上服务器（需要先在主机上启动 server/start.bat）';
-        $('#gateHost').hidden = true;
-        $('#gatePlay').hidden = true;
-        $('#gateOffline').textContent = '改用本机离线单机版';
-        $('#gateOffline').onclick = () => { location.hash = 'offline'; startHost(false); };
+        $('#gateSub').textContent = '连不上服务器（需要先启动 server/server.js）';
+        const mainEl = $('#gateMain'); if (mainEl) mainEl.hidden = true;
+        const off = $('#gateOffline');
+        if (off) { off.hidden = false; off.textContent = '改用本机离线单机版'; off.onclick = () => { location.hash = 'offline'; startHost(false); }; }
         return;
       }
       await startHost(false);
       return;
     }
 
-    // 服务器在跑
-    if (role === 'gate') return renderGate(info);
-    if (role === 'host') return startHost(true);
-    if (role === 'play') return startPlay();
+    if (role === 'host' && rid) return startHost(true, rid);
+    if (role === 'play' && rid) return startPlay(rid);
 
-    // 没指定角色：先问一句
-    // 已经在这个浏览器加入过房间 / 当过主持台，就直接续上，不重复问
-    try {
-      const pt = localStorage.getItem('wowtribes.playerToken');
-      const ht = localStorage.getItem('wowtribes.hostToken');
-      if (pt) return startPlay();
-      if (ht) return startHost(true);
-    } catch (e) { /* 隐私模式下读不到，正常走入口页 */ }
     renderGate(info);
+    const raw = (location.hash || '').replace(/^#/, '');
+    const m = raw.match(/^join=(.+)$/i);
+    if (m) {
+      const el = $('#gateJoinCode');
+      if (el) el.value = decodeURIComponent(m[1]).trim().toUpperCase();
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => main().catch(fatal));

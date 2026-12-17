@@ -14,15 +14,24 @@
     <div class="gatelogo">⚔</div>
     <h1>种族纷争</h1>
     <p class="dim" id="gateSub">连接中…</p>
-    <div class="gatebtns">
-      <button class="btn primary big" id="gateHost">
-        <b>我是主持人</b>
-        <small>主持台 · 看全量信息 · 控制流程</small>
-      </button>
-      <button class="btn big" id="gatePlay">
-        <b>我是玩家</b>
-        <small>加入房间 · 只看得到自己的牌</small>
-      </button>
+    <div id="gateMain">
+      <div class="gatecards">
+        <div class="gatecard">
+          <h3>创建房间</h3>
+          <input id="gateHostName" placeholder="你的名字（也是主持台）" maxlength="16" autocomplete="off">
+          <button class="btn primary big" id="gateCreate">创建并进入主持台</button>
+          <small>创建即占一个席位；生成房间码发给朋友加入</small>
+        </div>
+        <div class="gatecard">
+          <h3>加入房间</h3>
+          <input id="gateJoinCode" placeholder="6 位房间码" maxlength="8" autocomplete="off">
+          <input id="gateJoinName" placeholder="你的名字" maxlength="16" autocomplete="off">
+          <button class="btn primary big" id="gateJoin">加入房间</button>
+          <small>向主持人要房间码，输入名字即可参战</small>
+        </div>
+      </div>
+      <div id="gateRooms"></div>
+      <div id="gateMsg" class="dim"></div>
     </div>
     <button class="btn ghost sm" id="gateOffline">不联机，用本机离线单机版</button>
   </div>

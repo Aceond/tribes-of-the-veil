@@ -520,3 +520,21 @@ small{color:var(--dim);font-weight:400}
 .cds-line{font-size:11.5px;color:#cfd5e3;line-height:1.55;word-break:break-word}
 .cds-line b{color:#fff}
 .cds-line.cds-text{color:#b8c0d0}
+
+/* ── 入口页房间创建/加入 ── */
+.gate{overflow:auto}
+.gate .gatebox{max-width:720px}
+.gatecards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.gatecard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:9px;text-align:left}
+.gatecard h3{margin:0;font-size:15px}
+.gatecard input{background:#12151d;border:1px solid var(--line);border-radius:7px;color:var(--txt);padding:8px 10px;font:inherit;width:100%}
+.gatecard input:focus{outline:none;border-color:var(--gold)}
+.gatecard small{color:var(--dim);font-size:11px;line-height:1.4}
+.gatecard .btn{text-align:center;display:block}
+.gate-h3{margin:12px 0 6px;font-size:13px;color:var(--dim);text-align:left}
+.gate-roomlist{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;text-align:left}
+.gate-roomrow{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;flex-wrap:wrap}
+.gate-roomrow b{color:var(--gold);letter-spacing:1px}
+.gate-roomrow .btn{margin-left:0}
+#gateMsg{min-height:18px;margin:4px 0 10px}
+@media(max-width:640px){.gatecards{grid-template-columns:1fr}}

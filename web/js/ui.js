@@ -65,6 +65,7 @@
 
   // ───────── 联机 ─────────
   let REMOTE = false;
+  let ROOM_ID = String(window.UI_ROOM_ID || '').toUpperCase() || null;
   let ROOM = null;        // 服务器下发的房间视图（座位 / 房间码 / 规则）
   let ONLINE = true;      // 与服务器的连接状态
 
@@ -126,7 +127,7 @@
           const race = (window.RACES || []).find(r => r.id === s.race);
           return `<div class="pcard">
   <div class="phead"><b>${esc(s.name)}</b><span class="prace" style="background:${race ? race.color : '#444'}">${race ? race.name : '未选族'}</span></div>
-  <div class="pstats"><span>${s.online ? '● 在线' : s.claimed ? '○ 离线' : '无设备（主持台代操作）'}</span></div>
+  <div class="pstats"><span>${s.controller === 'server' ? '🤖 服务端玩家（自动）' : s.controller === 'host' ? '🎮 无设备（主持台代操作）' : (s.online ? '● 在线' : '○ 离线')}</span></div>
 </div>`;
         }).join('') || '<div class="dim">还没有人加入</div>';
       } else {
@@ -216,7 +217,7 @@
     const seats = (ROOM && ROOM.seats) || [];
     const races = (window.RACES || []).filter(r => r.id !== 'neutral' && r.playable !== false);
     const cfg = (ROOM && ROOM.cfg) || {};
-    const path = location.pathname.replace(/[^/]*$/, '') + 'index.html#play';
+    const path = location.pathname.replace(/[^/]*$/, '') + 'index.html#play=' + encodeURIComponent(ROOM ? ROOM.code : '');
     // 有公网地址时只展示公网入口，不把容器内网 / localhost 这种别人打不开的地址露出来
     const pubUrl = ROOM && ROOM.publicUrl ? ROOM.publicUrl.replace(/\/$/, '') + path : '';
     const lans = pubUrl ? [] : ((ROOM && ROOM.lanUrls && ROOM.lanUrls.length) ? ROOM.lanUrls : [location.origin]);
@@ -235,12 +236,16 @@
   <h3>座位（${seats.length}/4）</h3>
   <div class="seats">
     ${seats.map(s => `<div class="seatrow">
-      <span class="sname">${esc(s.name)}<i class="${s.online ? 'on' : s.claimed ? 'off' : 'ghost'}">${s.online ? '在线' : s.claimed ? '离线' : '无设备'}</i></span>
+      <span class="sname">${s.controller === 'server' ? '🤖 ' : s.controller === 'host' ? '🎮 ' : ''}${esc(s.name)}<i class="${s.controller === 'server' ? 'on' : s.online ? 'on' : s.claimed ? 'off' : 'ghost'}">${s.controller === 'server' ? '服务端玩家' : s.online ? '在线' : s.claimed ? '离线' : '无设备'}</i></span>
       <span class="srace">${races.map(r => `<button class="racebtn sm ${s.race === r.id ? 'on' : ''}" data-seat-race="${s.pid}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}</span>
       <button class="btn sm danger" data-seat-del="${s.pid}">移除</button>
     </div>`).join('') || '<div class="dim">还没有人加入</div>'}
   </div>
-  <div class="row"><button class="btn" id="btnAddSeat">+ 加一个座位（主持台代操作）</button></div>
+  <div class="row">
+    <button class="btn" id="btnAddSeat">+ 加一个座位（主持台代操作）</button>
+    <button class="btn" id="btnAddServer" title="由服务端自动决策的玩家席位，只使用脱敏视图">🤖 + 添加服务端玩家</button>
+    <button class="btn danger" id="btnCloseRoom" style="margin-left:auto">关闭房间</button>
+  </div>
   <h3>规则参数</h3>
   ${cfgHTML(cfg)}
   <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员时先抽卡，抽到随从后再选替换目标）。</div>
@@ -262,6 +267,17 @@
       if (confirm('移除这个座位？')) act('removeSeat', { pid: +b.dataset.seatDel });
     });
     $('#btnAddSeat').onclick = () => act('addSeat', {});
+    const bs = $('#btnAddServer');
+    if (bs) bs.onclick = () => act('addSeat', { controller: 'server' });
+    const bc = $('#btnCloseRoom');
+    if (bc) bc.onclick = () => {
+      if (!confirm('关闭房间？所有玩家会被断开，房间存档删除，无法恢复。')) return;
+      act('closeRoom', {}).then(r => {
+        if (!r || !r.ok) return;
+        if (window.RoomStore && ROOM) RoomStore.forgetRoom(ROOM.code);
+        location.hash = 'gate'; location.reload();
+      });
+    };
     m.querySelectorAll('.cfg input,.cfg select').forEach(el => el.onchange = () => act('setCfg', readCfg()));
     $('#btnStart').onclick = () => act('startGame', {});
   }
@@ -1285,24 +1301,26 @@
     }
   }
 
-  // ───────── 联机启动 ─────────
+  // ───────── 联机启动（房间制） ─────────
+  function hostTokenKey() { return 'wowtribes.room.' + ROOM_ID + '.hostToken'; }
+
   async function acquireHostToken() {
-    // 服务器可能设了主持密码（公网穿透时必须设）。最多给 3 次机会。
+    if (!ROOM_ID) return null;
     for (let i = 0; i < 3; i++) {
       let pass = '';
-      try { pass = sessionStorage.getItem('wowtribes.hostPass') || ''; } catch (e) { }
+      try { pass = sessionStorage.getItem('wowtribes.room.' + ROOM_ID + '.hostPass') || ''; } catch (e) { }
       let r;
       try {
-        r = await fetch('/api/host', {
+        r = await fetch('/api/rooms/' + encodeURIComponent(ROOM_ID) + '/host', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pass }),
         }).then(x => x.json());
       } catch (e) { return null; }
       if (r && r.ok && r.token) return r.token;
       if (r && r.needPass) {
-        const p = prompt('这台主机设置了主持密码：');
+        const p = prompt('房间 ' + ROOM_ID + ' 设置了主持密码：');
         if (p === null) return null;
-        try { sessionStorage.setItem('wowtribes.hostPass', p); } catch (e) { }
+        try { sessionStorage.setItem('wowtribes.room.' + ROOM_ID + '.hostPass', p); } catch (e) { }
         continue;
       }
       return null;
@@ -1312,30 +1330,47 @@
 
   async function bootRemote() {
     REMOTE = true;
-    let token = null;
-    try { token = localStorage.getItem('wowtribes.hostToken'); } catch (e) { }
+    if (!ROOM_ID) {
+      $('#hMain').innerHTML = '<div class="panel center"><h2>没有指定房间</h2><p class="dim">请从首页创建或加入房间。</p><button class="btn primary" onclick="location.hash=\'gate\';location.reload()">回首页</button></div>';
+      return;
+    }
+    let token = '';
+    try { token = localStorage.getItem(hostTokenKey()) || ''; } catch (e) { }
+    // 先校验令牌（直接用房间接口）
     if (token) {
-      const st = await Net.get('/api/state');
-      if (!st || st.you === undefined) token = null; // 令牌失效（服务器换过房间）
+      let st = null;
+      try { st = await fetch('/api/rooms/' + encodeURIComponent(ROOM_ID) + '/state?token=' + encodeURIComponent(token)).then(x => x.json()); } catch (e) { st = null; }
+      if (!st || !st.you || st.you.role !== 'host') token = '';
     }
     if (!token) {
       token = await acquireHostToken();
       if (!token) {
-        $('#hMain').innerHTML = '<div class="panel center"><h2>进不了主持台</h2><p class="dim">密码不对，或连不上服务器。检查后刷新页面重试。</p></div>';
+        $('#hMain').innerHTML = '<div class="panel center"><h2>进不了主持台</h2><p class="dim">没有房间令牌，或主持密码不对。可回首页重新进入，或让原主持台继续。</p><button class="btn primary" onclick="location.hash=\'gate\';location.reload()">回首页</button></div>';
         return;
       }
-      try { localStorage.setItem('wowtribes.hostToken', token); } catch (e) { }
+      try { localStorage.setItem(hostTokenKey(), token); } catch (e) { }
     }
-    Net.connect(token, {
+    if (window.EventDSL) EventDSL.installCustom(window.EVENT_GROUPS, []);
+    Net.connect(ROOM_ID, token, {
       onState: s => {
+        if (!s || !s.you) return;
         ROOM = s;
-        if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
-        if (window.CardDSL && Array.isArray(s.customCards)) CardDSL.installCustom(window.CARDS, s.customCards);
+        if (s.roomId) { ROOM_ID = s.roomId; }
+        if (window.EventDSL) EventDSL.installCustom(window.EVENT_GROUPS, Array.isArray(s.customGroups) ? s.customGroups : []);
+        if (window.CardDSL) CardDSL.installCustom(window.CARDS, Array.isArray(s.customCards) ? s.customCards : []);
         G = s.game || null;
         if (G && sel.player >= G.players.length) sel.player = 0;
         render();
       },
       onStatus: ok => { ONLINE = ok; renderTop(); },
+      onNotice: n => {
+        if (!n) return;
+        if (n.type === 'roomClosed' || n.type === 'kicked') {
+          alert(n.msg || '房间已关闭');
+          if (window.RoomStore && ROOM) RoomStore.forgetRoom(ROOM.code);
+          location.hash = 'gate'; location.reload();
+        }
+      },
     });
   }
 
