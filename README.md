@@ -76,7 +76,7 @@ node tools/ui-smoke-net.js    # 联机脱敏
 1760 张：10 个种族 × (100 随从 + 30 法术 + 30 装备) + 中立 160。
 开局可选 7 个种族（兽族 / 人族 / 亡灵 / 精灵 / 娜迦 / 巨龙 / 恶魔）；巨魔、矮人、元素保留卡池与图鉴，只能通过事件奖励获取。
 
-美术尚未生成，`web/assets/cards/` 为空，卡面走占位图。生成管线见 `tools/`（待补）。
+卡图全部由 `node tools/build-card-art.js` 程序化生成 SVG 插画（每个卡牌一张，输出 `web/assets/cards/<id>.svg`，不消耗绘图积分）；全部浏览见 `web/card-art-gallery.html`，节选见 `web/card-art-preview.html`。
 
 ## 文档
 

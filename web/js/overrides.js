@@ -7,8 +7,8 @@ try {
 } catch (e) { window.CARD_OVERRIDES = {}; }
 
 window.Art = {
-  // 真实美术槽位：assets/cards/<id>.png；不存在时回落到程序化占位
-  url(card) { return 'assets/cards/' + card.id + '.png'; },
+  // 真实美术槽位：assets/cards/<id>.svg（由 tools/build-card-art.js 生成的 SVG 插画）；不存在时回落到程序化占位
+  url(card) { return 'assets/cards/' + card.id + '.svg'; },
 
   placeholder(card) {
     const race = (window.RACES || []).find(r => r.id === card.race);
