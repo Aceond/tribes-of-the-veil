@@ -1321,13 +1321,17 @@ window.Engine = (function () {
         const dmg = wm._atkNow;
         // 决胜期加成已在 prepareUnit 里加到随从攻击力上，这里不再重复
         const targets = ctx.fieldPlayers.filter(pid => pid !== winner);
+        // res.hits 记录每个对手基地实际受到的伤害（混战胜者会同时打其余所有人）；
+        // res.dmg 是这些伤害的合计（仅用于统计），界面展示按 hits 逐目标写清楚。
+        res.hits = [];
         targets.forEach(tid => {
           const tp = g.players[tid];
           const note = [];
           const dealt = damageBase(g, tp, dmg, wp, note, 1);
           res.dmg += dealt;
+          res.hits.push({ pid: tid, dmg: dealt });
         });
-        log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜，攻击基地 ${dmg}</b>`);
+        log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜，攻击 ${targets.map(tid => g.players[tid].name + ' 基地（-' + res.hits.find(h => h.pid === tid).dmg + '）').join('、')}</b>`);
         applyWin(g, wm, wp);
       } else {
         // 决胜期平局余波：残局里双方同归于尽 / 都打不死对方时，只靠攻击力递增仍可能无限平局。
@@ -1336,6 +1340,7 @@ window.Engine = (function () {
           const aliveInField = ctx.fieldPlayers.filter(pid => g.players[pid].alive);
           aliveInField.forEach(pid => damageBase(g, g.players[pid], 1, null, []));
           res.dmg = 1;
+          res.hits = aliveInField.map(pid => ({ pid, dmg: 1 }));
           log(g, `战场 ${f.id}：平局；决胜期余波，${aliveInField.map(pid => g.players[pid].name).join('、')} 基地各 -1`);
         } else {
           log(g, `战场 ${f.id}：平局，无人攻击基地`);
@@ -1476,8 +1481,31 @@ window.Engine = (function () {
     });
   }
 
+  // 把一次战场结算显示成一句话：
+  //  单人战场：玩家1 胜，基地 -3
+  //  混战多目标：玩家1 胜，玩家2、玩家3 基地各 -2（胜者攻击力 2 分别打向每个对手，不是合计 4）
+  //  决胜期平局余波：平局，玩家1、玩家2 基地各 -1
+  function fieldResultText(g, res) {
+    if (!res) return '';
+    const hits = res.hits || [];
+    if (res.winner == null) {
+      if (res.dmg > 0) {
+        const names = hits.length ? hits.map(h => g.players[h.pid].name).join('、') : ('双方');
+        return `平局，${names} 基地各 -${res.dmg}`;
+      }
+      return '平局';
+    }
+    const w = g.players[res.winner].name;
+    if (hits.length <= 1) return `${w} 胜，基地 -${res.dmg}`;
+    const same = hits.every(h => h.dmg === hits[0].dmg);
+    return same
+      ? `${w} 胜，${hits.map(h => g.players[h.pid].name).join('、')} 基地各 -${hits[0].dmg}`
+      : `${w} 胜，` + hits.map(h => `${g.players[h.pid].name} 基地 -${h.dmg}`).join('、');
+  }
+
   return {
     RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
+    fieldResultText,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,

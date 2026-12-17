@@ -931,6 +931,37 @@ console.log('· 下一回合生效（临时·挂起→下回合生效）');
   }
 }
 
+console.log('· 混战胜者基地伤害逐目标显示（不把多目标合计当成单个基地伤害）');
+{
+  const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true });
+  for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+  E.startAdventure(G);
+  while (G.phase === 'adventure') {
+    G.players.forEach(p => E.choose(G, p.id, 0));
+    E.revealEvent(G); E.nextEvent(G);
+  }
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+  const [p0, p1, p2] = G.players;
+  const m0 = p0.minions[0];
+  m0.atk = 2; m0.hp = m0.maxHp = 10;
+  // 只有甲在 F 混战派了 2 攻随从，乙、丙都没派 → 甲不战而胜，各自基地 -2（不是某个基地 -4）
+  G.duel.picks.F = { 0: { minion: m0.uid } };
+  ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
+  const hp1 = p1.hp, hp2 = p2.hp;
+  E.revealAndResolve(G);
+  const rF = G.duel.results.find(r => r.field === 'F');
+  ok(rF && rF.winner === 0, 'F：仅甲派兵应判甲胜，实际 ' + JSON.stringify(rF && rF.winner));
+  ok(rF && Array.isArray(rF.hits) && rF.hits.length === 2, 'F：混战胜者应记录 2 个受击基地，实际 ' + JSON.stringify(rF && rF.hits));
+  ok(rF && rF.hits.every(h => h.dmg === 2), 'F：2 攻随从对每个对手基地各造成 2 点伤害，实际 ' + JSON.stringify(rF && rF.hits));
+  ok(p1.hp === hp1 - 2 && p2.hp === hp2 - 2, `F：乙、丙基地应各 -2，实际 ${hp1}→${p1.hp}、${hp2}→${p2.hp}`);
+  const txt = E.fieldResultText(G, rF);
+  ok(/玩家1 胜/.test(txt) && /玩家2、玩家3 基地各 -2/.test(txt), 'F：结算文案应写清每个对手基地各 -2，实际「' + txt + '」');
+  ok(!/-4/.test(txt), 'F：不应显示合计的 -4');
+  // 单人战场仍保持「X 胜，基地 -N」
+  ok(E.fieldResultText(G, { winner: 0, dmg: 3, hits: [{ pid: 1, dmg: 3 }] }) === '玩家1 胜，基地 -3', '单人战场文案应保持「玩家1 胜，基地 -3」');
+}
+
 console.log('· 决胜期');
 {
   const G = E.newGame({ playerCount: 3, suddenFrom: 6 });

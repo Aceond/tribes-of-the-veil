@@ -356,7 +356,7 @@
             </div>`;
           }).join('')}
         </div>
-        ${res ? `<div class="fres ${res.winner != null ? 'win' : 'draw'}">${res.winner != null ? esc(G.players[res.winner].name) + ' 胜，基地 -' + res.dmg : '平局'}</div>` : ''}
+        ${res ? `<div class="fres ${res.winner != null ? 'win' : 'draw'}">${esc(E.fieldResultText(G, res))}</div>` : ''}
       </div>`;
     }).join('')}
   </div>
