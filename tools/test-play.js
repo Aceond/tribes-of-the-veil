@@ -490,15 +490,24 @@ console.log('· 完整对局流程（跑团 → 备战 → 决斗）与动作守
   const p0 = G.players[0];
   p0.gold = 20;
   p0.freeDraws = 0;
-  // 满格抽卡必须指定替换目标
-  const noTarget = E.draw(G, 0, 'minion');
-  ok(!noTarget.ok && /替换/.test(noTarget.msg || ''), '随从满格时抽随从应要求先选替换目标');
-  const plain = p0.minions.find(m => !m.synth) || p0.minions[0];
+  // 满格抽卡：先抽卡，再选替换目标
   const beforeGold = p0.gold, countBefore = p0.minions.length;
-  const rDraw = E.draw(G, 0, 'minion', plain.uid);
-  ok(rDraw.ok, '指定替换目标后应能抽卡，失败原因：' + rDraw.msg);
+  const rDraw = E.draw(G, 0, 'minion');
+  ok(rDraw.ok, '满格时也应先抽卡，失败原因：' + (rDraw.msg || ''));
   ok(p0.gold === beforeGold - E.drawCost(G, p0), '抽卡应扣 2 金');
-  ok(E.minionSlotCount(p0.minions) === E.MINION_CAP && p0.minions.length === countBefore, '满格替换后随从格与张数应保持不变');
+  if (rDraw.pendingReplace) {
+    ok(!!p0.pendingCard && p0.pendingCard.uid === rDraw.card.uid, '满格抽到随从应先挂起待替换，而不是抽之前就要求选目标');
+    ok(E.minionSlotCount(p0.minions) === E.MINION_CAP, '待替换挂起期间随从格保持原样');
+    ok(!E.draw(G, 0, 'minion').ok, '待替换没处理完前不能继续抽卡');
+    const blkUp = A.run(E, G, 'upgrade', 0, { uid: p0.minions[0].uid });
+    ok(!blkUp.ok, '待替换没处理完前不能升级');
+    const plain = p0.minions.find(m => !m.synth) || p0.minions[0];
+    const rr = E.replaceDraw(G, 0, plain.uid);
+    ok(rr.ok, '先抽卡、后选替换目标应成功：' + (rr.msg || ''));
+    ok(p0.pendingCard === null && E.minionSlotCount(p0.minions) === E.MINION_CAP && p0.minions.length === countBefore, '替换后随从格与张数应保持不变');
+  } else {
+    ok(E.minionSlotCount(p0.minions) <= E.MINION_CAP, '抽到同类型合成卡应直接并入，不超格');
+  }
   // 升级：一次、4 金、+2/+2
   p0.gold = 20;
   const um = p0.minions.find(m => E.upgradeCost(m) !== null);
@@ -610,6 +619,11 @@ console.log('· 随机模糊对局（60 局）');
         while (p.gold >= E.drawCost(G, p) && n++ < 8) {
           const pool = randPick(['minion', 'neutral', 'equip', 'spell', 'any']);
           E.draw(G, p.id, pool);
+        }
+        // 满格抽到随从会挂起待替换：随机挑一个随从替换掉
+        for (let rg = 0; rg < 20 && p.pendingCard; rg++) {
+          const cand = randPick(p.minions);
+          if (!cand || !E.replaceDraw(G, p.id, cand.uid).ok) break;
         }
       }
       E.startDuel(G);

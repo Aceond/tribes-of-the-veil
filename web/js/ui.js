@@ -40,22 +40,20 @@
   }
 
 
-  // 决斗期的抽卡 / 升级入口。随从满 10 张时点「选替换目标」，再点要换掉的随从，然后抽。
+  // 决斗期的抽卡 / 升级入口。与备战一致：先抽卡；抽到随从且满格时再由玩家选择替换谁。
   function duelDrawBar(p, d) {
     const cost = E.drawCost(G, p);
     const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
-    const rep = sel.replace ? p.minions.find(x => x.uid === sel.replace) : null;
+    const locked = !!p.pendingCard;
     if (d.revealed) return `<div class="drawbar dim">本小回合已结算，下一个小回合开始前可以继续抽卡。</div>`;
     return `<div class="drawbar">
     <span class="lbl">决斗中抽卡（每次 ${cost} 金）</span>
-    <button class="btn primary" data-dd="minion">种族随从</button>
-    <button class="btn primary" data-dd="neutral">中立随从</button>
-    <button class="btn primary" data-dd="equip">装备</button>
-    <button class="btn primary" data-dd="spell">法术</button>
+    <button class="btn primary" data-dd="minion" ${locked ? 'disabled' : ''}>种族随从</button>
+    <button class="btn primary" data-dd="neutral" ${locked ? 'disabled' : ''}>中立随从</button>
+    <button class="btn primary" data-dd="equip" ${locked ? 'disabled' : ''}>装备</button>
+    <button class="btn primary" data-dd="spell" ${locked ? 'disabled' : ''}>法术</button>
     ${full
-      ? (sel.replaceMode
-        ? `<span class="hint warn">点下方要替换掉的随从${rep ? `（已选「${esc(rep.name)}」）` : ''}<button class="btn sm" data-dd="none">取消</button></span>`
-        : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-dd="rep">选替换目标</button></span>`)
+      ? `<span class="hint warn">随从已满 ${E.MINION_CAP} 张：抽到随从后再选替换目标</span>`
       : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
     <span class="hint">保底 ${p.pity}/9</span>
   </div>`;
@@ -243,7 +241,7 @@
   <div class="row"><button class="btn" id="btnAddSeat">+ 加一个座位（主持台代操作）</button></div>
   <h3>规则参数</h3>
   ${cfgHTML(cfg)}
-  <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员需先指定替换目标）。</div>
+  <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员时先抽卡，抽到随从后再选替换目标）。</div>
   <div class="row end"><button class="btn primary big" id="btnStart" ${allRace ? '' : 'disabled'}>开始对局</button></div>
   ${allRace ? '' : '<div class="hint">所有座位都选好种族后才能开局。</div>'}
 </div>`;
@@ -293,7 +291,7 @@
   </div>
   <h3>规则参数</h3>
   ${cfgHTML(cfg)}
-  <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员需先指定替换目标）。</div>
+  <div class="warn">每人每大回合要派「战场数 × 3 小回合」次：3/4 人局都是 9 次。随从上限 10 张刚好够，决斗中不够可以继续抽（满员时先抽卡，抽到随从后再选替换目标）。</div>
   <div class="row end"><button class="btn primary big" id="btnStart">开始对局</button></div>
 </div>`;
 
@@ -366,6 +364,8 @@
     const p = G.players[sel.player];
     const cost = E.drawCost(G, p);
     const blocked = p.discardNeed > 0;
+    const pending = p.pendingCard || null;   // 满格抽到的随从：先抽到、再选择替换谁
+    const locked = blocked || !!pending;
     const evDraws = ((G.prep && G.prep.eventDraws) || {})[p.id] || [];
     m.innerHTML = `<div class="panel">
   <div class="prephead">
@@ -374,17 +374,19 @@
   </div>
   ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
   ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请丢弃多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）。多余的随从不能折算金币。</div>` : ''}
+  ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：请选择要用它替换掉的随从（先抽卡、再替换）。
+    <div class="pendcard">${cardHTML(window.CARD_BY_ID[pending.cardId], { inst: pending, pid: p.id })}</div>
+    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}</div>
+  </div>` : ''}
   <div class="drawbar">
     <span class="lbl">抽卡（每次 ${cost} 金）</span>
-    <button class="btn primary" data-pool="minion" ${blocked ? 'disabled' : ''}>种族随从</button>
-    <button class="btn primary" data-pool="neutral" ${blocked ? 'disabled' : ''}>中立随从</button>
-    <button class="btn primary" data-pool="equip" ${blocked ? 'disabled' : ''}>装备</button>
-    <button class="btn primary" data-pool="spell" ${blocked ? 'disabled' : ''}>法术</button>
+    <button class="btn primary" data-pool="minion" ${locked ? 'disabled' : ''}>种族随从</button>
+    <button class="btn primary" data-pool="neutral" ${locked ? 'disabled' : ''}>中立随从</button>
+    <button class="btn primary" data-pool="equip" ${locked ? 'disabled' : ''}>装备</button>
+    <button class="btn primary" data-pool="spell" ${locked ? 'disabled' : ''}>法术</button>
     <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
     ${E.minionSlotCount(p.minions) >= E.MINION_CAP
-      ? (sel.replaceMode
-        ? `<span class="hint warn">点下方要替换掉的随从${sel.replace ? `（已选「${esc((p.minions.find(x => x.uid === sel.replace) || {}).name || '')}」）` : ''}<button class="btn sm" data-rep="none">取消</button></span>`
-        : `<span class="hint warn">随从已满 ${E.MINION_CAP} 张<button class="btn sm" data-rep="on">选替换目标</button></span>`)
+      ? `<span class="hint warn">随从已满 ${E.MINION_CAP} 张：抽到随从后再选替换目标</span>`
       : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
   </div>
   <h3>随从（${p.minions.length} 张 · 占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
@@ -396,7 +398,7 @@
       return `<div class="slot">
         ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid })}
         <div class="acts">
-          ${blocked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
+          ${locked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
           <button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
           ${blocked ? `<button class="btn sm danger" data-discard="${mn.uid}">丢弃</button>` : ''}
         </div>
@@ -418,22 +420,17 @@
         <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
-  <div class="row end"><button class="btn primary big" id="btnToDuel" ${blocked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
+  <div class="row end"><button class="btn primary big" id="btnToDuel" ${locked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
 </div>`;
 
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
-      const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
-      const pool = b.dataset.pool;
-      if (full && (pool === 'minion' || pool === 'neutral') && !sel.replace)
-        return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
-      act('draw', { pid: p.id, pool, replaceUid: full ? sel.replace : null });
-      sel.replace = null; sel.replaceMode = false;
+      act('draw', { pid: p.id, pool: b.dataset.pool });
     });
-    m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => {
-      sel.replaceMode = b.dataset.rep === 'on';
-      if (!sel.replaceMode) sel.replace = null;
-      render();
+    m.querySelectorAll('[data-replace]').forEach(b => b.onclick = () => {
+      sel.minion = null; sel.spell = null;
+      act('replace', { pid: p.id, uid: b.dataset.replace });
     });
+    m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { });
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       act('upgrade', { pid: p.id, uid: b.dataset.up });
@@ -464,11 +461,6 @@
     });
     m.querySelectorAll('.grid:not(.small) .card').forEach(el => el.onclick = () => {
       const uidv = el.dataset.uid;
-      if (sel.replaceMode) {
-        sel.replace = sel.replace === uidv ? null : uidv;
-        render();
-        return;
-      }
       if (sel.equip) {
         const eqUid = sel.equip;
         sel.equip = null;
@@ -562,10 +554,13 @@
   <div class="tray">
     ${p.minions.map(mn => {
       const usable = E.minionUsable(G, p.id, mn);
-      const rep = sel.replace === mn.uid;
-      return `<div class="tslot ${usable ? '' : 'cooling'} ${rep ? 'repl' : ''}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid || rep, cls: usable ? '' : 'cooling' })}</div>`;
+      return `<div class="tslot ${usable ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}</div>`;
     }).join('')}
   </div>
+  ${p.pendingCard && !d.revealed ? `<div class="discardwarn">抽到随从「${esc(p.pendingCard.name)}」，但随从格已满 ${E.MINION_CAP} 格：请选择要用它替换掉的随从（先抽卡、再替换）。
+    <div class="pendcard">${cardHTML(window.CARD_BY_ID[p.pendingCard.cardId], { inst: p.pendingCard, pid: p.id })}</div>
+    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}</div>
+  </div>` : ''}
   ${duelDrawBar(p, d)}
   ${d.revealed ? '' : `<div class="drawbar">
     <span class="lbl">升级随从（每名限一次）</span>
@@ -601,18 +596,16 @@
     m.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
       const u = b.dataset.eq;
       if (u === 'none' || sel.equip === u) sel.equip = null;
-      else { sel.equip = u; sel.minion = null; sel.spell = null; sel.replaceMode = false; }
+      else { sel.equip = u; sel.minion = null; sel.spell = null; }
       render();
     });
-    // 决斗期抽卡：满员时必须先选好替换目标
+    // 决斗期抽卡：先抽卡；若抽到随从且满格，引擎会挂起 pendingCard，再由玩家点下方「替换」按钮选择
     m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
-      const pool = b.dataset.dd;
-      if (pool === 'none') { sel.replaceMode = false; sel.replace = null; render(); return; }
-      if (pool === 'rep') { sel.replaceMode = true; sel.minion = null; sel.spell = null; render(); return; }
-      const full = E.minionSlotCount(p.minions) >= E.MINION_CAP;
-      if (full && !sel.replace) return alert('随从已满 10 张，先点「选替换目标」再选一个要换掉的随从');
-      act('draw', { pid: p.id, pool, replaceUid: full ? sel.replace : null });
-      sel.replace = null; sel.replaceMode = false;
+      act('draw', { pid: p.id, pool: b.dataset.dd });
+    });
+    m.querySelectorAll('[data-replace]').forEach(b => b.onclick = () => {
+      sel.minion = null; sel.spell = null;
+      act('replace', { pid: p.id, uid: b.dataset.replace });
     });
     m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
       const mn = p.minions.find(x => x.uid === el.dataset.uid);
@@ -621,12 +614,6 @@
       if (sel.equip) {
         const eqUid = sel.equip; sel.equip = null;
         act('equip', { pid: p.id, equipUid: eqUid, minionUid: mn.uid });
-        return;
-      }
-      // 「替换模式」下点击随从 = 选为抽卡替换目标，不参与派遣
-      if (sel.replaceMode) {
-        sel.replace = sel.replace === mn.uid ? null : mn.uid;
-        render();
         return;
       }
       if (!E.minionUsable(G, p.id, mn)) return alert('该随从冷却中');

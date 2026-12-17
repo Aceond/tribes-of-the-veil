@@ -242,6 +242,7 @@ window.Engine = (function () {
         gold: c.startGold, hp: c.startHp,
         minions: [], spells: [], equips: [],
         pendingCards: [], discardNeed: 0,   // 跑团卡牌奖励：先记账，进备战时再随机抽取
+        pendingCard: null,                  // 满格抽到的随从：先抽到、再让玩家选一个旧随从替换
         activeSpells: [],   // 生效中的永久法术（可被否决）
         tech: 0, techTier: 0,   // 人族科技值与已解锁档位
         pity: 0, freeDraws: 0, alive: true,
@@ -471,12 +472,14 @@ window.Engine = (function () {
     return pick(pool2);
   }
 
-  function pushCard(p, card) {
-    const inst = makeInstance(card);
-    if (card.type === 'minion') { p.minions.push(inst); applyTechMods(p, inst); }
-    else if (card.type === 'spell') p.spells.push(inst);
+  function insertInstance(p, inst, type) {
+    if (type === 'minion') { p.minions.push(inst); applyTechMods(p, inst); }
+    else if (type === 'spell') p.spells.push(inst);
     else p.equips.push(inst);
     return inst;
+  }
+  function pushCard(p, card) {
+    return insertInstance(p, makeInstance(card), card.type);
   }
   function removeCard(p, uidStr) {
     for (const k of ['minions', 'spells', 'equips']) {
@@ -536,23 +539,14 @@ window.Engine = (function () {
 
   function drawCost(g) { return g.cfg.drawCost; }
 
-  // 抽卡。决斗期也能抽；随从数已满 10 时，抽到的随从要替换掉指定的旧随从。
-  // replaceUid：要被替换掉的随从 uid（不传则满员时拒抽，除非是中立 / 装备 / 法术池）
-  function draw(g, pid, pool, replaceUid) {
+  // 抽卡：先抽卡，再处理替换。
+  // 若随从格已满且抽到的是随从（又不能并入同类型合成组），新卡先挂到 p.pendingCard 等玩家挑一个旧随从替换；
+  // 期间其他操作锁住，直到 replaceDraw 完成。抽到法术 / 装备不需要替换。
+  function draw(g, pid, pool) {
     const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (p.pendingCard) return { ok: false, msg: `请先为刚抽到的「${p.pendingCard.name}」选择要替换的随从` };
     const cost = drawCost(g, p);
-    const poolIsMinion = pool === 'minion' || pool === 'neutral' || pool === 'any';
-    if (poolIsMinion && minionSlotCount(p.minions) >= MINION_CAP) {
-      if (!replaceUid) return { ok: false, msg: `随从格已满 ${MINION_CAP} 格，请先选择要替换的随从` };
-      const target = p.minions.find(x => x.uid === replaceUid);
-      if (!target) return { ok: false, msg: '要替换的随从不存在' };
-      // 正在战场上的随从不能当替换目标，否则会把已派出的兵抽走
-      if (g.duel && !g.duel.revealed) {
-        const onField = Object.values(g.duel.picks).some(o => o[pid] && o[pid].minion === replaceUid);
-        if (onField) return { ok: false, msg: '该随从本小回合已派出，换一个' };
-      }
-      if (!removalFreesSlot(p.minions, target)) return { ok: false, msg: '这名合成卡仍与同类型合成卡共占一格，替换它腾不出随从格，换一张' };
-    }
     if (p.freeDraws > 0) p.freeDraws--;
     else if (p.gold >= cost) p.gold -= cost;
     else return { ok: false, msg: '金币不足' };
@@ -567,24 +561,43 @@ window.Engine = (function () {
     if (!card) return { ok: false, msg: '该卡池为空' };
 
     if (['epic', 'legend', 'mythic'].includes(card.rarity)) p.pity = 0; else p.pity++;
-    let replaced = null;
+    const inst = makeInstance(card);
     if (card.type === 'minion') {
       // 同类型合成卡直接并入现有合成组，不占新的随从格，也无需替换
       const mergeSynth = card.synth && p.minions.some(x => x.synth && x.synth.type === card.synth.type);
       if (!mergeSynth && minionSlotCount(p.minions) >= MINION_CAP) {
-        replaced = p.minions.find(x => x.uid === replaceUid) || null;
-        if (replaced) {
-          // 被替换掉的随从如果带着装备，装备退回装备栏（与出售一致）
-          if (replaced.equips && replaced.equips.length) replaced.equips.forEach(e => p.equips.push(e));
-          p.minions.splice(p.minions.indexOf(replaced), 1);
-        }
+        p.pendingCard = inst;   // 先抽到；玩家看到牌之后再指定替换谁
+        log(g, `${p.name} 抽到「${card.name}」（${RARITY_CN[card.rarity]}），随从格已满，等待选择要替换的随从`, pid);
+        return { ok: true, card: inst, pendingReplace: true };
       }
     }
-    const inst = pushCard(p, card);
-    log(g, replaced
-      ? `${p.name} 抽到「${card.name}」，替换掉「${replaced.name}」（${RARITY_CN[card.rarity]}）`
-      : `${p.name} 抽到「${card.name}」${card.synth && p.minions.some(x => x !== inst && x.synth && x.synth.type === card.synth.type) ? `（并入合成[${card.synth.type}]组，共占 1 格）` : ''}（${RARITY_CN[card.rarity]}）`, pid);
-    return { ok: true, card: inst, replaced: replaced ? { uid: replaced.uid, name: replaced.name } : null };
+    insertInstance(p, inst, card.type);
+    log(g, `${p.name} 抽到「${card.name}」${card.type === 'minion' && card.synth && p.minions.some(x => x !== inst && x.synth && x.synth.type === card.synth.type) ? `（并入合成[${card.synth.type}]组，共占 1 格）` : ''}（${RARITY_CN[card.rarity]}）`, pid);
+    return { ok: true, card: inst, pendingReplace: false };
+  }
+
+  // 满格抽到随从后的「替换」步骤：用 pendingCard 换掉指定旧随从（旧随从身上的装备退回装备栏）
+  function replaceDraw(g, pid, targetUid) {
+    const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (!p.pendingCard) return { ok: false, msg: '没有等待替换的抽卡' };
+    if (!['prep', 'duel'].includes(g.phase)) return { ok: false, msg: '当前阶段不能替换随从' };
+    if (g.phase === 'duel' && g.duel && g.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一小回合再替换' };
+    const target = p.minions.find(x => x.uid === targetUid);
+    if (!target) return { ok: false, msg: '要替换的随从不存在' };
+    // 正在战场上的随从不能当替换目标，否则会把已派出的兵抽走
+    if (g.phase === 'duel' && g.duel && !g.duel.revealed) {
+      const onField = Object.values(g.duel.picks || {}).some(o => o[pid] && o[pid].minion === targetUid);
+      if (onField) return { ok: false, msg: '该随从本小回合已派出，换一个' };
+    }
+    if (!removalFreesSlot(p.minions, target)) return { ok: false, msg: '这张合成卡与同类型卡共用一格，替换它腾不出随从格，换一张' };
+    if (target.equips && target.equips.length) target.equips.forEach(e => p.equips.push(e));
+    p.minions.splice(p.minions.indexOf(target), 1);
+    const inst = p.pendingCard;
+    p.pendingCard = null;
+    insertInstance(p, inst, 'minion');
+    log(g, `${p.name} 用「${inst.name}」替换掉「${target.name}」（${RARITY_CN[inst.rarity]}）`, pid);
+    return { ok: true, card: inst, replaced: { uid: target.uid, name: target.name } };
   }
 
   function upgradeCost(m) { return m.level >= 1 ? null : (UPGRADE_COST[m.rarity] || 4); }
@@ -1466,7 +1479,7 @@ window.Engine = (function () {
   return {
     RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
-    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion,
+    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,
