@@ -47,6 +47,19 @@ function finishAdventure(G, rng) {
   }
   ok(G.phase !== 'adventure', '跑团应在 40 步内结束');
 }
+// 把备战期「事件抽卡超额」的多余随从依次丢掉（模拟玩家选丢弃）
+function resolveDiscards(G) {
+  for (const p of G.players) {
+    let guard = 0;
+    while (p.alive && p.discardNeed > 0 && guard++ < 30) {
+      let done = false;
+      for (const m of p.minions.slice()) {
+        if (E.discardMinion(G, p.id, m.uid).ok) { done = true; break; }
+      }
+      if (!done) break;
+    }
+  }
+}
 function forceEvent(G, gid, n, idx) {
   E.startAdventure(G);
   G.adventure.deck = [`${gid}:${n}`];
@@ -56,7 +69,7 @@ function forceEvent(G, gid, n, idx) {
 function snapshot(p) {
   const cards = [];
   for (const k of ['minions', 'spells', 'equips']) for (const x of p[k]) cards.push({ uid: x.uid, name: x.name, race: x.race, rarity: x.rarity, type: k === 'minions' ? 'minion' : k === 'spells' ? 'spell' : 'equip' });
-  return { gold: p.gold, hp: p.hp, maxHp: p.maxHp, cards };
+  return { gold: p.gold, hp: p.hp, cards };
 }
 function newCards(before, after) {
   const ids = new Set(before.cards.map(c => c.uid));
@@ -69,13 +82,13 @@ function satisfyCond(p, cond) {
     if (t.k === 'flag') { p.flags = p.flags || {}; if (t.not) delete p.flags[t.name]; else p.flags[t.name] = true; }
     else if (t.k === 'rep') { p.rep = p.rep || {}; p.rep[t.faction] = t.n; }
     else if (t.k === 'gold') p.gold = t.n;
-    else if (t.k === 'hp') p.hp = Math.max(1, Math.min(p.maxHp, t.n));
+    else if (t.k === 'hp') p.hp = Math.max(1, t.n);
   }
 }
 function assertPlayerInvariants(G, tag) {
   for (const p of G.players) {
     ok(Number.isFinite(p.gold) && p.gold >= 0, `${tag}：金币非法 ${p.gold}`);
-    ok(Number.isFinite(p.hp) && Number.isFinite(p.maxHp) && p.hp >= 0 && p.hp <= p.maxHp, `${tag}：基地生命非法 ${p.hp}/${p.maxHp}`);
+    ok(Number.isFinite(p.hp) && p.hp >= 0, `${tag}：基地生命非法 ${p.hp}`);
     ok(p.tech === undefined || (Number.isFinite(p.tech) && p.tech >= 0), `${tag}：科技值非法 ${p.tech}`);
     if (p.alive) ok(p.hp > 0, `${tag}：存活玩家基地生命应 >0，实际 ${p.hp}`);
     else ok(p.hp <= 0, `${tag}：出局玩家基地生命应 <=0，实际 ${p.hp}`);
@@ -172,7 +185,7 @@ console.log('· 事件奖励发放与扣血检查');
     E.setRace(G, 0, race || 'human'); E.setRace(G, 1, 'orc');
     forceEvent(G, sample.g.id, sample.e.n);
     const p0 = G.players[0];
-    p0.hp = Math.max(1, p0.maxHp - 5);
+    p0.hp = Math.max(1, p0.hp - 5);
     const before = snapshot(p0);
     const r0 = E.choose(G, 0, sample.idx);
     ok(r0.ok, `样本选项应可选：${sample.g.id}#${sample.e.n}${sample.o.k} ${r0.msg || ''}`);
@@ -180,7 +193,12 @@ console.log('· 事件奖励发放与扣血检查');
     const i1 = v1.options.findIndex(o => !o.locked);
     E.choose(G, 1, i1 >= 0 ? i1 : 0);
     E.revealEvent(G);
-    return { G, before, after: snapshot(p0), r: G.adventure.results[0], p0 };
+    const r = G.adventure.results[0];
+    // 单事件牌堆：揭晓后走一步 nextEvent 直接进入备战，事件卡牌奖励在备战开始时才抽取
+    const revealCards = snapshot(p0).cards.length;
+    const pending = (p0.pendingCards || []).length;
+    E.nextEvent(G);
+    return { G, before, after: snapshot(p0), r, p0, revealCards, pending };
   };
 
   // 普通卡
@@ -188,12 +206,14 @@ console.log('· 事件奖励发放与扣血检查');
     const s = findSample(fs => fs.some(f => f.t === 'card' && f.rarity === 'c') && !fs.some(f => f.t === 'losecard'));
     ok(!!s, '应能找到给普通卡的选项');
     if (s) {
-      const { after, before, r } = playSample(s, 'human');
+      const { after, before, r, revealCards, pending } = playSample(s, 'human');
       const got = newCards(before, after);
       const want = (s.o.effects || []).filter(f => f.t === 'card').reduce((n, f) => n + (f.n || 1), 0);
       ok(got.length === want, `普通卡奖励应发 ${want} 张，实际 ${got.length}`);
       ok(got.some(c => c.rarity === 'common'), `普通卡奖励应包含普通卡，实际 ${got.map(c => c.rarity).join(',')}`);
       ok(r.applied.length >= 0, '结果应记录变化');
+      ok(revealCards === before.cards.length, '事件揭晓时卡牌奖励不应立刻进手牌（留到备战抽取）');
+      ok(pending >= want, `事件揭晓后应记下 ${want} 张待抽卡，实际 ${pending}`);
     }
   }
   // 稀有卡
@@ -252,9 +272,63 @@ console.log('· 事件奖励发放与扣血检查');
     if (s) {
       const { after, before, p0 } = playSample(s, 'human');
       const gain = (s.o.effects || []).filter(f => f.t === 'hp').reduce((n, f) => n + f.n, 0);
-      const expect = Math.min(before.maxHp, before.hp + gain);
+      const expect = before.hp + gain;
       ok(after.hp === expect, `加血奖励应使基地生命 ${before.hp}→${expect}，实际 ${after.hp}`);
       ok(after.hp > before.hp, '加血选项应真的回血');
+    }
+  }
+  // 基地生命没有上限：初始 20 以上仍可继续加血
+  {
+    const s = findSample(fs => fs.some(f => f.t === 'hp' && f.n > 0) && !fs.some(f => f.t === 'card'));
+    if (s) {
+      const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startHp: 20 });
+      E.setRace(G, 0, 'human'); E.setRace(G, 1, 'orc');
+      forceEvent(G, s.g.id, s.e.n);
+      const p0 = G.players[0];
+      p0.hp = 30;
+      const gain = (s.o.effects || []).filter(f => f.t === 'hp').reduce((n, f) => n + f.n, 0);
+      E.choose(G, 0, s.idx);
+      const v1 = E.currentEvent(G, 1);
+      E.choose(G, 1, Math.max(0, v1.options.findIndex(o => !o.locked)));
+      E.revealEvent(G);
+      ok(p0.hp === 30 + gain, `基地生命不应有上限：30 + ${gain} 应为 ${30 + gain}，实际 ${p0.hp}`);
+      ok(!('maxHp' in p0), '玩家基地不应再有 maxHp 上限字段');
+    }
+  }
+  // 事件卡牌：备战统一抽取；超出随从格不折金币，只能丢弃多余随从；未处理完不能做别的准备/进决斗
+  {
+    const unitCard = window.CARDS.find(c => c.name === '兽人投矛手');
+    const equipCard = window.CARDS.find(c => c.name === '沉重铠甲');
+    ok(!!unitCard && !!equipCard, '测试所需卡牌「兽人投矛手 / 沉重铠甲」应存在');
+    if (unitCard && equipCard) {
+      const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startHp: 20 });
+      E.setRace(G, 0, 'orc'); E.setRace(G, 1, 'human');
+      const p0 = G.players[0];
+      while (E.minionSlotCount(p0.minions) < E.MINION_CAP) p0.minions.push(E.makeInstance(unitCard));
+      p0.pendingCards.push({ name: '兽人投矛手' });
+      p0.pendingCards.push({ name: '沉重铠甲' });
+      const goldBefore = p0.gold;
+      E.startPrep(G);
+      ok(p0.pendingCards.length === 0, '备战开始时待抽卡应已清空');
+      ok((G.prep.eventDraws[0] || []).length === 2, '备战开始应抽取 2 张事件卡，实际 ' + (G.prep.eventDraws[0] || []).length);
+      ok(p0.equips.some(e => e.name === '沉重铠甲'), '事件装备应在备战开始时抽取到手');
+      ok(E.minionSlotCount(p0.minions) === E.MINION_CAP + 1, `事件随从应直接入列，超上限变成 ${E.MINION_CAP + 1} 格，实际 ${E.minionSlotCount(p0.minions)}`);
+      ok(p0.discardNeed === 1, `应有 1 格多余随从待丢弃，实际 ${p0.discardNeed}`);
+      ok(p0.gold === goldBefore, `多余随从不能折算金币：金币应仍为 ${goldBefore}，实际 ${p0.gold}`);
+      const tryDraw = A.run(E, G, 'draw', 0, { pool: 'minion' });
+      ok(!tryDraw.ok, '多余随从没丢完之前不能抽卡');
+      const tryReady = A.run(E, G, 'setReady', 0, { ready: true });
+      ok(!tryReady.ok, '多余随从没丢完之前不能标记备战完毕');
+      const tryDuel = A.run(E, G, 'startDuel', null, {}, { host: true });
+      ok(!tryDuel.ok, '还有多余随从时不能进入决斗');
+      const victim = p0.minions.find(m => !m.synth);
+      const dr = A.run(E, G, 'discard', 0, { uid: victim.uid });
+      ok(dr.ok, '丢弃多余随从应成功：' + (dr.msg || ''));
+      ok(p0.discardNeed === 0 && E.minionSlotCount(p0.minions) === E.MINION_CAP, '丢弃后应回到随从上限内');
+      ok(p0.gold === goldBefore, '丢弃多余随从不返还金币');
+      ok(!E.discardMinion(G, 0, p0.minions[0].uid).ok, '没有多余随从时不能再丢弃');
+      const duel = A.run(E, G, 'startDuel', null, {}, { host: true });
+      ok(duel.ok, '丢弃处理完应能进入决斗');
     }
   }
 }
@@ -384,7 +458,13 @@ console.log('· 完整对局流程（跑团 → 备战 → 决斗）与动作守
   ok(!A.run(E, G, 'resolve', 0, {}, {}).ok, '玩家不能执行主持台动作');
   finishAdventure(G);
   ok(G.phase === 'prep', '跑团结束应进入备战');
-  ok(E.minionSlotCount(G.players[0].minions) <= E.MINION_CAP, '备战前随从格不应超上限');
+  for (const p of G.players) {
+    if (E.minionSlotCount(p.minions) > E.MINION_CAP) {
+      ok(p.discardNeed === E.minionSlotCount(p.minions) - E.MINION_CAP, `事件抽卡超出随从格应标记待丢弃，实际 ${p.discardNeed}`);
+    }
+  }
+  resolveDiscards(G);
+  ok(G.players.every(p => E.minionSlotCount(p.minions) <= E.MINION_CAP), '丢弃多余随从后随从格应回到上限内');
 
   // 备战操作
   E.startDuel(G);        // 开始决斗会先做保底补齐
@@ -501,10 +581,12 @@ console.log('· 随机模糊对局（60 局）');
         }
         E.revealEvent(G);
         assertPlayerInvariants(G, `fuzz#${k} 事件`);
-        for (const p of G.players) ok(E.minionSlotCount(p.minions) <= E.MINION_CAP, `fuzz#${k}：事件后随从格超上限 ${E.minionSlotCount(p.minions)}`);
+        for (const p of G.players) ok(p.pendingCards === undefined || Array.isArray(p.pendingCards), `fuzz#${k}：待抽卡记录应为数组`);
         E.nextEvent(G);
       }
-      // 备战
+      // 备战：先把事件抽卡超出的随从丢掉
+      resolveDiscards(G);
+      ok(G.players.every(p => !p.alive || E.minionSlotCount(p.minions) <= E.MINION_CAP), `fuzz#${k}：备战处理完多余随从后随从格应≤上限`);
       for (const p of G.players) {
         let n = 0;
         while (p.gold >= E.drawCost(G, p) && n++ < 8) {

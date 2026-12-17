@@ -239,8 +239,9 @@ window.Engine = (function () {
     for (let i = 0; i < c.playerCount; i++) {
       g.players.push({
         id: i, name: '玩家' + (i + 1), race: null,
-        gold: c.startGold, hp: c.startHp, maxHp: c.startHp,
+        gold: c.startGold, hp: c.startHp,
         minions: [], spells: [], equips: [],
+        pendingCards: [], discardNeed: 0,   // 跑团卡牌奖励：先记账，进备战时再随机抽取
         activeSpells: [],   // 生效中的永久法术（可被否决）
         tech: 0, techTier: 0,   // 人族科技值与已解锁档位
         pity: 0, freeDraws: 0, alive: true,
@@ -365,6 +366,17 @@ window.Engine = (function () {
   }
 
   // ───────── 效果结算 ─────────
+  function cardRewardLabel(f) {
+    if (f.name) return `【${f.name}】`;
+    if (f.race) return `${f.race} 种族卡`;
+    const rar = ({ c: '普通', r: '稀有', e: '史诗', l: '传说', m: '神话' })[f.rarity];
+    if (rar) return `${rar}卡`;
+    if (f.pool === 'equip') return '装备卡';
+    if (f.pool === 'spell') return '法术卡';
+    if (f.pool === 'minion') return '随从卡';
+    if (f.pool === 'neutral') return '中立卡';
+    return '卡牌';
+  }
   function applyEffects(g, p, fxList) {
     const out = [];
     for (const f of fxList || []) {
@@ -374,7 +386,8 @@ window.Engine = (function () {
           out.push(`金币 ${f.n > 0 ? '+' : ''}${f.n}`);
           break;
         case 'hp':
-          p.hp = Math.min(p.maxHp, p.hp + f.n);
+          // 基地生命没有上限：加血可以直接超过初始值
+          p.hp += f.n;
           if (p.hp <= 0) p.hp = 1; // 跑团阶段不致死
           out.push(`基地生命 ${f.n > 0 ? '+' : ''}${f.n}`);
           break;
@@ -386,6 +399,17 @@ window.Engine = (function () {
         case 'flag': (p.flags || (p.flags = {}))[f.name] = true; break;
         case 'unflag': if (p.flags) delete p.flags[f.name]; break;
         case 'card': {
+          if (g.phase === 'adventure') {
+            // 跑团奖励的卡先记在账上，进入备战阶段再统一随机抽取；
+            // 抽出来的随从即使超过 10 格也不折金币，由玩家自己挑多余的丢弃。
+            const n = f.n || 1;
+            if (!Array.isArray(p.pendingCards)) p.pendingCards = [];
+            for (let i = 0; i < n; i++) {
+              p.pendingCards.push({ name: f.name || null, rarity: f.rarity || null, race: f.race || null, pool: f.pool || null });
+            }
+            out.push(`战利品：${cardRewardLabel(f)} ×${n}（备战时抽取）`);
+            break;
+          }
           for (let i = 0; i < (f.n || 1); i++) {
             let c;
             if (f.name) c = (window.CARDS || []).find(x => x.name === f.name);
@@ -394,16 +418,6 @@ window.Engine = (function () {
               c = f.race ? pick((window.CARDS || []).filter(x => x.race === f.race)) : rollCard(g, p, f.pool, rarity);
             }
             if (!c) continue;
-            // 跑团奖励的随从同样受 10 格上限约束：满格时（且不能并入已有合成组）折算成等价金币
-            if (c.type === 'minion' && g.phase === 'adventure' && minionSlotCount(p.minions) >= MINION_CAP) {
-              const mergeSynth = c.synth && p.minions.some(x => x.synth && x.synth.type === c.synth.type);
-              if (!mergeSynth) {
-                const gold = SELL[c.rarity] || 1;
-                p.gold += gold;
-                out.push(`随从已满，奖励折算为 ${gold} 金币`);
-                continue;
-              }
-            }
             pushCard(p, c); out.push(`获得「${c.name}」`);
           }
           break;
@@ -471,10 +485,50 @@ window.Engine = (function () {
   }
 
   // ───────── 阶段二：备战 ─────────
+  // 把跑团阶段攒下的卡牌奖励在备战开始时统一随机抽取（超过随从格的部分不折金币，交给玩家丢弃）
+  function resolveEventCards(g, p) {
+    const list = Array.isArray(p.pendingCards) ? p.pendingCards : [];
+    p.pendingCards = [];
+    const draws = [];
+    for (const spec of list) {
+      let c = null;
+      if (spec.name) c = (window.CARDS || []).find(x => x.name === spec.name);
+      else {
+        const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[spec.rarity] || spec.rarity;
+        c = spec.race ? pick((window.CARDS || []).filter(x => x.race === spec.race)) : rollCard(g, p, spec.pool, rarity);
+      }
+      if (!c) continue;
+      const inst = pushCard(p, c);
+      draws.push({ uid: inst.uid, name: c.name, rarity: c.rarity, type: c.type });
+    }
+    if (draws.length) log(g, `${p.name} 抽取跑团卡牌：${draws.map(d => `「${d.name}」`).join('、')}`, p.id);
+    return draws;
+  }
   function startPrep(g) {
     g.phase = 'prep';
-    g.prep = { active: pid0(g) };
+    g.prep = { active: pid0(g), eventDraws: {} };
+    for (const p of g.players) {
+      if (!p.alive) continue;
+      g.prep.eventDraws[p.id] = resolveEventCards(g, p);
+      p.discardNeed = Math.max(0, minionSlotCount(p.minions) - MINION_CAP);
+      if (p.discardNeed > 0) log(g, `<b>${p.name} 的随从格超出上限</b>：请丢弃 ${p.discardNeed} 格多余随从（不能折成金币）。`, p.id);
+    }
     log(g, '<b>备战阶段开始</b>：抽卡、装备、升级、出售。');
+  }
+  // 丢弃事件抽卡后超出随从格上限的多余随从（不返还金币，只有这种处理方式；随从身上的装备退回装备栏）
+  function discardMinion(g, pid, uidStr) {
+    const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (g.phase !== 'prep') return { ok: false, msg: '只能在备战阶段丢弃多余随从' };
+    if (!(p.discardNeed > 0)) return { ok: false, msg: '没有多余随从需要丢弃' };
+    const m = p.minions.find(x => x.uid === uidStr);
+    if (!m) return { ok: false, msg: '随从不存在' };
+    if (!removalFreesSlot(p.minions, m)) return { ok: false, msg: '这张合成卡与同类型卡共用一格，丢弃它腾不出随从格' };
+    if (m.equips && m.equips.length) m.equips.forEach(e => p.equips.push(e));
+    p.minions.splice(p.minions.indexOf(m), 1);
+    p.discardNeed = Math.max(0, minionSlotCount(p.minions) - MINION_CAP);
+    log(g, `${p.name} 丢弃多余随从「${m.name}」（随从格 ${minionSlotCount(p.minions)}/${MINION_CAP}）`, pid);
+    return { ok: true, name: m.name, discardNeed: p.discardNeed };
   }
   function pid0(g) { const p = g.players.find(x => x.alive); return p ? p.id : 0; }
 
@@ -966,7 +1020,7 @@ window.Engine = (function () {
     return d;
   }
 
-  function healBase(p, n) { if (!p.alive) return; p.hp = Math.min(p.maxHp, p.hp + n); }
+  function healBase(p, n) { if (!p.alive) return; p.hp += n; }
 
   // 单次打击
   function strike(g, attacker, defender) {
@@ -1410,7 +1464,7 @@ window.Engine = (function () {
   return {
     RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
-    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions,
+    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
     startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,

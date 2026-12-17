@@ -152,7 +152,6 @@
     ${p.tech ? `<span title="科技（3/6/10 点解锁全族加成）">⚙ ${p.tech}</span>` : ''}
     ${ready}
   </div>
-  <div class="hpline"><i style="width:${Math.max(0, Math.min(100, p.hp / p.maxHp * 100))}%"></i></div>
 </div>`;
     }).join('');
     document.querySelectorAll('.pcard').forEach(el => el.onclick = () => {
@@ -366,17 +365,21 @@
   function renderPrep(m) {
     const p = G.players[sel.player];
     const cost = E.drawCost(G, p);
+    const blocked = p.discardNeed > 0;
+    const evDraws = ((G.prep && G.prep.eventDraws) || {})[p.id] || [];
     m.innerHTML = `<div class="panel">
   <div class="prephead">
     <h2>备战 · ${esc(p.name)}</h2>
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}　${p.freeDraws ? `<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
+  ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
+  ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请丢弃多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）。多余的随从不能折算金币。</div>` : ''}
   <div class="drawbar">
     <span class="lbl">抽卡（每次 ${cost} 金）</span>
-    <button class="btn primary" data-pool="minion">种族随从</button>
-    <button class="btn primary" data-pool="neutral">中立随从</button>
-    <button class="btn primary" data-pool="equip">装备</button>
-    <button class="btn primary" data-pool="spell">法术</button>
+    <button class="btn primary" data-pool="minion" ${blocked ? 'disabled' : ''}>种族随从</button>
+    <button class="btn primary" data-pool="neutral" ${blocked ? 'disabled' : ''}>中立随从</button>
+    <button class="btn primary" data-pool="equip" ${blocked ? 'disabled' : ''}>装备</button>
+    <button class="btn primary" data-pool="spell" ${blocked ? 'disabled' : ''}>法术</button>
     <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
     ${E.minionSlotCount(p.minions) >= E.MINION_CAP
       ? (sel.replaceMode
@@ -393,8 +396,9 @@
       return `<div class="slot">
         ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid })}
         <div class="acts">
-          <button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
-          <button class="btn sm danger" data-sell="${mn.uid}">出售</button>
+          ${blocked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
+          <button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
+          ${blocked ? `<button class="btn sm danger" data-discard="${mn.uid}">丢弃</button>` : ''}
         </div>
       </div>`;
     }).join('') || '<div class="dim">还没有随从</div>'}
@@ -414,7 +418,7 @@
         <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
-  <div class="row end"><button class="btn primary big" id="btnToDuel">结束备战，进入决斗 →</button></div>
+  <div class="row end"><button class="btn primary big" id="btnToDuel" ${blocked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
 </div>`;
 
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
@@ -442,6 +446,12 @@
       if (!confirm('确定出售这张卡？')) return;
       sel.minion = null; sel.spell = null;
       act('sell', { pid: p.id, uid: b.dataset.sell });
+    });
+    m.querySelectorAll('[data-discard]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (!confirm('丢弃这张多余的随从？不会返还金币。')) return;
+      sel.minion = null; sel.spell = null;
+      act('discard', { pid: p.id, uid: b.dataset.discard });
     });
     // 装备：点装备选中 → 点随从装上
     m.querySelectorAll('.grid.small .card').forEach(el => el.onclick = () => {

@@ -14,6 +14,13 @@
 
   const ok = extra => Object.assign({ ok: true }, extra || {});
 
+  // 备战阶段若有事件抽卡导致随从格超出上限：必须先丢弃多余随从，其他备战操作一律等它处理完
+  const blockedByDiscard = (G, pid) => {
+    const p = G.players && G.players[pid];
+    return G.phase === 'prep' && p && p.discardNeed > 0
+      ? `请先丢弃多余的随从（还需腾出 ${p.discardNeed} 格）` : null;
+  };
+
   // run(E, G, pid, a) —— pid：动作归属的玩家；主持台可指定任意 pid
   const TABLE = {
     // ───── 主持台专属 ─────
@@ -51,7 +58,10 @@
     },
     startDuel: {
       host: true, phase: 'prep',
-      run(E, G) { E.startDuel(G); return ok(); },
+      run(E, G) {
+        if (G.players.some(p => p.alive && p.discardNeed > 0)) return { ok: false, msg: '还有玩家有多余随从待丢弃，处理完才能进入决斗' };
+        E.startDuel(G); return ok();
+      },
     },
     resolve: {
       host: true, phase: 'duel',
@@ -84,6 +94,7 @@
       run(E, G, pid, a) {
         if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能抽卡' };
         if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已结算，下一小回合再操作' };
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
         return E.draw(G, pid, a.pool, a.replaceUid || null);
       },
     },
@@ -92,12 +103,21 @@
       run(E, G, pid, a) {
         if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能升级' };
         if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已结算，下一小回合再操作' };
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
         return E.upgrade(G, pid, a.uid);
       },
     },
     sell: {
       phase: 'prep',
-      run(E, G, pid, a) { return E.sell(G, pid, a.uid); },
+      run(E, G, pid, a) {
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
+        return E.sell(G, pid, a.uid);
+      },
+    },
+    discard: {
+      // 只处理事件抽卡后超出随从格上限的多余随从（不返还金币）
+      phase: 'prep',
+      run(E, G, pid, a) { return E.discardMinion(G, pid, a.uid); },
     },
     combine: {
       // 合成：备战期与决斗期揭晓前都能把凑齐的同类型合成卡合成目标卡
@@ -105,6 +125,7 @@
       run(E, G, pid, a) {
         if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能合成' };
         if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一个小回合再合成' };
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
         return E.combine(G, pid, a.type);
       },
     },
@@ -114,16 +135,21 @@
       run(E, G, pid, a) {
         if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能装备' };
         if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一小回合再装备' };
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
         return E.equip(G, pid, a.equipUid, a.minionUid);
       },
     },
     unequip: {
       phase: 'prep',
-      run(E, G, pid, a) { return E.unequip(G, pid, a.minionUid, a.equipUid); },
+      run(E, G, pid, a) {
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
+        return E.unequip(G, pid, a.minionUid, a.equipUid);
+      },
     },
     setReady: {
       phase: 'prep',
       run(E, G, pid, a) {
+        const blk = blockedByDiscard(G, pid); if (blk) return { ok: false, msg: blk };
         const p = G.players[pid];
         p.ready = !!a.ready;
         return ok();
