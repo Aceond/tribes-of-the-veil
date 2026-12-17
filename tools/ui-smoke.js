@@ -63,18 +63,18 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 
   page.on('dialog', d => d.accept());
   await page.click('#btnToDuel');
-  await page.waitForSelector('.fields');
+  await page.waitForSelector('.d2-field');
 
   // 决斗：每人每战场派一个
   async function assignAll() {
     for (let pid = 0; pid < 3; pid++) {
-      await page.click(`.pcard[data-pid="${pid}"]`);
-      const fields = await page.$$('.fslot.mine');
+      await page.click(`.d2-pill[data-selpid="${pid}"]`);
+      const fields = await page.$$('.d2-mine');
       for (let k = 0; k < fields.length; k++) {
-        const cards = await page.$$('.tray:not(.small) .card:not(.cooling)');
+        const cards = await page.$$('.d2-minions .card:not(.cooling)');
         if (!cards.length) break;
         await cards[k % cards.length].click();
-        const fs2 = await page.$$('.fslot.mine');
+        const fs2 = await page.$$('.d2-mine');
         await fs2[k].click();
       }
     }
@@ -82,6 +82,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   await assignAll();
   await page.screenshot({ path: path.join(OUT, 'smoke-6-duel.png') });
   await page.click('#btnResolve');
+  await page.waitForTimeout(3000);   // 等逐场揭晓动画播完
   await page.screenshot({ path: path.join(OUT, 'smoke-7-resolved.png') });
 
   const state = await page.evaluate(() => {

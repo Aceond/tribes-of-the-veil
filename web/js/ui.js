@@ -165,6 +165,9 @@
   // ───────── 主区路由 ─────────
   function renderMain() {
     const m = $('#hMain');
+    // 决斗阶段切到全宽对战布局（隐藏左侧玩家栏与右侧战报，玩家切换放进决斗顶栏）
+    const lay = document.querySelector('.layout');
+    if (lay) lay.classList.toggle('duel-full', !!(G && G.phase === 'duel' && G.duel));
     if (REMOTE && !G) return renderLobby(m);
     if (!G) return renderSetup(m);
     if (G.phase === 'setup') return renderSetup(m);
@@ -477,7 +480,7 @@
     };
   }
 
-  // ───────── 决斗 ─────────
+  // 决斗界面（新布局：左 手牌 / 操作 · 右 战场与逐条伤害明细）
   function renderDuel(m) {
     const d = G.duel;
     const p = G.players[sel.player];
@@ -497,144 +500,244 @@
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
+    const cost = E.drawCost(G, p);
+    const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
+
+    const head = `<header class="d2-head">
+      <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
+        ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体随从攻击力 +${sudden}；平局战场双方基地各 -1</span>` : ''}
+      </div>
+      <div class="d2-pills" title="切换当前操作的玩家">
+        ${G.players.map(pl => `<button class="d2-pill ${sel.player === pl.id ? 'on' : ''} ${pl.alive ? '' : 'dead'}" data-selpid="${pl.id}">
+          <b>${esc(pl.name)}</b><span>🪙${pl.gold} · 🏰${pl.hp}${pl.tech ? ' · ⚙' + pl.tech : ''}</span></button>`).join('')}
+      </div>
+    </header>`;
+
     if (!p.alive) {
-      m.innerHTML = `<div class="panel center"><h2>${esc(p.name)} 已出局</h2>
-  <p class="dim">在左侧选择其他玩家继续操作。</p></div>`;
+      m.innerHTML = `<div class="duel2">${head}<div class="panel center d2-dead"><h2>${esc(p.name)} 已出局</h2>
+        <p class="dim">点上方玩家按钮切换其他玩家继续操作。</p></div></div>`;
+      m.querySelectorAll('[data-selpid]').forEach(b => b.onclick = () => {
+        sel.player = +b.dataset.selpid; sel.minion = sel.spell = sel.equip = null; render();
+      });
       return;
     }
-    const myFields = E.fieldsOf(G, p.id);
-    const cost = E.drawCost(G, p);
-    m.innerHTML = `<div class="panel">
-  <div class="duelhead">
-    <h2>决斗 · 大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</h2>
-    <div class="res">当前操作：<b>${esc(p.name)}</b></div>
-  </div>
-  ${d.round >= G.cfg.suddenFrom ? `<div class="howto sudden">⚡ 决胜期：全体随从攻击力 +${(d.round - G.cfg.suddenFrom + 1) * G.cfg.suddenStep}；平局战场双方基地各 -1</div>` : ''}
-  <div class="howto">① 先在下方点选随从　② 再点上方己方战场槽位派遣　③ 撤回：点已派遣的槽位。法术同理（每战场至多 1 个）。</div>
-  <div class="fields">
-    ${d.fields.map(f => {
+
+    // ── 右侧战场行 ──
+    const fieldsHTML = d.fields.map(f => {
       const fIdx = revealOrder.indexOf(f.id);
       const shown = d.revealed && revealStep > fIdx;
       const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
-      if (alivePlayers.length < 2) return '';
-      return `<div class="field ${f.melee ? 'melee' : ''}">
-        <div class="fid">战场 ${f.id}${f.melee ? ' · 混战' : ''}</div>
-        <div class="slots">
-          ${alivePlayers.map(pid => {
-            const pl = G.players[pid];
-            const pk = d.picks[f.id][pid] || {};
-            const mn = pk.minion ? pl.minions.find(x => x.uid === pk.minion) : null;
-            const sp = pk.spell ? pl.spells.find(x => x.uid === pk.spell) : null;
-            const mine = pid === p.id;
-            const r = res && res.units ? res.units[pid] : null;
-            let inner;
-            if (d.revealed) {
-              if (!shown) inner = '<div class="hidden">结算中…</div>';
-              else if (r) inner = `<div class="rv ${r.dead ? 'dead' : ''}"><b>${esc(r.name)}</b><span>${r.dead ? '阵亡' : '存活 ' + r.hp}</span></div>`;
-              else inner = '<div class="rv none">未派遣</div>';
-              if (shown && pk.spell && sp) inner += `<div class="rvsp">✦ ${esc(sp.name)}</div>`;
-            } else if (mine) {
-              // 自己派出的暗置牌：别人看不到，但自己要看得到放的是哪张随从 / 法术
-              const bits = [];
-              if (mn) bits.push(`<div class="placed"><span class="pico">⚔</span><b>${esc(mn.name)}</b><span class="pstat">${mn.atk}/${mn.hp}</span></div>`);
-              if (sp) bits.push(`<div class="placed sp"><span class="pico">✦</span><b>${esc(sp.name)}</b><span class="pstat">速 ${sp.speed}</span></div>`);
-              inner = bits.length ? bits.join('') : '<div class="empty">点击派遣</div>';
-            } else {
-              // 别人派了什么、派没派，在揭晓前一律不可见
-              inner = '<div class="hidden">暗置中</div>';
-            }
-            return `<div class="fslot ${mine ? 'mine' : ''} ${mn || sp ? 'filled' : ''}" data-fid="${f.id}" data-pid="${pid}">
-              <div class="who">${esc(pl.name)}</div>${inner}
+      const mineHere = alivePlayers.includes(p.id);
+      const noOpp = alivePlayers.length < 2;
+      const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
+      const tileItems = alivePlayers.map(pid => {
+        const pl = G.players[pid];
+        const pk = (d.picks[f.id] || {})[pid] || {};
+        const mn = pk.minion ? pl.minions.find(x => x.uid === pk.minion) : null;
+        const mine = pid === p.id;
+        const r = res && res.units ? res.units[pid] : null;
+        let tile;
+        if (d.revealed) {
+          if (!shown) {
+            tile = `<div class="d2-unit unknown"><span class="q">…</span><span><i class="d2-owner">${esc(pl.name)}</i>结算中…</span></div>`;
+          } else if (r) {
+            const card = mn ? window.CARD_BY_ID[mn.cardId] : null;
+            tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${r.dead ? 'dead' : ''}">
+              ${card ? `<img src="${Art.url(card)}" alt="" loading="lazy">` : ''}
+              <div class="uinfo"><b>${esc(r.name)}</b>
+                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${mn && r.hp < mn.maxHp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div></div>
             </div>`;
-          }).join('')}
+          } else {
+            tile = `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
+          }
+        } else if (mine) {
+          tile = mn
+            ? `<div class="d2-unit mine">
+                <img src="${Art.url(window.CARD_BY_ID[mn.cardId])}" alt="" loading="lazy">
+                <div class="uinfo"><b>${esc(mn.name)}</b>
+                  <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i></div></div>
+              </div>`
+            : `<div class="d2-unit unknown empty-slot"><span class="q">＋</span><span><i class="d2-owner">${esc(pl.name)}</i>点击派遣</span></div>`;
+        } else {
+          tile = `<div class="d2-unit unknown"><span class="q">?</span><span><i class="d2-owner">${esc(pl.name)}</i>暗置中</span></div>`;
+        }
+        if (!d.revealed && mine) {
+          const armed = (sel.minion || sel.spell) ? ' armed' : '';
+          return { mine: true, html: `<div class="d2-mine${armed}" data-fid="${f.id}" title="点击派遣 / 撤回">${tile}</div>` };
+        }
+        return { mine, html: tile };
+      });
+      // 普通战场：双方之间一个 VS；混战：我方在左，VS 之后并排其余对手（人多自动换行）
+      const unitsHTML = f.melee
+        ? (() => {
+            const mine = tileItems.filter(x => x.mine).map(x => x.html).join('');
+            const others = tileItems.filter(x => !x.mine).map(x => x.html).join('');
+            return mine ? mine + '<span class="d2-vs">VS</span>' + others : others;
+          })()
+        : tileItems.map(x => x.html).join('<span class="d2-vs">VS</span>');
+
+      // 法术条：暗置时只显示自己的；揭晓后该场亮出才显示
+      const spChips = [];
+      for (const pid of alivePlayers) {
+        const pk = (d.picks[f.id] || {})[pid] || {};
+        const pl = G.players[pid];
+        const sp = pk.spell ? pl.spells.find(x => x.uid === pk.spell) : null;
+        if (!sp) continue;
+        const mine = pid === p.id;
+        if (!d.revealed && !mine) continue;
+        if (d.revealed && !shown) continue;
+        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i></span>`);
+      }
+
+      // 结果徽标 + 伤害明细
+      let badge = `<span class="badge wait">${d.revealed ? '结算中…' : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;
+      let rep = `<div class="wait">${d.revealed ? '结算中…' : (mineHere ? '已暗置 · 揭晓后显示攻击 / 受击明细' : '非当前玩家战场 · 等待揭晓')}</div>`;
+      if (res) {
+        if (noOpp) {
+          badge = `<span class="badge draw">无对手 · 不结算</span>`;
+          rep = `<div class="wait">本场不足 2 名存活玩家</div>`;
+        } else {
+          const cls = res.winner === p.id ? 'win' : (res.winner != null ? 'lose' : 'draw');
+          const label = res.winner != null && res.winner !== p.id ? E.fieldResultText(G, res) + '（对方）' : E.fieldResultText(G, res);
+          badge = `<span class="badge ${cls}">${esc(label)}</span>`;
+          const lines = E.fieldDamageLines(G, res);
+          rep = lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`;
+        }
+      }
+
+      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''}">
+        <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
+        <div class="d2-box">
+          <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}</div>
+          <div class="d2-units">${unitsHTML}</div>
+          ${spChips.length ? `<div class="d2-spl">${spChips.join('')}</div>` : ''}
         </div>
-        ${res ? `<div class="fres ${res.winner != null ? 'win' : 'draw'}">${esc(E.fieldResultText(G, res))}</div>` : ''}
-        ${res && E.fieldDamageLines(G, res).length ? `<div class="fdmg">${E.fieldDamageLines(G, res).map(t => `<div class="fdmgline">${esc(t)}</div>`).join('')}</div>` : ''}
+        <div class="d2-report">${rep}</div>
       </div>`;
-    }).join('')}
-  </div>
+    }).join('');
 
-  <h3>待命随从 <small>${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 张；冷却中的置灰，同一小回合不可重复派遣</small></h3>
-  <div class="tray">
-    ${p.minions.map(mn => {
-      const usable = E.minionUsable(G, p.id, mn);
-      return `<div class="tslot ${usable ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}</div>`;
-    }).join('')}
-  </div>
-  ${p.pendingCard && !d.revealed ? `<div class="discardwarn">抽到随从「${esc(p.pendingCard.name)}」，但随从格已满 ${E.MINION_CAP} 格：请选择要用它替换掉的随从（先抽卡、再替换）。
-    <div class="pendcard">${cardHTML(window.CARD_BY_ID[p.pendingCard.cardId], { inst: p.pendingCard, pid: p.id })}</div>
-    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}</div>
-  </div>` : ''}
-  ${duelDrawBar(p, d)}
-  ${d.revealed ? '' : `<div class="drawbar">
-    <span class="lbl">升级随从（每名限一次）</span>
-    ${p.minions.filter(mn => E.upgradeCost(mn) !== null).length
-      ? p.minions.filter(mn => E.upgradeCost(mn) !== null).map(mn =>
-          `<button class="btn sm ${E.isSkillRarity(mn) ? 'gold' : ''}" data-up="${mn.uid}">${E.isSkillRarity(mn) ? '强化' : '升级'}「${esc(mn.name)}」${E.upgradeCost(mn)}金</button>`).join('')
-      : `<span class="dim">没有可升级的随从</span>`}
-  </div>`}
-  ${d.revealed ? '' : `<div class="drawbar">
-    <span class="lbl">装备（每名角色 1 件，特殊可多带；场上 / 场下揭晓前都能装）</span>
-    ${p.equips.length
-      ? p.equips.map(e => `<button class="btn sm eqbtn ${sel.equip === e.uid ? 'primary' : ''}" data-eq="${e.uid}" title="${esc(e.text || '')}"><b>${esc(e.name)}</b><small>${esc(e.text || '无效果说明')}</small></button>`).join('')
-      : '<span class="dim">没有装备</span>'}
-    ${sel.equip ? `<span class="hint ok">已选装备 → 点下方随从装上<button class="btn sm" data-eq="none">取消</button></span>` : '<span class="hint">先点装备，再点随从</span>'}
-  </div>`}
-  ${d.revealed ? '' : synthBar(p)}
-  <h3>法术 <small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></h3>
-  <div class="tray small">
-    ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="tslot ${ready ? '' : 'cooling'}">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
-  </div>
+    // ── 左侧手牌 / 操作 ──
+    const pc = p.pendingCard;
+    const pendHTML = (pc && !d.revealed) ? `<div class="d2-pending">
+      <div><b>抽到随从「${esc(pc.name)}」，但随从格已满 ${E.MINION_CAP} 格</b>　请选择要用它替换掉的随从（先抽卡、再替换）</div>
+      <div class="d2-pendrow">
+        <span class="d2-pendmini"><img src="${Art.url(window.CARD_BY_ID[pc.cardId])}" alt=""><b>${esc(pc.name)}</b></span>
+        ${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
+      </div>
+    </div>` : '';
 
-  <div class="row end">
-    ${d.revealed
-      ? `<button class="btn primary big" id="btnNextSub">${d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →'}</button>`
-      : `<button class="btn primary big" id="btnResolve">揭晓并结算</button>`}
+    m.innerHTML = `<div class="duel2">
+  ${head}
+  <div class="d2-body">
+    <section class="d2-left">
+      <div class="d2-sec">
+        <div class="d2-sech"><b>随从</b><small>占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格 · 冷却中的置灰，同一小回合不可重复派遣；每名随从只能升级一次</small></div>
+        <div class="d2-minions">
+          ${p.minions.map(mn => {
+            const usable = E.minionUsable(G, p.id, mn);
+            const uc = E.upgradeCost(mn);
+            const skill = E.isSkillRarity(mn);
+            return `<div class="d2-mslot">
+              ${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}
+              ${d.revealed ? '' : `<button class="btn sm d2-up ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>`}
+            </div>`;
+          }).join('') || '<div class="dim">还没有随从</div>'}
+        </div>
+      </div>
+      <div class="d2-sec">
+        <div class="d2-sech"><b>装备</b><small>点装备选中，再点下方随从装上（每名随从 1 件，永久绑定；场上 / 场下揭晓前都能装）</small></div>
+        <div class="d2-equips ${d.revealed ? 'locked' : ''}">
+          ${p.equips.map(e => `<div class="d2-mcard">${cardHTML(window.CARD_BY_ID[e.cardId], { inst: e, pid: p.id, sel: !d.revealed && sel.equip === e.uid })}</div>`).join('') || '<div class="dim">没有装备</div>'}
+        </div>
+      </div>
+      <div class="d2-sec">
+        <div class="d2-sech"><b>法术</b><small>本大回合用过即锁定，大回合结束后刷新；同战场按速度从低到高结算</small></div>
+        <div class="d2-spells ${d.revealed ? 'locked' : ''}">
+          ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="d2-mcard">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: !d.revealed && sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
+        </div>
+      </div>
+      ${pendHTML}
+      <footer class="d2-acts">
+        ${d.revealed ? '' : synthBar(p)}
+        <div class="d2-res">
+          <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
+          <span class="dim">保底 ${p.pity}/9</span>
+          <span class="d2-tip">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')}</span>
+        </div>
+        <div class="d2-btns">
+          <span class="d2-lbl">抽卡 ${cost} 金</span>
+          <button class="btn sm primary" data-dd="minion" ${d.revealed || pc ? 'disabled' : ''}>种族随从</button>
+          <button class="btn sm primary" data-dd="neutral" ${d.revealed || pc ? 'disabled' : ''}>中立随从</button>
+          <button class="btn sm primary" data-dd="equip" ${d.revealed || pc ? 'disabled' : ''}>装备</button>
+          <button class="btn sm primary" data-dd="spell" ${d.revealed || pc ? 'disabled' : ''}>法术</button>
+          ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
+          ${d.revealed
+            ? `<button class="btn primary d2-go" id="btnNextSub">${d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →'}</button>`
+            : `<button class="btn primary d2-go" id="btnResolve">揭晓并结算</button>`}
+        </div>
+      </footer>
+    </section>
+    <div class="d2-div" aria-hidden="true"></div>
+    <section class="d2-right">
+      ${fieldsHTML}
+      <div class="d2-note">${d.revealed ? '按 A → B → C → D → F 顺序逐场揭晓；右侧逐条列出谁对谁造成了多少伤害。' : '暗置阶段：只有自己派出的随从 / 法术可见，对手一律显示「暗置中」；揭晓后显示逐条伤害明细。'}</div>
+    </section>
   </div>
 </div>`;
 
-    // 决斗期装备选择
+    // ── 事件绑定 ──
+    m.querySelectorAll('[data-selpid]').forEach(b => b.onclick = () => {
+      sel.player = +b.dataset.selpid; sel.minion = sel.spell = sel.equip = null; render();
+    });
     m.querySelectorAll('[data-syn]').forEach(b => b.onclick = () => {
       act('combine', { pid: p.id, type: b.dataset.syn });
     });
-    m.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
-      const u = b.dataset.eq;
-      if (u === 'none' || sel.equip === u) sel.equip = null;
-      else { sel.equip = u; sel.minion = null; sel.spell = null; }
-      render();
-    });
-    // 决斗期抽卡：先抽卡；若抽到随从且满格，引擎会挂起 pendingCard，再由玩家点下方「替换」按钮选择
+    m.querySelectorAll('[data-unequip]').forEach(b => b.onclick = () => { sel.equip = null; render(); });
     m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
+      if (b.disabled) return;
       act('draw', { pid: p.id, pool: b.dataset.dd });
     });
     m.querySelectorAll('[data-replace]').forEach(b => b.onclick = () => {
       sel.minion = null; sel.spell = null;
       act('replace', { pid: p.id, uid: b.dataset.replace });
     });
-    m.querySelectorAll('.tray:not(.small) .card').forEach(el => el.onclick = () => {
+    m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (b.disabled) return;
+      act('upgrade', { pid: p.id, uid: b.dataset.up });
+    });
+    m.querySelectorAll('.d2-minions .card').forEach(el => el.onclick = () => {
       const mn = p.minions.find(x => x.uid === el.dataset.uid);
       if (!mn) return;
-      // 已选装备：点随从（无论是否已上场 / 冷却）→ 装上装备
-      if (sel.equip) {
+      if (sel.equip && !d.revealed) {
         const eqUid = sel.equip; sel.equip = null;
         act('equip', { pid: p.id, equipUid: eqUid, minionUid: mn.uid });
         return;
       }
+      if (d.revealed) return;
       if (!E.minionUsable(G, p.id, mn)) return alert('该随从冷却中');
       sel.minion = sel.minion === mn.uid ? null : mn.uid; sel.spell = null; render();
     });
-    m.querySelectorAll('.tray.small .card').forEach(el => el.onclick = () => {
+    m.querySelectorAll('.d2-equips .card').forEach(el => el.onclick = () => {
+      if (d.revealed) return;
+      const uid = el.dataset.uid;
+      sel.equip = sel.equip === uid ? null : uid;
+      if (sel.equip) { sel.minion = null; sel.spell = null; }
+      render();
+    });
+    m.querySelectorAll('.d2-spells .card').forEach(el => el.onclick = () => {
+      if (d.revealed) return;
       const sp = p.spells.find(x => x.uid === el.dataset.uid);
       if (!sp) return;
       if (sp.active) return alert('该持续性法术正在生效中，被否决后才能重新释放');
       if (sp.cdRound === d.round) return alert('该法术本大回合已用过，大回合结束后刷新');
       sel.spell = sel.spell === sp.uid ? null : sp.uid; sel.minion = null; sel.equip = null; render();
     });
-    m.querySelectorAll('.fslot.mine').forEach(el => el.onclick = () => {
-      const fid = el.dataset.fid;
+    m.querySelectorAll('.d2-mine').forEach(el => el.onclick = () => {
       if (d.revealed) return;
-      const pk = d.picks[fid][p.id] || {};
+      const fid = el.dataset.fid;
+      const pk = (d.picks[fid] || {})[p.id] || {};
       if (sel.minion) {
         const uidv = sel.minion; sel.minion = null;
         act('assign', { pid: p.id, fieldId: fid, minionUid: uidv });
@@ -652,7 +755,7 @@
         act('assign', { pid: p.id, fieldId: fid, minionUid: null });
         act('cast', { pid: p.id, fieldId: fid, spellUid: null });
       } else {
-        alert('请先在下方点选一个随从或法术，再点这个战场槽位。');
+        alert('请先在左侧点选一个随从或法术，再点这个战场。');
       }
     });
     const rs = $('#btnResolve');
@@ -660,7 +763,6 @@
     const ns = $('#btnNextSub');
     if (ns) ns.onclick = () => { sel.minion = null; sel.spell = null; act('nextSub', {}); };
   }
-
   // ───────── 结束 ─────────
   function renderOver(m) {
     const w = G.winner != null ? G.players[G.winner] : null;

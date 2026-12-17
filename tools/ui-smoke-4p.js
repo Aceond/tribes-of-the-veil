@@ -41,7 +41,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 
   await page.waitForSelector('.drawbar');
   await page.click('#btnToDuel');
-  await page.waitForSelector('.fields');
+  await page.waitForSelector('.d2-field');
   await page.screenshot({ path: path.join(OUT, 'p4-2-duel.png') });
 
   const layout = await page.evaluate(() => {

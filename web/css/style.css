@@ -276,3 +276,163 @@ small{color:var(--dim);font-weight:400}
 .urlrow .ulbl{flex:none;font-size:12px;color:var(--dim);min-width:58px}
 .urlrow .url{flex:1;min-width:0;word-break:break-all;color:#7fd1ff;font-size:13px}
 .howto code{background:#232838;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+
+/* ════════ 决斗界面新布局（左：手牌与操作 · 右：战场与伤害明细） ════════ */
+.layout.duel-full{grid-template-columns:1fr}
+.layout.duel-full .side,.layout.duel-full .logbox{display:none}
+.layout.duel-full .main{padding:0;overflow:hidden;min-height:0;display:flex;flex-direction:column}
+.duel2{display:flex;flex-direction:column;min-height:0;gap:8px;padding:10px 14px 0;min-width:0}
+.layout.duel-full .duel2{flex:1 1 auto;min-height:0}
+.duel2 .panel.center{margin:20px auto}
+
+/* 顶栏：标题 / 回合 / 切换玩家 */
+.d2-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.d2-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+.d2-title b{font-size:19px;letter-spacing:3px;color:var(--gold)}
+.d2-round{font-size:13px;color:#cfd5e3}
+.d2-sudden{font-size:11.5px;color:#f1c40f;background:#3a2a12;border:1px solid #6b4c14;border-radius:6px;padding:1px 8px}
+.d2-status{font-size:12px;color:var(--dim)}
+.d2-pills{display:flex;gap:6px;flex-wrap:wrap}
+.d2-pill{display:inline-flex;align-items:baseline;gap:6px;background:#232838;border:1px solid #3a4259;border-radius:8px;padding:3px 9px;cursor:pointer;color:var(--txt);font-family:inherit;font-size:12px;transition:.12s}
+.d2-pill b{font-size:12.5px}
+.d2-pill span{font-size:11px;color:var(--dim)}
+.d2-pill:hover{border-color:#5a6688}
+.d2-pill.on{border-color:var(--gold);background:#3a3420;box-shadow:0 0 0 1px var(--gold) inset}
+.d2-pill.on span{color:#ffe9a3}
+.d2-pill.dead{opacity:.5;filter:grayscale(.6)}
+
+/* 主体两栏 */
+.d2-body{flex:1;min-height:0;display:flex}
+.d2-left{flex:0 0 56%;min-width:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-bottom:2px;scrollbar-width:thin}
+.d2-div{flex:none;width:2px;margin:4px 2px;border-radius:2px;background:linear-gradient(180deg,transparent,#3a4259 12%,#5a6688 50%,#3a4259 88%,transparent)}
+.d2-right{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:0 4px 10px 10px;scrollbar-width:thin}
+
+/* 左侧分区与手牌卡 */
+.d2-sec{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}
+.d2-sech{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.d2-sech b{font-size:14px;color:var(--gold);letter-spacing:2px}
+.d2-sech small{font-size:11px;color:var(--dim)}
+.d2-minions,.d2-equips,.d2-spells{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px 3px 8px 2px;scrollbar-width:thin}
+.d2-mslot{flex:0 0 170px;display:flex;flex-direction:column;gap:5px}
+.d2-mslot .card{width:100%;aspect-ratio:auto;height:286px;flex:none}
+.d2-mslot .card .art{height:40%}
+.d2-mslot .card .gem{width:16px;height:16px;top:calc(40% - 8px)}
+.d2-minions .card .cname{font-size:14px;padding:4px 6px}
+.d2-minions .card .ctext{font-size:12px;line-height:1.62;padding:7px 9px;color:#d8deea}
+.d2-minions .card .cmeta{font-size:10px;padding:3px 6px}
+.d2-minions .card .atk,.d2-minions .card .hp{width:28px;height:28px;font-size:14px}
+.d2-mcard{flex:0 0 126px}
+.d2-spells .d2-mcard{flex:0 0 132px}
+.d2-equips .card .cname,.d2-spells .card .cname{font-size:12.5px;padding:2px 6px}
+.d2-equips .card .ctext,.d2-spells .card .ctext{font-size:11px;line-height:1.45;padding:5px 7px}
+.d2-equips .card .cmeta,.d2-spells .card .cmeta{font-size:10px;padding:3px 6px}
+.d2-spells .card .cmeta{gap:2px;padding:3px 4px;overflow:hidden}
+.d2-spells .card .cmeta .spd{padding:0 2px;font-size:9.5px}
+.d2-equips.locked .card,.d2-spells.locked .card{cursor:default}
+.d2-equips.locked .card:hover,.d2-spells.locked .card:hover{transform:none;border-color:#3c445c}
+/* 卡面高度固定后：只有效果文本区可收缩滚动，其余不收缩 */
+.d2-left .card .art,.d2-left .card .stats,.d2-left .card .cname,.d2-left .card .cmeta{flex:none}
+.d2-left .card .mcard .cmeta>*,.d2-left .card .cmeta>*{flex:none;white-space:nowrap}
+.d2-left .card .ctext{min-height:0;overflow:auto;scrollbar-width:none}
+.d2-left .card .ctext::-webkit-scrollbar{display:none}
+.d2-up{width:100%;padding:4px 6px !important;font-size:12px !important;text-align:center}
+.d2-up:disabled{opacity:.45;cursor:not-allowed}
+
+/* 抽到满员随从的替换提示 */
+.d2-pending{flex:none;background:#3a2b1c;border:1px solid #8a6426;border-left:4px solid var(--gold);color:#ffd98a;border-radius:7px;padding:8px 10px;font-size:12.5px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+.d2-pending b{color:var(--gold)}
+.d2-pendrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.d2-pendmini{display:inline-flex;align-items:center;gap:6px;background:#1b1f2b;border:1px solid #6b5524;border-radius:6px;padding:2px 8px 2px 2px;color:#ffe9a3;font-size:11.5px}
+.d2-pendmini img{width:30px;height:36px;object-fit:cover;border-radius:4px;display:block;border:1px solid #2c3242}
+
+/* 底部操作条（吸底） */
+.d2-acts{position:sticky;bottom:0;z-index:3;margin-top:auto;flex:none;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;padding:7px 10px 9px;display:flex;flex-direction:column;gap:6px;box-shadow:0 -10px 20px rgba(10,12,18,.55)}
+.d2-acts .drawbar{margin:0;padding:4px 6px;background:#1a1e2a}
+.d2-res{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;font-size:13px;color:#cfd5e3}
+.d2-res b{color:#fff}
+.d2-tip{font-size:11px;color:var(--dim);flex-basis:100%;line-height:1.4}
+.d2-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.d2-lbl{font-size:12px;font-weight:700;color:#cfd5e3;margin-right:2px}
+.d2-go{margin-left:auto;padding:7px 18px !important;font-size:13.5px !important;width:auto !important}
+
+/* 右侧：战场行（字母 │ 战场框 │ 战报） */
+.d2-field{flex:none;display:flex;gap:9px;align-items:stretch;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px 8px 6px;min-height:112px}
+.d2-field.melee{border-color:#5c4494;background:linear-gradient(90deg,#231d33,#1f232e 42%)}
+.d2-letter{flex:none;width:44px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900;font-style:italic;line-height:1;color:var(--gold);letter-spacing:-1px;text-shadow:0 2px 0 #000,0 0 14px rgba(241,196,15,.25);padding-top:2px}
+.d2-field.melee .d2-letter{color:#c9a6ff;text-shadow:0 2px 0 #000,0 0 14px rgba(160,110,255,.35)}
+.d2-box{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;justify-content:center}
+.d2-boxh{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dim);min-width:0}
+.d2-boxh .fname{font-weight:700;color:#e6e9f0;white-space:nowrap}
+.d2-boxh .fwho{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d2-boxh .badge{margin-left:auto;flex:none;font-size:11px;padding:1px 9px;border-radius:999px;font-weight:700;white-space:nowrap}
+.badge.win{background:#1f3a2a;color:var(--green);border:1px solid #2b5a3f}
+.badge.lose{background:#3a1f1f;color:#ff8f86;border:1px solid #6b2f2f}
+.badge.draw{background:#2a2f3d;color:#b8c0d4;border:1px solid #3a4259}
+.badge.wait{background:#1d2230;color:var(--dim);border:1px dashed #3a4259;font-weight:400}
+.d2-units{display:flex;align-items:center;gap:5px 6px;flex-wrap:wrap}
+.d2-mine{display:flex;flex-direction:column;gap:4px;border-radius:8px;cursor:pointer}
+.d2-mine:hover .d2-unit{border-color:var(--gold)}
+.d2-mine.armed{outline:2px dashed var(--gold);outline-offset:2px}
+.d2-field.ended .d2-mine{cursor:default}
+.d2-field.ended .d2-mine:hover .d2-unit{border-color:#353d52}
+.d2-unit{flex:0 1 auto;min-width:0;max-width:176px;display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid #353d52;border-radius:8px;padding:4px 7px 4px 4px}
+.d2-unit img{width:36px;height:44px;object-fit:cover;border-radius:5px;flex:none;display:block;background:#111;border:1px solid #2c3242}
+.d2-unit .uinfo{display:flex;flex-direction:column;gap:3px;min-width:0}
+.d2-unit .uinfo b{font-size:11.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:94px}
+.d2-unit .urow{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--dim);min-width:0}
+.d2-owner{font-style:normal;font-size:9.5px;line-height:1.5;background:#2b3244;color:#cfd5e3;border-radius:3px;padding:0 4px;white-space:nowrap;flex:none}
+.d2-unit .u-atk,.d2-unit .u-hp{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 3px;border-radius:50%;font-size:11px;font-weight:800;font-style:normal;border:2px solid #12141a;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums;flex:none}
+.d2-unit .u-atk{background:radial-gradient(#f6d24a,#c99700);color:#2a1c00}
+.d2-unit .u-hp{background:radial-gradient(#ff6b5e,#b3261e);color:#fff}
+.d2-unit .u-hp.hurt{background:radial-gradient(#ffd24a,#b37a1e)}
+.d2-unit .u-tag{font-size:10px;color:#9aa3b5;white-space:nowrap}
+.d2-unit.mine{border-color:#4a6fa5;background:#1d293b;box-shadow:0 0 0 1px rgba(74,111,165,.35) inset}
+.d2-unit.mine .uinfo b{color:#dbe9ff}
+.d2-unit.dead{border-color:#5a2a2a;background:#221a1c}
+.d2-unit.dead img{filter:grayscale(1) brightness(.65)}
+.d2-unit.dead .uinfo b{text-decoration:line-through;color:#ff8f86}
+.d2-unit.dead .u-tag{color:#ff8f86}
+.d2-unit.unknown{flex:0 1 132px;min-height:56px;justify-content:center;gap:5px;border-style:dashed;background:#1b202c;color:var(--dim);font-size:11px;padding:4px 10px}
+.d2-unit.unknown .q{font-size:18px;font-weight:900;color:#5a6688;line-height:1;flex:none}
+.d2-unit.unknown.empty-slot{border-color:#6b5a2a;background:#22201a;color:#e2c87a}
+.d2-unit.unknown.empty-slot .q{color:#c9a227}
+.d2-vs{flex:none;font-size:10px;color:var(--dim);font-weight:700;letter-spacing:.5px}
+.d2-spl{display:flex;flex-wrap:wrap;gap:5px}
+.d2-sp{display:inline-flex;align-items:center;gap:5px;font-size:11px;background:#1a2233;border:1px solid #2d3d5a;border-radius:5px;padding:1px 7px;color:#bfe4ff;line-height:1.6}
+.d2-sp.mine{border-color:#3d6ea3;background:#1c2c42}
+.d2-sp em{font-style:normal;font-size:10px;padding:0 4px;border-radius:3px;background:#274a66;color:#fff;font-weight:700}
+.d2-sp .spx{color:#7fd1ff;font-style:normal}
+.d2-report{flex:none;width:204px;align-self:stretch;border-left:1px dashed #2c3242;padding-left:9px;display:flex;flex-direction:column;gap:3px;justify-content:center;min-width:0;overflow:auto;scrollbar-width:thin}
+.d2-report .rl{font-size:10.5px;line-height:1.5;color:#c6cbda;word-break:break-word}
+.d2-report .wait{font-size:11px;color:var(--dim);line-height:1.5}
+.d2-note{flex:none;font-size:11px;color:var(--dim);line-height:1.6;padding:2px 4px 8px}
+
+/* 中屏：收窄字母列 / 战报列，避免战场块拥挤 */
+@media (max-width:1220px){
+  .d2-left{flex-basis:54%}
+  .d2-letter{width:34px;font-size:26px}
+  .d2-report{width:168px;padding-left:7px}
+  .d2-report .rl{font-size:10px}
+  .d2-unit .uinfo b{max-width:74px}
+  .d2-unit{max-width:148px}
+  .d2-mslot{flex-basis:156px}
+  .d2-mslot .card{height:270px}
+  .d2-mcard{flex-basis:114px}
+  .d2-spells .d2-mcard{flex-basis:120px}
+}
+/* 窄屏（手机 / 竖屏）：战场在上、手牌在下，操作条吸底 */
+@media (max-width:960px){
+  .duel2{padding:8px 10px 0}
+  /* 纵向滚动：战场排在最上，手牌与操作条在下方（order 需要 flex 才生效） */
+  .d2-body{display:flex;flex-direction:column;overflow-y:auto}
+  .d2-left,.d2-right{flex:none;width:auto;overflow:visible;padding:0 0 8px}
+  .d2-right{order:-1}
+  .d2-div{display:none}
+  .d2-field{flex-wrap:wrap;min-height:0}
+  .d2-box{flex:1 1 0}
+  .d2-report{flex:1 1 100%;width:auto;border-left:0;border-top:1px dashed #2c3242;padding:6px 2px 0 0}
+  .d2-acts{position:sticky;bottom:0}
+  .d2-mslot{flex-basis:148px}
+  .d2-mslot .card{height:254px}
+  .d2-go{margin-left:0}
+}

@@ -68,3 +68,16 @@ body.play{display:block;min-height:100%}
   .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .btn.big{width:auto}
 }
+
+/* ── 决斗新布局：玩家端放宽容器，手机仍可纵向滚动 ── */
+.pmain.pmain-wide{max-width:none;padding:8px 12px 0}
+.pmain-wide .duel2{height:calc(100vh - 56px);padding:6px 2px 0}
+.pmain-wide .d2-res{font-size:12px;gap:9px}
+.plog{max-width:none}
+.pmain-wide + .plog{padding:0 14px}
+.plog > h3, .plog > div{max-width:760px;margin-left:auto;margin-right:auto}
+@media (max-width:960px){
+  .pmain.pmain-wide{padding:8px 8px 0}
+  .pmain-wide .duel2{height:calc(100vh - 54px)}
+  .d2-act .btn, .d2-btns .btn{flex:1 1 auto}
+}

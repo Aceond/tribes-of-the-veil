@@ -162,19 +162,19 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     ok(/备战完毕/.test(readyTxt), '主持台应看到「备战完毕」标记');
 
     await host.click('#btnToDuel');
-    await host.waitForSelector('.fields', { timeout: 8000 });
-    await players[0].waitForSelector('.fields', { timeout: 8000 });
+    await host.waitForSelector('.d2-field', { timeout: 8000 });
+    await players[0].waitForSelector('.d2-field', { timeout: 8000 });
 
     // 决斗：玩家各自派遣
     async function assignAll(page) {
-      const fields = await page.$$('.fslot.mine');
+      const fields = await page.$$('.d2-mine');
       for (let k = 0; k < fields.length; k++) {
-        const cards = await page.$$('.tray:not(.small) .card:not(.cooling)');
+        const cards = await page.$$('.d2-minions .card:not(.cooling)');
         if (!cards.length) break;
         await cards[k % cards.length].click();
-        const fs2 = await page.$$('.fslot.mine');
+        const fs2 = await page.$$('.d2-mine');
         await fs2[k].click();
-        await sleep(150);
+        await sleep(180);
       }
     }
     for (let i = 0; i < 3; i++) { await assignAll(players[i]); await sleep(200); }
@@ -183,13 +183,13 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await host.screenshot({ path: path.join(OUT, 'net-10-host-duel.png') });
 
     // 玩家页只看得到「暗置中」，连对方派没派都不能看出来；自己的槽位要显示「已派遣」
-    const hiddenTxt = await players[0].$$eval('.fslot:not(.mine) .hidden', els => els.map(e => e.textContent).join('|'));
+    const hiddenTxt = await players[0].$$eval('.d2-unit.unknown', els => els.map(e => e.textContent).join('|'));
     ok(/暗置中/.test(hiddenTxt), '玩家页应显示别人「暗置中」');
     ok(!/已派遣/.test(hiddenTxt), '揭晓前不应暴露别人有没有派');
-    const ownTxt = await players[0].$$eval('.fslot.mine', els => els.map(e => e.textContent).join('|'));
-    ok(/已派遣/.test(ownTxt), '玩家自己的槽位应显示「已派遣」，实际：' + ownTxt);
-    const namesInSlots = await players[0].$$eval('.fslot:not(.mine)', els => els.map(e => e.textContent).join('|'));
-    const myCardNames = await players[0].$$eval('.tray .card .cname', els => els.map(e => e.textContent));
+    const ownCount = await players[0].$$eval('.d2-mine .d2-unit.mine', els => els.length);
+    ok(ownCount >= 1, '玩家自己的槽位应显示已派出的随从卡块，实际 ' + ownCount);
+    const namesInSlots = await players[0].$$eval('.d2-unit.unknown', els => els.map(e => e.textContent).join('|'));
+    const myCardNames = await players[0].$$eval('.d2-minions .card .cname', els => els.map(e => e.textContent));
     const leaked = myCardNames.some(n => n.length > 1 && namesInSlots.includes(n));
     ok(!leaked, '玩家页的别人槽位不应出现具体卡牌名');
 
@@ -205,7 +205,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await host.click('#btnMask');
     await sleep(300);
     await host.screenshot({ path: path.join(OUT, 'net-13-host-masked.png') });
-    const masked = await host.$$eval('.fslot:not(.mine) .hidden', els => els.length);
+    const masked = await host.$$eval('.d2-unit.unknown', els => els.length);
     ok(masked >= 0, '遮蔽模式不应报错');
     await host.click('#btnMask');
 
