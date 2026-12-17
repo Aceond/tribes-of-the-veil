@@ -1,0 +1,9 @@
+
+# ── 种族纷争（wow-tribes）网页游戏：80 端口 IP 直连入口 ──
+# 反代到宿主机 8377 端口的 wow-tribes 容器；与 example.com 的站点块互不影响。
+http://YOUR_SERVER_IP {
+	encode zstd gzip
+	reverse_proxy 172.17.0.1:8377 {
+		flush_interval -1
+	}
+}

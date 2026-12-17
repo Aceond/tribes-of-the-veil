@@ -45,6 +45,15 @@ node server/server.js --tunnel
 导入的事件组会**优先进入跑团牌堆**（事件数不足 10 个时用内置组补齐）；离线存本机浏览器，联机存 `server/custom-groups.json` 并广播给所有玩家。也支持直接粘贴 JSON 格式事件组。
 语法与示例见 [`docs/事件导入器.md`](docs/事件导入器.md)，导入器内置「载入示例」与语法速查。
 
+## 公网部署
+
+示例部署在云服务器 `YOUR_SERVER_IP`：
+
+- **游戏入口**：http://YOUR_SERVER_IP/ （玩家端同地址 + `#play`）
+- **主持密码**：见 `deploy/docker-compose.yml` 的 `HOST_PASS`（当前 `CHANGE_ME`；公网入口必须带密码）
+- 部署方式：`node:22-alpine` 容器 + 宿主机 Caddy（80 端口按 IP 反代到 8377），完整说明与更新/回滚步骤见 [`docs/部署说明.md`](docs/部署说明.md)；编排与 Caddy 片段见 `deploy/`。
+- 服务器目录：`/srv/wow-tribes/{docker-compose.yml,app,data}`；文件下载目录 `/srv/downloads/` 保留每次发行的 zip 包。
+
 ## 卡牌导入器（自定义卡牌）
 
 主持台顶栏「**卡牌导入**」打开卡牌导入器（与事件导入器同一套流程：编译预览 → 导入并启用 → 已导入列表 / 删除 / 同名覆盖更新）：
@@ -102,4 +111,5 @@ node tools/ui-smoke-card-import.js # 卡牌导入器（打开/预览/报错/导�
 - [卡牌导入器](docs/卡牌导入器.md)
 - [事件体系](docs/事件体系.md)
 - [事件组全览](docs/事件组全览.md)（自动生成）
+- [公网部署](docs/部署说明.md)
 - [内网穿透](docs/内网穿透.md)

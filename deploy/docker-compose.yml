@@ -1,0 +1,31 @@
+# 种族纷争（wow-tribes）公网部署编排
+# 说明：零依赖 Node 服务，官方 node:22-alpine 镜像直接运行，无需构建；
+# 应用代码挂载在 ./app（只读），房间与自定义事件/卡牌存档挂载在 ./data。
+#
+# 部署目录：/srv/wow-tribes
+#   app/    ← 解压发行包（server/ web/ docs/ ...）
+#   data/   ← room.json / custom-groups.json / custom-cards.json
+#
+# 公网入口通过宿主 80 端口的 Caddy 反向代理到本容器（端口 8377 不对公网开放：
+# 云安全组仅放行 80/443 等白名单端口，8377 外部不可达）。
+services:
+  wow-tribes:
+    image: node:22-alpine
+    container_name: wow-tribes
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server/server.js", "8377"]
+    environment:
+      PORT: "8377"
+      ROOM_FILE: /data/room.json
+      CUSTOM_GROUPS_FILE: /data/custom-groups.json
+      CUSTOM_CARDS_FILE: /data/custom-cards.json
+      # 公网部署：打开主持台需要输入此密码（改完 docker compose up -d 重建生效）
+      HOST_PASS: "CHANGE_ME"
+      # 大厅里给主持台展示的公网入口地址
+      PUBLIC_URL: "http://YOUR_SERVER_IP"
+    ports:
+      - "8377:8377"
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data

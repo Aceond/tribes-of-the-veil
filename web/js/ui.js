@@ -217,9 +217,9 @@
     const races = (window.RACES || []).filter(r => r.id !== 'neutral' && r.playable !== false);
     const cfg = (ROOM && ROOM.cfg) || {};
     const path = location.pathname.replace(/[^/]*$/, '') + 'index.html#play';
-    // 服务器会告诉主持台本机的局域网地址；主持台自己可能是从 localhost 打开的，那个别人用不了
-    const lans = (ROOM && ROOM.lanUrls && ROOM.lanUrls.length) ? ROOM.lanUrls : [location.origin];
+    // 有公网地址时只展示公网入口，不把容器内网 / localhost 这种别人打不开的地址露出来
     const pubUrl = ROOM && ROOM.publicUrl ? ROOM.publicUrl.replace(/\/$/, '') + path : '';
+    const lans = pubUrl ? [] : ((ROOM && ROOM.lanUrls && ROOM.lanUrls.length) ? ROOM.lanUrls : [location.origin]);
     const allRace = seats.length >= 2 && seats.every(s => s.race);
     const urlRow = (label, url) => `<div class="urlrow"><span class="ulbl">${label}</span><b class="url">${esc(url)}</b><button class="btn sm" data-copy="${esc(url)}">复制</button></div>`;
     m.innerHTML = `<div class="panel">
@@ -229,7 +229,7 @@
   </div>
   <div class="howto">
     ${lans.map(u => urlRow('局域网', u + path)).join('')}
-    ${pubUrl ? urlRow('公网穿透', pubUrl) : '<div class="dim">公网穿透未开启（需要时在主机上用 <code>start-tunnel.bat</code> 启动）。</div>'}
+    ${pubUrl ? urlRow(pubUrl.indexOf('trycloudflare') >= 0 ? '公网穿透' : '公网地址', pubUrl) : '<div class="dim">公网穿透未开启（需要时在主机上用 <code>start-tunnel.bat</code> 启动，或部署到公网服务器）。</div>'}
     <div class="dim">玩家用手机 / 电脑浏览器打开上面任一地址，填名字和<b>房间码</b>加入。没设备的玩家可以由主持台「加一个座位」，开局后在左侧点选该玩家代为操作。</div>
   </div>
   <h3>座位（${seats.length}/4）</h3>
