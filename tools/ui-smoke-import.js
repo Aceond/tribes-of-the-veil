@@ -1,5 +1,5 @@
 const path=require('path'), fs=require('fs');
-const PW='playwright-core';
+const PW=process.env.PLAYWRIGHT_CORE || 'playwright-core';
 const {chromium}=require(PW);
 const ROOT=path.join(__dirname,'..'), OUT=path.join(ROOT,'.workbuddy');
 (async()=>{

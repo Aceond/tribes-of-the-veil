@@ -1,7 +1,7 @@
 // tools/ui-smoke-card-import.js —— 卡牌导入器：打开 / 编译预览 / 报错 / 导入 / 删除 / 事件导入器不受影响
 const path = require('path');
 const fs = require('fs');
-const PW = 'playwright-core';
+const PW = process.env.PLAYWRIGHT_CORE || 'playwright-core';
 const { chromium } = require(PW);
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, '.workbuddy');

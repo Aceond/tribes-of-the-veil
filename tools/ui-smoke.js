@@ -1,7 +1,7 @@
 // tools/ui-smoke.js —— 用 playwright-core 驱动本机 Edge，把三个阶段点一遍并截图
 const path = require('path');
 const fs = require('fs');
-const PW = 'playwright-core';
+const PW = process.env.PLAYWRIGHT_CORE || 'playwright-core';
 const { chromium } = require(PW);
 
 const ROOT = path.join(__dirname, '..');

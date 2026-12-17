@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
-const PW = 'playwright-core';
+const PW = process.env.PLAYWRIGHT_CORE || 'playwright-core';
 const { chromium } = require(PW);
 
 const ROOT = path.join(__dirname, '..');

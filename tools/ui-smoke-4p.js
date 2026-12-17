@@ -1,7 +1,7 @@
 // tools/ui-smoke-4p.js —— 四人局战场布局截图（正方形排布 + 中央 F 混战）
 const path = require('path');
 const fs = require('fs');
-const PW = 'playwright-core';
+const PW = process.env.PLAYWRIGHT_CORE || 'playwright-core';
 const { chromium } = require(PW);
 
 const ROOT = path.join(__dirname, '..');
