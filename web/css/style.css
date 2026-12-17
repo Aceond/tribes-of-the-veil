@@ -452,8 +452,8 @@ small{color:var(--dim);font-weight:400}
 .imp-left{display:flex;flex-direction:column;gap:8px;min-width:0}
 .imp-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .imp-kbd{font-size:11px;margin-left:auto}
-#impText{width:100%;min-height:46vh;max-height:60vh;resize:vertical;background:#12151d;border:1px solid var(--line);border-radius:8px;color:#dfe6f3;padding:10px 12px;font:13px/1.65 Consolas,"Courier New","Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;overflow-x:hidden;tab-size:2}
-#impText:focus{outline:none;border-color:var(--gold)}
+#impText,#cimpText{width:100%;min-height:46vh;max-height:60vh;resize:vertical;background:#12151d;border:1px solid var(--line);border-radius:8px;color:#dfe6f3;padding:10px 12px;font:13px/1.65 Consolas,"Courier New","Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;overflow-x:hidden;tab-size:2}
+#impText:focus,#cimpText:focus{outline:none;border-color:var(--gold)}
 .imp-help{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px}
 .imp-help summary{cursor:pointer;color:var(--gold);font-weight:700}
 .imp-syntax{margin-top:8px;line-height:1.9;color:#c6cbda}
@@ -498,3 +498,25 @@ small{color:var(--dim);font-weight:400}
 .imp-note{font-size:11.5px;line-height:1.65;margin-top:4px}
 .imp-note b{color:#ffe9a3}
 @media (max-width:900px){.imp-grid{grid-template-columns:1fr}.imp-right{max-height:none}}
+
+/* ── 卡牌导入器：预览卡面与信息 ── */
+.cds-list{display:flex;flex-direction:column;gap:8px}
+.cds-card{display:flex;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px}
+.cds-face{flex:0 0 142px}
+.cds-face .card{cursor:default}
+.cds-face .card:hover{transform:none;filter:none}
+.cds-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cds-info>b{font-size:14px;color:#fff}
+.cds-tags{display:flex;gap:4px;flex-wrap:wrap}
+.cds-tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:#2b3244;color:#cfd5e3;line-height:1.7;white-space:nowrap}
+.cds-tag.t-minion{background:#2f3a55;color:#dbe9ff}
+.cds-tag.t-spell{background:#2d3f5a;color:#bfe4ff}
+.cds-tag.t-equip{background:#3d3320;color:#ffe0a3}
+.cds-tag.r-common{color:#b8c0d0}
+.cds-tag.r-rare{color:#7fb8f0;background:#1f3350}
+.cds-tag.r-epic{color:#c9a6ff;background:#2e2246}
+.cds-tag.r-legend{color:#ffd166;background:#3d3014}
+.cds-tag.r-mythic{color:#ff8fa3;background:#421622}
+.cds-line{font-size:11.5px;color:#cfd5e3;line-height:1.55;word-break:break-word}
+.cds-line b{color:#fff}
+.cds-line.cds-text{color:#b8c0d0}

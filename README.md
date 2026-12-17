@@ -45,6 +45,12 @@ node server/server.js --tunnel
 导入的事件组会**优先进入跑团牌堆**（事件数不足 10 个时用内置组补齐）；离线存本机浏览器，联机存 `server/custom-groups.json` 并广播给所有玩家。也支持直接粘贴 JSON 格式事件组。
 语法与示例见 [`docs/事件导入器.md`](docs/事件导入器.md)，导入器内置「载入示例」与语法速查。
 
+## 卡牌导入器（自定义卡牌）
+
+主持台顶栏「**卡牌导入**」打开卡牌导入器（与事件导入器同一套流程：编译预览 → 导入并启用 → 已导入列表 / 删除 / 同名覆盖更新）：
+每张卡以 `卡牌: 卡名` 开头，必填 `类型`（随从/法术/装备）、`种族`、`稀有度`，随从再加 `攻击` / `生命`，法术 / 装备至少一条 `效果`；可写 `kb:战吼` / `dr:亡语` / `grow` / `evo` / `syn` / `ch:抉择` 等效果，`文本` 省略时自动生成。支持一次多张与 JSON 粘贴。
+导入卡 ID 自动以 `uc` 开头，立即并入全局卡池（抽卡 / 事件奖励 / 进化与合成 / 图鉴）；离线存本机浏览器，联机存 `server/custom-cards.json` 并广播给所有玩家。完整字段、错误处理与最小示例见 [`docs/卡牌导入器.md`](docs/卡牌导入器.md)。
+
 ## 目录
 
 ```
@@ -66,6 +72,7 @@ node tools/test-engine.js     # 引擎回归
 node tools/test-play.js       # 可玩性回归（20 组事件全遍历 / 奖励发放 / 完整对局 / 随机模糊）
 node tools/test-server.js     # 联机服务器回归
 node tools/test-event-import.js  # 事件导入器（DSL 编译 / 校验 / 运行时 / 存档）
+node tools/test-card-import.js    # 卡牌导入器（DSL 编译 / 校验 / 重复项 / 自定义卡实战）
 node tools/balance-sim.js     # 对局长度模拟
 node tools/export-cards.js    # 导出全部卡牌到 docs/cards/（CSV / Markdown / JSON）
 ```
@@ -77,6 +84,7 @@ node tools/ui-smoke.js        # 3 人局全流程
 node tools/ui-smoke-4p.js     # 4 人局战场布局
 node tools/ui-smoke-net.js    # 联机脱敏
 node tools/ui-smoke-import.js # 事件导入器（打开/编译/报错/导入/开局进牌堆）
+node tools/ui-smoke-card-import.js # 卡牌导入器（打开/预览/报错/导入/删除/图鉴）
 ```
 
 ## 卡牌
@@ -91,6 +99,7 @@ node tools/ui-smoke-import.js # 事件导入器（打开/编译/报错/导入/�
 - [规则书](docs/规则书.md)
 - [世界观](docs/世界观.md)
 - [事件导入器](docs/事件导入器.md)
+- [卡牌导入器](docs/卡牌导入器.md)
 - [事件体系](docs/事件体系.md)
 - [事件组全览](docs/事件组全览.md)（自动生成）
 - [内网穿透](docs/内网穿透.md)

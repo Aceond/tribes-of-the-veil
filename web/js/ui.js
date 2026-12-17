@@ -1047,6 +1047,180 @@
     };
   }
 
+  // ───────── 卡牌导入器（简易文本 DSL → 自定义卡牌） ─────────
+  let cimpDraft = null;      // 编辑框草稿（开关弹窗不丢）
+  let cimpCompile = null;    // 最近一次编译结果
+  let cimpStatus = '';       // 状态提示
+
+  function currentCustomCards() {
+    if (REMOTE) return ((ROOM && ROOM.customCards) || []).slice();
+    return window.CardDSL ? CardDSL.loadLocal() : [];
+  }
+
+  // 保存自定义卡牌：离线写 localStorage，联机发给服务器存档并广播；同时并入当前页面 CARDS 并重建卡牌索引
+  async function persistCustomCards(list) {
+    if (REMOTE) {
+      const r = await Net.post('/api/cards', { cards: list });
+      if (!r || !r.ok) return { ok: false, msg: (r && r.msg) || '保存失败' };
+      if (ROOM) ROOM.customCards = list;
+      CardDSL.installCustom(window.CARDS, list);
+      render();
+      return { ok: true };
+    }
+    CardDSL.saveLocal(list);
+    CardDSL.installCustom(window.CARDS, list);
+    render();
+    return { ok: true };
+  }
+
+  function cardPreviewHTML(res, status) {
+    const note = status ? `<div class="imp-status ${/失败|无效|错误|占用|冲突|超过/.test(status) ? 'bad' : 'good'}">${esc(status)}</div>` : '';
+    if (!res) {
+      return `${note}<div class="imp-empty"><b>写一张或多张卡牌，然后点「编译预览」</b>
+        <p class="dim">每张卡以 <code>卡牌: 卡名</code> 开头；必填 <code>类型</code> / <code>种族</code> / <code>稀有度</code>，随从还要 <code>攻击</code> 与 <code>生命</code>，法术 / 装备至少一条 <code>效果</code>。可一次写多张（≤30 张）；也可以直接粘贴 JSON（单张卡对象或数组）。语法速查看左下角折叠区。</p>
+        <p class="dim">导入卡 ID 自动以 <code>uc</code> 开头、不与内置卡冲突；卡图自动用阵营配色占位图；同名导入卡再次导入视为覆盖更新；导入后立即进入全部卡池。</p></div>`;
+    }
+    const warns = (res.warnings || []).length
+      ? `<div class="imp-warns"><b>提示（不影响导入）</b>${res.warnings.map(w => `<div>· ${esc(w)}</div>`).join('')}</div>` : '';
+    if (!res.ok) {
+      return `${note}<div class="imp-err"><b>编译失败（${res.errors.length} 项）</b>${res.errors.map(e => `<div>· ${esc(e)}</div>`).join('')}</div>${warns}`;
+    }
+    const cardsHTML = res.cards.map(c => `<div class="cds-card">
+        <div class="cds-face">${CardView.cardHTML(c, {})}</div>
+        <div class="cds-info">
+          <b>${esc(c.name)}</b>
+          <div class="cds-tags">
+            <span class="cds-tag t-${c.type}">${esc(E.TYPE_CN[c.type] || c.type)}</span>
+            <span class="cds-tag">${esc(CardDSL.RACE_CN[c.race] || c.race)}</span>
+            <span class="cds-tag r-${c.rarity}">${esc(E.RARITY_CN[c.rarity] || c.rarity)}</span>
+            <span class="cds-tag">ID ${esc(c.id)}</span>
+          </div>
+          <div class="cds-line">${c.type === 'minion' ? `攻击 <b>${c.atk}</b> ／ 生命 <b>${c.hp}</b>` : ''}${c.type === 'spell' ? `速度 <b>${c.speed}</b>` : ''}${c.kw && c.kw.length ? `　词条：${c.kw.map(k => esc(E.KW_CN[k] || k)).join('、')}` : ''}${c.grow ? `　成长 +${c.grow.a}/+${c.grow.h}` : ''}${c.evo ? `　进化 ${c.evo.wins} 胜 → ${esc(c.evo.to)}` : ''}${c.synth ? `　${esc(c.synth.type)} ${c.synth.need} 张 → ${esc(c.synth.to)}` : ''}${c.tech ? `　科技 ${c.tech}` : ''}${c.ctrl ? `　控场 ${c.ctrl}` : ''}${c.revive ? '　复活' : ''}</div>
+          <div class="cds-line cds-text">${esc(c.text)}</div>
+        </div>
+      </div>`).join('');
+    return `${note}${warns}
+      <div class="imp-ok">✓ 编译通过 · ${res.cards.length} 张卡牌</div>
+      <div class="cds-list">${cardsHTML}</div>`;
+  }
+
+  function cardListHTML() {
+    const list = currentCustomCards();
+    return `<h3 class="imp-lh">已导入的卡牌 <small>${list.length} 张</small></h3>
+      ${list.length
+        ? list.map(c => `<div class="imp-item">
+            <div class="imp-iteminfo"><b>${esc(c.name)}</b><small>ID ${esc(c.id)} · ${esc(E.TYPE_CN[c.type] || c.type)} · ${esc(CardDSL.RACE_CN[c.race] || c.race)} · ${esc(E.RARITY_CN[c.rarity] || c.rarity)}${c.type === 'minion' ? ` · ${c.atk}/${c.hp}` : c.type === 'spell' ? ` · 速 ${c.speed}` : ''}</small></div>
+            <button class="btn sm danger" data-cdelid="${esc(c.id)}">删除</button>
+          </div>`).join('')
+        : '<div class="dim">还没有导入的卡牌。</div>'}
+      <div class="dim imp-note">导入的卡牌<b>立即并入全局卡池</b>：抽卡、事件指定卡（ncard:卡名）、随机奖励、进化 / 合成目标与图鉴都会出现。${REMOTE ? '联机时随房间存档并广播给所有玩家。' : '离线时保存在本机浏览器。'}游戏进行中也立即生效；若删除一张已被当前对局持有的导入卡，该实例的卡面会退化为未知卡，建议在下局前调整。</div>`;
+  }
+
+  function openCardImport() {
+    if (!window.CardDSL) { alert('卡牌导入器脚本未加载（js/carddsl.js）'); return; }
+    $('#modal').hidden = false;
+    if (cimpDraft == null) cimpDraft = CardDSL.SAMPLE_DSL;
+    $('#modalBody').innerHTML = `<div class="dexhead">
+  <h2>卡牌导入器 <small>简易文本编程 · 写完点「编译预览」再导入</small></h2>
+  <button class="btn ghost" id="cimpClose">关闭</button>
+</div>
+<div class="imp-grid">
+  <div class="imp-left">
+    <div class="imp-tools">
+      <button class="btn sm primary" id="cimpPreview">编译预览</button>
+      <button class="btn sm gold" id="cimpSave">导入并启用</button>
+      <button class="btn sm" id="cimpSample">载入示例</button>
+      <button class="btn sm" id="cimpClear">清空</button>
+      <span class="dim imp-kbd">Ctrl + Enter 编译预览</span>
+    </div>
+    <textarea id="cimpText" spellcheck="false" placeholder="在这里写卡牌 DSL…">${esc(cimpDraft)}</textarea>
+    <details class="imp-help">
+      <summary>语法速查（点开）</summary>
+      <div class="imp-syntax">
+        <b>卡牌头</b>：<code>卡牌: 卡名</code>（每张卡以此开头，可一次写多张）　<code>卡牌ID: uc01</code>（可选，必须以 uc 开头）<br>
+        <b>必填</b>：<code>类型: 随从|法术|装备</code>　<code>种族: orc|human|undead|elf|naga|dragon|demon|troll|dwarf|elemental|neutral</code>（或 兽族/人族/…/中立）　<code>稀有度: c|r|e|l|m</code>（或 普通/稀有/史诗/传说/神话）<br>
+        <b>随从</b>：<code>攻击: 0~10</code>　<code>生命: 1~20</code>　<code>效果: …</code>（可选）<br>
+        &nbsp;&nbsp;词条：<code>kb:效果</code> 战吼 / <code>dr:效果</code> 亡语（dmg2、siege2、heal2、gold2、atk+1@round、hp+2 等）· <code>growA/H</code> 成长 · <code>evoN:目标卡名</code> 进化 · <code>enrageN</code> 激怒 · <code>techN</code> 科技 · <code>ctrlN</code> 控场 · <code>revive</code> 复活 · <code>syn:类型:N:目标</code> 合成 · <code>combo:类型:N:目标</code> 组合 · <code>elem:阶:目标</code> 元素材料<br>
+        <b>法术</b>：<code>效果: …</code>（必填）　<code>速度: 0~100</code>（可选，不写按效果自动估算）<br>
+        &nbsp;&nbsp;<code>dmgN / siegeN / healN / goldN / drawN / freeze / nullify</code> · <code>atk±N@battle|round|next|perm</code> / <code>hp±N@…</code> / <code>weakN</code> · 可加 <code>~概率</code>（如 <code>hp+2~70</code>）· 抉择：<code>ch:dmg2|heal3</code>（2~4 个分支）<br>
+        <b>装备</b>：<code>效果: …</code>（必填）　<code>atk+2</code> / <code>hp+2</code>（可带 <code>@round / @next / @perm</code>，省略 = 永久，可 <code>~概率</code>）· <code>decayN</code> 耐久损耗 · <code>slotN</code> 额外装备槽<br>
+        <b>文本</b>：<code>文本: …</code>（可选，不写按效果自动生成）<br>
+        <b>规则</b>：每批最多 30 张；不能与内置卡重名或重 ID；同名导入卡再次导入 = 覆盖更新（沿用原 ID）；进化 / 合成 / 组合 / 元素材料的目标必须是已有卡或同批新卡；也可以直接粘贴 JSON（单张或数组）。
+      </div>
+    </details>
+  </div>
+  <div class="imp-right">
+    <div id="cimpList">${cardListHTML()}</div>
+    <div id="cimpOut">${cardPreviewHTML(cimpCompile, '')}</div>
+  </div>
+</div>`;
+
+    const ta = $('#cimpText');
+    const refreshOut = () => { $('#cimpOut').innerHTML = cardPreviewHTML(cimpCompile, ''); };
+    const runCompile = () => {
+      cimpDraft = ta.value;
+      cimpCompile = CardDSL.compile(cimpDraft, { cards: window.CARDS });
+      refreshOut();
+    };
+    const bindDel = () => {
+      document.querySelectorAll('[data-cdelid]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.cdelid;
+        const victim = currentCustomCards().find(x => x.id === id);
+        if (!confirm(`删除导入的卡牌「${(victim && victim.name) || id}」？进行中的对局若已持有它，卡面会变成未知卡。`)) return;
+        cimpStatus = `已删除导入卡牌「${(victim && victim.name) || id}」`;
+        const r = await persistCustomCards(currentCustomCards().filter(x => x.id !== id));
+        if (!r.ok) cimpStatus = '删除失败：' + r.msg;
+        $('#cimpList').innerHTML = cardListHTML();
+        $('#cimpOut').innerHTML = cardPreviewHTML(cimpCompile, cimpStatus);
+        bindDel();
+      });
+    };
+    bindDel();
+
+    $('#cimpClose').onclick = () => { $('#modal').hidden = true; };
+    $('#cimpPreview').onclick = runCompile;
+    $('#cimpSample').onclick = () => { ta.value = CardDSL.SAMPLE_DSL; cimpDraft = ta.value; runCompile(); };
+    $('#cimpClear').onclick = () => { ta.value = ''; cimpDraft = ''; cimpCompile = null; refreshOut(); };
+    ta.oninput = () => { cimpDraft = ta.value; };
+    ta.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCompile(); } };
+    $('#cimpSave').onclick = async () => {
+      cimpDraft = ta.value;
+      cimpCompile = CardDSL.compile(cimpDraft, { cards: window.CARDS });
+      if (!cimpCompile.ok) { cimpStatus = ''; refreshOut(); return; }
+      const list = currentCustomCards().slice();
+      let added = 0, updated = 0;
+      let conflicts = [];
+      for (const raw of cimpCompile.cards) {
+        const c = JSON.parse(JSON.stringify(raw));
+        const sameIdx = list.findIndex(x => x.id === c.id || x.name === c.name);
+        if (sameIdx >= 0) {
+          c.id = list[sameIdx].id;
+          list[sameIdx] = c; updated++;
+        } else if (list.some(x => x.id === c.id) || (window.CARDS || []).some(x => !x.custom && (x.id === c.id || x.name === c.name))) {
+          conflicts.push(c.name);
+        } else {
+          list.push(c); added++;
+        }
+      }
+      if (conflicts.length) {
+        cimpStatus = '保存失败：与现有卡牌重名或 ID 冲突（' + conflicts.join('、') + '）';
+        $('#cimpOut').innerHTML = cardPreviewHTML(cimpCompile, cimpStatus);
+        return;
+      }
+      if (list.length > 100) {
+        cimpStatus = `保存失败：自定义卡牌最多 100 张（当前 ${list.length} 张）`;
+        $('#cimpOut').innerHTML = cardPreviewHTML(cimpCompile, cimpStatus);
+        return;
+      }
+      cimpStatus = `已导入 ${added + updated} 张卡牌（新增 ${added}、覆盖更新 ${updated}）`;
+      const r = await persistCustomCards(list);
+      if (!r.ok) cimpStatus = '保存失败：' + r.msg;
+      $('#cimpOut').innerHTML = cardPreviewHTML(cimpCompile, cimpStatus);
+      $('#cimpList').innerHTML = cardListHTML();
+      bindDel();
+    };
+  }
+
   // ───────── 规则弹窗 ─────────
   function openRules() {
     $('#modal').hidden = false;
@@ -1156,6 +1330,7 @@
       onState: s => {
         ROOM = s;
         if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
+        if (window.CardDSL && Array.isArray(s.customCards)) CardDSL.installCustom(window.CARDS, s.customCards);
         G = s.game || null;
         if (G && sel.player >= G.players.length) sel.player = 0;
         render();
@@ -1171,8 +1346,11 @@
     $('#btnRules').onclick = openRules;
     const bei = $('#btnEventImport');
     if (bei) bei.onclick = openEventImport;
-    // 离线：载入本机浏览器里保存的导入事件组（并入选组池）
+    const bci = $('#btnCardImport');
+    if (bci) bci.onclick = openCardImport;
+    // 离线：载入本机浏览器里保存的导入事件组（并入选组池）与导入卡牌（并入选牌池）
     if (!window.UI_REMOTE && window.EventDSL) EventDSL.installCustom(window.EVENT_GROUPS, EventDSL.loadLocal());
+    if (!window.UI_REMOTE && window.CardDSL) CardDSL.installCustom(window.CARDS, CardDSL.loadLocal());
     $('#btnReset').onclick = () => {
       if (REMOTE) {
         if (!confirm('结束当前对局回到大厅？座位和种族会保留。')) return;

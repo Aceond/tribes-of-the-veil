@@ -8,7 +8,11 @@ try {
 
 window.Art = {
   // 真实美术槽位：assets/cards/<id>.svg（由 tools/build-card-art.js 生成的 SVG 插画）；不存在时回落到程序化占位
-  url(card) { return 'assets/cards/' + card.id + '.svg'; },
+  // 导入的自定义卡（card.custom）直接使用程序化占位图，不请求不存在的 svg
+  url(card) {
+    if (card && card.custom) return window.Art.placeholder(card);
+    return 'assets/cards/' + card.id + '.svg';
+  },
 
   placeholder(card) {
     const race = (window.RACES || []).find(r => r.id === card.race);

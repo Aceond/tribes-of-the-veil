@@ -585,6 +585,7 @@
       onState: s => {
         if (!s || !s.you || s.you.role !== 'player') { return; }
         if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
+        if (window.CardDSL && Array.isArray(s.customCards)) CardDSL.installCustom(window.CARDS, s.customCards);
         S = s;
         ME = s.you.pid;
         G = s.game || null;

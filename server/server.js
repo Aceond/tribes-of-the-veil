@@ -25,6 +25,7 @@ const WEB = path.join(ROOT, 'web');
 const DATA = path.join(WEB, 'data');
 const SAVE_FILE = process.env.ROOM_FILE || path.join(__dirname, 'room.json');
 const CUSTOM_FILE = process.env.CUSTOM_GROUPS_FILE || path.join(__dirname, 'custom-groups.json');
+const CUSTOM_CARDS_FILE = process.env.CUSTOM_CARDS_FILE || path.join(__dirname, 'custom-cards.json');
 const argv = process.argv.slice(2);
 const FRESH = argv.includes('--fresh');
 const TUNNEL = argv.includes('--tunnel');
@@ -34,7 +35,9 @@ const PORT = parseInt(argv.find(a => /^\d+$/.test(a)) || process.env.PORT || '83
 
 // ───────── 载入数据与引擎 ─────────
 const EventDSL = require(path.join(WEB, 'js', 'eventdsl.js'));
+const CardDSL = require(path.join(WEB, 'js', 'carddsl.js'));
 const BASE_GROUPS = JSON.parse(fs.readFileSync(path.join(DATA, 'groups.json'), 'utf8'));
+const BASE_CARDS = JSON.parse(fs.readFileSync(path.join(DATA, 'cards.json'), 'utf8'));
 // 主持台导入的自定义事件组（简易 DSL 编译结果）：随服务器存档，初始化时并入 EVENT_GROUPS
 let customGroups = [];
 try {
@@ -43,9 +46,19 @@ try {
     customGroups = (Array.isArray(arr) ? arr : []).map(g => EventDSL.sanitizeGroup(g)).filter(r => r.ok).map(r => r.group);
   }
 } catch (e) { console.error('[自定义事件组读取失败，已忽略]', e.message); customGroups = []; }
+// 主持台导入的自定义卡牌（卡牌导入器编译结果）：随服务器存档，初始化时并入 CARDS
+let customCards = [];
+try {
+  if (fs.existsSync(CUSTOM_CARDS_FILE)) {
+    const arr = JSON.parse(fs.readFileSync(CUSTOM_CARDS_FILE, 'utf8'));
+    customCards = (Array.isArray(arr) ? arr : []).map(c => CardDSL.sanitizeCard(c)).filter(r => r.ok).map(r => r.card);
+    const perrs = CardDSL.validatePool(BASE_CARDS.concat(customCards), customCards);
+    if (perrs.length) { console.error('[自定义卡牌校验失败，已忽略]', perrs[0]); customCards = []; }
+  }
+} catch (e) { console.error('[自定义卡牌读取失败，已忽略]', e.message); customCards = []; }
 
 global.window = {
-  CARDS: JSON.parse(fs.readFileSync(path.join(DATA, 'cards.json'), 'utf8')),
+  CARDS: BASE_CARDS.concat(customCards),
   RACES: JSON.parse(fs.readFileSync(path.join(DATA, 'races.json'), 'utf8')),
   EVENTS: JSON.parse(fs.readFileSync(path.join(DATA, 'events.json'), 'utf8')),
   EVENT_GROUPS: BASE_GROUPS.concat(customGroups),
@@ -117,6 +130,7 @@ function viewFor(client) {
     cfg: room.cfg,
     races: RACES,
     customGroups,   // 主持台导入的自定义事件组，所有客户端（主持台 / 玩家端）都需要它来显示事件与跑团
+    customCards,    // 主持台导入的自定义卡牌，所有客户端都需要它来渲染卡面 / 抽卡 / 图鉴
     you: client.role === 'host' ? { role: 'host' } : { role: 'player', pid: client.pid, name: (room.seats[client.pid] || {}).name || '' },
     inLobby: !room.game,
   };
@@ -299,6 +313,30 @@ async function handleAPI(req, res, url) {
     customGroups = clean;
     global.window.EVENT_GROUPS.length = 0;
     global.window.EVENT_GROUPS.push(...BASE_GROUPS, ...clean);
+    broadcast();
+    return sendJSON(res, 200, { ok: true, count: clean.length });
+  }
+
+  // 主持台保存自定义卡牌（卡牌导入器）：消毒校验后写入文件，并广播给所有客户端
+  if (p === '/api/cards' && req.method === 'POST') {
+    if (who.role !== 'host') return sendJSON(res, 403, { ok: false, msg: '只有主持台能导入卡牌' });
+    if (!Array.isArray(body.cards)) return sendJSON(res, 400, { ok: false, msg: 'cards 必须是数组' });
+    if (body.cards.length > 100) return sendJSON(res, 400, { ok: false, msg: '自定义卡牌最多 100 张' });
+    const clean = [], errs = [];
+    for (const raw of body.cards) {
+      const r = CardDSL.sanitizeCard(raw);
+      if (!r.ok) errs.push(...r.errors.slice(0, 3));
+      else clean.push(r.card);
+    }
+    const pool = BASE_CARDS.concat(clean);
+    const perrs = CardDSL.validatePool(pool, clean);
+    if (perrs.length) errs.push(...perrs.slice(0, 5));
+    if (errs.length) return sendJSON(res, 400, { ok: false, msg: '卡牌数据无效：' + errs[0] });
+    try { fs.writeFileSync(CUSTOM_CARDS_FILE, JSON.stringify(clean, null, 1), 'utf8'); }
+    catch (e) { return sendJSON(res, 500, { ok: false, msg: '保存失败：' + e.message }); }
+    customCards = clean;
+    global.window.CARDS.length = 0;
+    global.window.CARDS.push(...BASE_CARDS, ...clean);
     broadcast();
     return sendJSON(res, 200, { ok: true, count: clean.length });
   }
