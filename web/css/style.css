@@ -130,9 +130,20 @@ small{color:var(--dim);font-weight:400}
   background:linear-gradient(#2b3142,#1c202b);border:2px solid #3c445c;
   display:flex;flex-direction:column;transition:.12s;user-select:none;
 }
-.card:hover{transform:translateY(-2px);border-color:#5a6688}
+.card:hover{transform:translateY(-2px);filter:brightness(1.09)}
 .card.selected{border-color:var(--gold);box-shadow:0 0 12px rgba(241,196,15,.5)}
 .card.cooling{filter:grayscale(.85) brightness(.6)}
+/* 稀有度底色：整张卡牌背景 + 边框 + 卡名条按稀有度区分（普通灰 / 稀有蓝 / 史诗紫 / 传说橙金 / 神话红） */
+.card.r-common{background:linear-gradient(#343c4e,#1c212d);border-color:#5d677d}
+.card.r-common .cname{background:linear-gradient(#3e475e,#2b3245);border-top-color:#56607a;border-bottom-color:#1d222e}
+.card.r-rare{background:linear-gradient(#1f3b61,#132134);border-color:#3d8fe0}
+.card.r-rare .cname{background:linear-gradient(#284c7b,#1a3354);border-top-color:#4a8fd4;border-bottom-color:#12233a}
+.card.r-epic{background:linear-gradient(#3b2a66,#1b1433);border-color:#a65bd8}
+.card.r-epic .cname{background:linear-gradient(#4b377d,#2e2254);border-top-color:#8b5cd4;border-bottom-color:#1e1638}
+.card.r-legend{background:linear-gradient(#5c4418,#2a1e0b);border-color:#f0b429}
+.card.r-legend .cname{background:linear-gradient(#70541d,#46330f);border-top-color:#d4a017;border-bottom-color:#2a1e0b}
+.card.r-mythic{background:linear-gradient(#5f1c2f,#2a0c16);border-color:#ff4d6d}
+.card.r-mythic .cname{background:linear-gradient(#7b213b,#4c1324);border-top-color:#d13f61;border-bottom-color:#2a0c16}
 .card .art{height:42%;background:#111;overflow:hidden;flex:none}
 .card .art img{width:100%;height:100%;object-fit:cover;display:block}
 .card .gem{position:absolute;top:calc(42% - 7px);left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:#9aa3b5;border:2px solid #1a1d26}
@@ -141,8 +152,6 @@ small{color:var(--dim);font-weight:400}
 .card.r-epic .gem{background:#a65bd8}
 .card.r-legend .gem{background:#f39c12}
 .card.r-mythic .gem{background:#ff4d6d;box-shadow:0 0 8px #ff4d6d}
-.card.r-legend{border-color:#8a6a2a}
-.card.r-mythic{border-color:#a03a52}
 .card .cname{
   margin-top:4px;padding:2px 8px;font-size:13px;font-weight:700;text-align:center;
   background:linear-gradient(#3a4158,#2a3042);border-top:1px solid #4a5370;border-bottom:1px solid #20242f;
@@ -152,7 +161,7 @@ small{color:var(--dim);font-weight:400}
 .card .kw{display:inline-block;background:#3a4158;border-radius:3px;padding:0 4px;margin:2px 2px 0 0;font-size:10px;color:var(--gold)}
 .card .eq{margin-top:4px;font-size:10px;color:#7fd1ff}
 .card .eq span{display:inline-block;background:#1f3a4a;border-radius:3px;padding:0 4px;margin:1px 2px 0 0}
-.card .cmeta{display:flex;gap:5px;align-items:center;padding:3px 7px;font-size:10px;color:var(--dim);border-top:1px solid #2a3042}
+.card .cmeta{display:flex;gap:5px;align-items:center;padding:3px 7px;font-size:10px;color:var(--dim);border-top:1px solid rgba(255,255,255,.08)}
 .card .tag{color:#fff;padding:0 5px;border-radius:3px}
 .card .stars{color:var(--gold)}
 .card .wins{color:var(--green)}

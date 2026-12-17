@@ -387,7 +387,6 @@ D 里应外合吞下整批粮 => g+5, c:e, flag:orc_share # 成了够吃半年�
           need, closed, hidden,
         });
       });
-      if (opts.length === 4 && opts.every(o => o.need || o.closed)) errs.push(`${E}：至少要有一个不带条件的保底选项（不写 [需]/[禁]）`);
       events.push({ n, title: title.slice(0, 60), bg: bg.slice(0, 800), when, miss, opts });
     });
     if (errs.length) return { ok: false, errors: errs };
@@ -583,7 +582,6 @@ D 里应外合吞下整批粮 => g+5, c:e, flag:orc_share # 成了够吃半年�
         });
       }
       for (const K of Object.keys(ce.hiddens)) if (!ce.opts[K]) errs.push(`${E}：写了「隐藏${K}」却没有对应选项 ${K}`);
-      if (opts.length === 4 && opts.every(o => o.need || o.closed)) errs.push(`${E}：四个选项都带 [需]/[禁]，可能无人能选；至少留一个保底选项`);
       outEvents.push({ n, title: ce.title, bg, when, miss, opts });
     });
 

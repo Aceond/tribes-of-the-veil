@@ -888,7 +888,7 @@
     if (!res) {
       return `${note}<div class="imp-empty"><b>写一段事件组，然后点「编译预览」</b>
         <p class="dim">左侧是一份可直接运行的示例（3 个事件 + 条件触发 + 隐藏奖励）。写法是每行一句的「简易编程」：<code>组名:</code> / <code>事件:</code> / <code>A 选项名 [需 条件] [禁 条件] =&gt; 效果串 # 说明</code>，语法速查看左下角折叠区。</p>
-        <p class="dim">支持 1~20 个事件（推荐 10 个一组）；导入后优先进入跑团牌堆；需要至少一个不带条件的保底选项；也可以直接粘贴 JSON 格式的事件组。</p></div>`;
+        <p class="dim">支持 1~20 个事件（推荐 10 个一组）；导入后优先进入跑团牌堆；也可以直接粘贴 JSON 格式的事件组。</p></div>`;
     }
     const warns = (res.warnings || []).length
       ? `<div class="imp-warns"><b>提示（不影响导入）</b>${res.warnings.map(w => `<div>· ${esc2(w)}</div>`).join('')}</div>` : '';
@@ -968,7 +968,7 @@
         <b>效果串</b>（逗号隔开）：<code>g+2</code> 金币 · <code>h+1</code> 基地生命 · <code>c:minion / c:neutral / c:equip / c:spell / c:any</code> 卡池 · <code>c:orc</code> 种族卡 · <code>c:c / r / e / l / m</code> 按稀有度 · <code>ncard:卡名</code> 指定卡 · <code>rep:guild+1</code> 声望 · <code>flag:名</code> / <code>unflag:名</code> 剧情标记 · <code>free:1</code> 免费抽卡 · <code>lc</code> 失去随机卡 · <code>b+1/+1</code> 随机随从属性 · <code>lvl+1</code> 随机随从升级<br>
         <b>条件</b>：<code>flag:x</code> · <code>!flag:x</code> · <code>rep.orc&gt;=2</code> · <code>gold&gt;=10</code> · <code>hp&lt;=10</code>；<code>&amp;</code> 为且，<code>|</code> 为或<br>
         <b>中文别名</b>：<code>金币+2</code> / <code>生命+1</code> / <code>声望.orc+1</code> / <code>标记:x</code> / <code>取消标记:x</code>；以 <code>#</code> 或 <code>//</code> 开头的整行是注释<br>
-        <b>规则</b>：每事件 4 个选项，至少一个不带 [需]/[禁] 的保底选项；声望单次 ±3 以内；也可以直接粘贴 JSON 格式的事件组。
+        <b>规则</b>：每事件 4 个选项（A/B/C/D 各一行）；声望单次 ±3 以内；也可以直接粘贴 JSON 格式的事件组。
       </div>
     </details>
   </div>

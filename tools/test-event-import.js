@@ -62,9 +62,11 @@ console.log('· 编译报错与安全校验');
   ok(bad.errors.some(e => /未知效果「g\+abc」/.test(e)), '应报未知效果 g+abc');
   ok(bad.errors.some(e => /未知效果「c:nosuch」/.test(e)), '应报未知效果 c:nosuch');
   ok(bad.errors.some(e => /未知势力「nope」/.test(e)), '应报未知势力 nope');
-  ok(bad.errors.some(e => /保底选项/.test(e)), '四个选项都有条件应报缺保底选项');
+  // 取消保底要求：四个选项都带 [需]/[禁] 也应允许编译通过（由作者自行承担无人可选的风险）
   const gate = EventDSL.compile('组名: 全锁\n事件: 全锁\n正文: x\nA 甲 [需 flag:a] => g+1\nB 乙 [禁 flag:b] => g+1\nC 丙 [需 flag:c] => g+1\nD 丁 [需 flag:d] => g+1\n', { cards: CARDS });
-  ok(!gate.ok && gate.errors.some(e => /保底选项/.test(e)), '四选项全带 [需]/[禁] 应被拒');
+  ok(gate.ok, '四选项全带 [需]/[禁] 不应再被拒（已取消保底要求）：' + JSON.stringify(gate.errors));
+  const gateSan = gate.ok ? EventDSL.sanitizeGroup(gate.group) : { ok: false };
+  ok(gateSan.ok, '四选项全带条件的组也应能通过服务器消毒校验');
   const ncardBad = EventDSL.compile('组名: 卡名\n事件: 卡名\n正文: x\nA 给卡 => ncard:不存在的卡\nB 乙 => g+1\nC 丙 => g+1\nD 丁 => g+1\n', { cards: CARDS });
   ok(!ncardBad.ok && ncardBad.errors.some(e => /未知卡名/.test(e)), 'ncard 未知卡名应报错');
   const ncardGood = EventDSL.compile('组名: 卡名\n事件: 卡名\n正文: x\nA 给卡 => ncard:沉重铠甲\nB 乙 => 金币+2\nC 丙 [需 金币>=5] => 生命+1, 声望.orc+1, 标记:hello\nD 丁 => unflag:hello\n', { cards: CARDS });
