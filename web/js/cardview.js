@@ -41,6 +41,7 @@ window.CardView = (function () {
     return `<div class="card r-${c.rarity} t-${c.type || 'minion'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}">
   <div class="art"><img loading="lazy" src="${Art.url(c)}" onerror="this.onerror=null;this.src=Art.placeholder(window.CARD_BY_ID['${c.id}'])"></div>
   <div class="gem"></div>
+  ${isMinion ? `<div class="stats"><span class="atk">${atk}</span><span class="hp ${inst && inst.hp < maxHp ? 'hurt' : ''}">${hp}</span></div>` : ''}
   <div class="cname">${esc(inst ? inst.name : c.name)}</div>
   <div class="ctext">${esc(inst ? inst.text : c.text || '')}${kwBadges}${eq}</div>
   <div class="cmeta">
@@ -51,7 +52,6 @@ window.CardView = (function () {
     ${wins ? `<span class="wins">${wins}</span>` : ''}
     <span class="ctype">${E.TYPE_CN[c.type || 'minion'] || ''}</span>
   </div>
-  ${isMinion ? `<div class="atk">${atk}</div><div class="hp ${inst && inst.hp < maxHp ? 'hurt' : ''}">${hp}</div>` : ''}
 </div>`;
   }
 

@@ -144,7 +144,7 @@ small{color:var(--dim);font-weight:400}
 .card.r-legend{border-color:#8a6a2a}
 .card.r-mythic{border-color:#a03a52}
 .card .cname{
-  margin-top:9px;padding:2px 8px;font-size:13px;font-weight:700;text-align:center;
+  margin-top:4px;padding:2px 8px;font-size:13px;font-weight:700;text-align:center;
   background:linear-gradient(#3a4158,#2a3042);border-top:1px solid #4a5370;border-bottom:1px solid #20242f;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
@@ -160,13 +160,14 @@ small{color:var(--dim);font-weight:400}
 .card .spd{flex-shrink:0;border-radius:3px;padding:0 4px;white-space:nowrap;font-weight:700;color:#12202e}
 .tray .tslot.repl .card{outline:2px solid #e74c3c;outline-offset:-2px}
 .card.repl{outline:2px solid #e74c3c;outline-offset:-2px}
+.card .stats{display:flex;justify-content:space-between;align-items:center;padding:4px 7px 0;flex:none}
 .card .atk,.card .hp{
-  position:absolute;bottom:22px;width:30px;height:30px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;
+  width:26px;height:26px;border-radius:50%;flex:none;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;
   border:2px solid #12141a;text-shadow:0 1px 2px #000;
 }
-.card .atk{left:5px;background:radial-gradient(#f6d24a,#c99700);color:#2a1c00}
-.card .hp{right:5px;background:radial-gradient(#ff6b5e,#b3261e);color:#fff}
+.card .atk{background:radial-gradient(#f6d24a,#c99700);color:#2a1c00}
+.card .hp{background:radial-gradient(#ff6b5e,#b3261e);color:#fff}
 .card .hp.hurt{background:radial-gradient(#8a8f9c,#4a4f5c)}
 
 /* ── 决斗 ── */
