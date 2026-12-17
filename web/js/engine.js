@@ -399,9 +399,11 @@ window.Engine = (function () {
         case 'flag': (p.flags || (p.flags = {}))[f.name] = true; break;
         case 'unflag': if (p.flags) delete p.flags[f.name]; break;
         case 'card': {
-          if (g.phase === 'adventure') {
-            // 跑团奖励的卡先记在账上，进入备战阶段再统一随机抽取；
-            // 抽出来的随从即使超过 10 格也不折金币，由玩家自己挑多余的丢弃。
+          // 例外：事件直接给的装备 / 法术（含指定名字的特殊装备，如【沉重铠甲】）当场到手，不延后随机抽；
+          // 其余随机卡牌奖励先记在待抽卡账上，进入备战阶段再统一随机抽取；
+          // 抽出来的随从即使超过 10 格也不折金币，由玩家自己挑多余的丢弃。
+          const direct = !!f.name || f.pool === 'equip' || f.pool === 'spell';
+          if (g.phase === 'adventure' && !direct) {
             const n = f.n || 1;
             if (!Array.isArray(p.pendingCards)) p.pendingCards = [];
             for (let i = 0; i < n; i++) {

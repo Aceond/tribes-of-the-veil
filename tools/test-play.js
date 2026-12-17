@@ -194,11 +194,12 @@ console.log('· 事件奖励发放与扣血检查');
     E.choose(G, 1, i1 >= 0 ? i1 : 0);
     E.revealEvent(G);
     const r = G.adventure.results[0];
-    // 单事件牌堆：揭晓后走一步 nextEvent 直接进入备战，事件卡牌奖励在备战开始时才抽取
-    const revealCards = snapshot(p0).cards.length;
+    // 单事件牌堆：揭晓后走一步 nextEvent 直接进入备战，随机卡牌奖励在备战开始时才抽取
+    const afterReveal = snapshot(p0);
+    const revealCards = afterReveal.cards.length;
     const pending = (p0.pendingCards || []).length;
     E.nextEvent(G);
-    return { G, before, after: snapshot(p0), r, p0, revealCards, pending };
+    return { G, before, afterReveal, after: snapshot(p0), r, p0, revealCards, pending };
   };
 
   // 普通卡
@@ -245,9 +246,12 @@ console.log('· 事件奖励发放与扣血检查');
     const s = findSample(fs => fs.some(f => f.t === 'card' && f.pool === 'equip') && !fs.some(f => f.t === 'losecard'));
     ok(!!s, '应能找到给装备的选项');
     if (s) {
-      const { after, before } = playSample(s, 'dwarf');
-      const got = newCards(before, after);
+      const { before, afterReveal, after } = playSample(s, 'dwarf');
       const want = (s.o.effects || []).filter(f => f.t === 'card').reduce((n, f) => n + (f.n || 1), 0);
+      const gotNow = newCards(before, afterReveal);
+      const got = newCards(before, after);
+      ok(gotNow.length === want, `装备奖励应当场到手 ${want} 件，实际揭晓时 ${gotNow.length} 件`);
+      ok(gotNow.every(c => c.type === 'equip'), '到场装备应立即进入装备栏，实际 ' + gotNow.map(c => c.type).join(','));
       ok(got.length === want, `装备奖励应发 ${want} 件，实际 ${got.length}`);
       ok(got.every(c => c.type === 'equip'), '装备奖励应全部进入装备栏，实际 ' + got.map(c => c.type).join(','));
     }
@@ -295,23 +299,37 @@ console.log('· 事件奖励发放与扣血检查');
       ok(!('maxHp' in p0), '玩家基地不应再有 maxHp 上限字段');
     }
   }
-  // 事件卡牌：备战统一抽取；超出随从格不折金币，只能丢弃多余随从；未处理完不能做别的准备/进决斗
+  // 事件卡牌：随机奖励备战统一抽取（装备/法术与指定装备除外，当场到手）；超出随从格不折金币，只能丢弃多余随从；未处理完不能做别的准备/进决斗
   {
     const unitCard = window.CARDS.find(c => c.name === '兽人投矛手');
     const equipCard = window.CARDS.find(c => c.name === '沉重铠甲');
     ok(!!unitCard && !!equipCard, '测试所需卡牌「兽人投矛手 / 沉重铠甲」应存在');
     if (unitCard && equipCard) {
+      // 指定特殊装备、装备卡、法术卡：当场到手，不进待抽卡
+      {
+        const G0 = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startHp: 20 });
+        E.setRace(G0, 0, 'human'); E.setRace(G0, 1, 'orc');
+        E.startAdventure(G0);
+        const q = G0.players[0];
+        E.applyEffects(G0, q, [{ t: 'card', name: '沉重铠甲', n: 1, v: 5 }]);
+        ok(q.equips.some(e => e.name === '沉重铠甲'), '指定特殊装备【沉重铠甲】应当场到手');
+        ok((q.pendingCards || []).length === 0, '指定特殊装备不应进待抽卡');
+        const spellBefore = q.spells.length;
+        E.applyEffects(G0, q, [{ t: 'card', pool: 'spell', n: 1, v: 4 }]);
+        ok(q.spells.length === spellBefore + 1, '事件给的法术应当场到手');
+        ok((q.pendingCards || []).length === 0, '事件给的法术不应进待抽卡');
+        E.applyEffects(G0, q, [{ t: 'card', rarity: 'c', n: 1, v: 3 }]);
+        ok((q.pendingCards || []).length === 1, '随机稀有度卡牌仍应记入待抽卡，备战阶段再抽');
+      }
       const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startHp: 20 });
       E.setRace(G, 0, 'orc'); E.setRace(G, 1, 'human');
       const p0 = G.players[0];
       while (E.minionSlotCount(p0.minions) < E.MINION_CAP) p0.minions.push(E.makeInstance(unitCard));
-      p0.pendingCards.push({ name: '兽人投矛手' });
-      p0.pendingCards.push({ name: '沉重铠甲' });
+      p0.pendingCards.push({ pool: 'minion' });   // 随机随从奖励，备战抽取时必定是随从
       const goldBefore = p0.gold;
       E.startPrep(G);
       ok(p0.pendingCards.length === 0, '备战开始时待抽卡应已清空');
-      ok((G.prep.eventDraws[0] || []).length === 2, '备战开始应抽取 2 张事件卡，实际 ' + (G.prep.eventDraws[0] || []).length);
-      ok(p0.equips.some(e => e.name === '沉重铠甲'), '事件装备应在备战开始时抽取到手');
+      ok((G.prep.eventDraws[0] || []).length === 1, '备战开始应抽取 1 张事件随从，实际 ' + (G.prep.eventDraws[0] || []).length);
       ok(E.minionSlotCount(p0.minions) === E.MINION_CAP + 1, `事件随从应直接入列，超上限变成 ${E.MINION_CAP + 1} 格，实际 ${E.minionSlotCount(p0.minions)}`);
       ok(p0.discardNeed === 1, `应有 1 格多余随从待丢弃，实际 ${p0.discardNeed}`);
       ok(p0.gold === goldBefore, `多余随从不能折算金币：金币应仍为 ${goldBefore}，实际 ${p0.gold}`);
