@@ -322,13 +322,14 @@ summary small{color:#8b93a7;font-weight:400}
 .item .cap{padding:4px 7px;font-size:12px;display:flex;justify-content:space-between;gap:4px;align-items:center}
 .item .cap b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .cap span{color:#8b93a7;font-size:10.5px;flex:none}
+.item .fx{padding:0 7px 7px;font-size:11px;line-height:1.42;color:#b8c0d0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style></head><body><h1>全部卡图（SVG）</h1><div class="sub">共 ${CARDS.length} 张 · 全部为 tools/build-card-art.js 程序化生成的矢量插画 · 点击分组展开</div>`;
   for (const r of RACES) {
     const list = CARDS.filter(c => c.race === r.id);
     if (!list.length) continue;
     html += `<details${r.id === 'orc' || r.id === 'human' ? ' open' : ''}><summary><span class="dot" style="background:${r.color}"></span>${esc(r.name)} <small>${list.length} 张</small></summary><div class="grid">`;
     for (const c of list) {
-      html += `<div class="item"><img loading="lazy" src="assets/cards/${c.id}.svg" alt="${esc(c.name)}"><div class="cap"><b>${esc(c.name)}</b><span>${TYP[c.type] || ''}·${RAR[c.rarity] || ''}</span></div></div>`;
+      html += `<div class="item"><img loading="lazy" src="assets/cards/${c.id}.svg" alt="${esc(c.name)}"><div class="cap"><b>${esc(c.name)}</b><span>${TYP[c.type] || ''}·${RAR[c.rarity] || ''}</span></div><div class="fx">${esc(c.text || '')}</div></div>`;
     }
     html += `</div></details>`;
   }
@@ -356,11 +357,12 @@ h1{font-size:20px;letter-spacing:2px;color:#f1c40f;margin:0 0 4px}.sub{color:#8b
 .g img{display:block;width:100%;aspect-ratio:340/200;object-fit:cover;background:#111}
 .g .cap{padding:6px 9px;display:flex;justify-content:space-between;gap:6px;align-items:center;border-top:1px solid #2a3042}
 .g .cap b{font-size:13.5px}.g .cap span{font-size:11px;color:#8b93a7;white-space:nowrap}
+.g .fx{padding:0 9px 8px;font-size:11.5px;line-height:1.45;color:#b8c0d0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .note{max-width:980px;color:#8b93a7;font-size:12.5px;margin-top:20px}
 </style></head><body><h1>卡图 SVG 预览</h1><div class="sub">共 ${CARDS.length} 张卡牌全部已生成 SVG 插画（web/assets/cards/&lt;id&gt;.svg）· 每种族 1 张随从 + 7 张法术/装备节选</div><div class="grid">`;
   for (const c of sample) {
     const r = RACES.find(x => x.id === c.race) || { name: c.race, color: '#666' };
-    pv += `<div class="g"><img loading="lazy" src="assets/cards/${c.id}.svg" alt="${esc(c.name)}"><div class="cap"><b>${esc(c.name)}</b><span>${esc(r.name)}·${TYP[c.type] || ''}·${RAR[c.rarity] || ''}</span></div></div>`;
+    pv += `<div class="g"><img loading="lazy" src="assets/cards/${c.id}.svg" alt="${esc(c.name)}"><div class="cap"><b>${esc(c.name)}</b><span>${esc(r.name)}·${TYP[c.type] || ''}·${RAR[c.rarity] || ''}</span></div><div class="fx">${esc(c.text || '')}</div></div>`;
   }
   pv += `</div><div class="note">画风：暗底渐变 + 种族色调 + 剪影主体（按卡名种子随机翻转/换武器/换构图）+ 单侧轮廓光 + 粒子 + 右上角朱印首字；稀有度越高，光环/日冕/火星越丰富。法术是纯特效构图，装备是静物特写。完整浏览见 <a style="color:#7fd1ff" href="card-art-gallery.html">card-art-gallery.html</a>。</div></body></html>`;
   fs.writeFileSync(path.join(ROOT, 'web', 'card-art-preview.html'), pv, 'utf8');

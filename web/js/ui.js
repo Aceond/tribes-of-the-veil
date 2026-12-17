@@ -576,7 +576,7 @@
   ${d.revealed ? '' : `<div class="drawbar">
     <span class="lbl">装备（每名角色 1 件，特殊可多带；场上 / 场下揭晓前都能装）</span>
     ${p.equips.length
-      ? p.equips.map(e => `<button class="btn sm ${sel.equip === e.uid ? 'primary' : ''}" data-eq="${e.uid}">${esc(e.name)}</button>`).join('')
+      ? p.equips.map(e => `<button class="btn sm eqbtn ${sel.equip === e.uid ? 'primary' : ''}" data-eq="${e.uid}" title="${esc(e.text || '')}"><b>${esc(e.name)}</b><small>${esc(e.text || '无效果说明')}</small></button>`).join('')
       : '<span class="dim">没有装备</span>'}
     ${sel.equip ? `<span class="hint ok">已选装备 → 点下方随从装上<button class="btn sm" data-eq="none">取消</button></span>` : '<span class="hint">先点装备，再点随从</span>'}
   </div>`}
