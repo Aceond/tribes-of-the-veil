@@ -39,6 +39,12 @@ node server/server.js --tunnel
 
 完整规则见 [`docs/规则书.md`](docs/规则书.md)。
 
+## 事件导入器（自定义事件组）
+
+主持台顶栏「**事件导入**」打开导入器：用一套简易文本 DSL（每行一句：`组名:` / `事件:` / `A 选项名 [需 条件] [禁 条件] => 效果串 # 说明` / `隐藏A: 条件 => 奖励 ; 代价` / `触发: 条件` …）写自己的事件组，点「编译预览」看排版与报错，再「导入并启用」。
+导入的事件组会**优先进入跑团牌堆**（事件数不足 10 个时用内置组补齐）；离线存本机浏览器，联机存 `server/custom-groups.json` 并广播给所有玩家。也支持直接粘贴 JSON 格式事件组。
+语法与示例见 [`docs/事件导入器.md`](docs/事件导入器.md)，导入器内置「载入示例」与语法速查。
+
 ## 目录
 
 ```
@@ -59,6 +65,7 @@ node tools/build-groups.js    # 校验并生成 web/data/groups.json + docs/事�
 node tools/test-engine.js     # 引擎回归
 node tools/test-play.js       # 可玩性回归（20 组事件全遍历 / 奖励发放 / 完整对局 / 随机模糊）
 node tools/test-server.js     # 联机服务器回归
+node tools/test-event-import.js  # 事件导入器（DSL 编译 / 校验 / 运行时 / 存档）
 node tools/balance-sim.js     # 对局长度模拟
 node tools/export-cards.js    # 导出全部卡牌到 docs/cards/（CSV / Markdown / JSON）
 ```
@@ -69,6 +76,7 @@ UI 冒烟需要 playwright-core 与本机 Edge：
 node tools/ui-smoke.js        # 3 人局全流程
 node tools/ui-smoke-4p.js     # 4 人局战场布局
 node tools/ui-smoke-net.js    # 联机脱敏
+node tools/ui-smoke-import.js # 事件导入器（打开/编译/报错/导入/开局进牌堆）
 ```
 
 ## 卡牌
@@ -82,6 +90,7 @@ node tools/ui-smoke-net.js    # 联机脱敏
 
 - [规则书](docs/规则书.md)
 - [世界观](docs/世界观.md)
+- [事件导入器](docs/事件导入器.md)
 - [事件体系](docs/事件体系.md)
 - [事件组全览](docs/事件组全览.md)（自动生成）
 - [内网穿透](docs/内网穿透.md)

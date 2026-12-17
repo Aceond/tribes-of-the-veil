@@ -582,6 +582,7 @@
     Net.connect(token, {
       onState: s => {
         if (!s || !s.you || s.you.role !== 'player') { return; }
+        if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
         S = s;
         ME = s.you.pid;
         G = s.game || null;

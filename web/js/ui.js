@@ -856,6 +856,192 @@
     };
   }
 
+  // ───────── 事件导入器（简易文本 DSL → 自定义事件组） ─────────
+  let impDraft = null;      // 编辑框草稿（开关弹窗不丢）
+  let impCompile = null;    // 最近一次编译结果
+  let impStatus = '';       // 状态提示
+
+  function currentCustomGroups() {
+    if (REMOTE) return ((ROOM && ROOM.customGroups) || []).slice();
+    return window.EventDSL ? EventDSL.loadLocal() : [];
+  }
+
+  // 保存自定义事件组：离线写 localStorage，联机发给服务器存档并广播；同时并入当前页面 EVENT_GROUPS
+  async function persistCustomGroups(list) {
+    if (REMOTE) {
+      const r = await Net.post('/api/groups', { groups: list });
+      if (!r || !r.ok) return { ok: false, msg: (r && r.msg) || '保存失败' };
+      if (ROOM) ROOM.customGroups = list;
+      EventDSL.installCustom(window.EVENT_GROUPS, list);
+      render();
+      return { ok: true };
+    }
+    EventDSL.saveLocal(list);
+    EventDSL.installCustom(window.EVENT_GROUPS, list);
+    render();
+    return { ok: true };
+  }
+
+  function importPreviewHTML(res, status) {
+    const esc2 = esc;
+    const note = status ? `<div class="imp-status ${/失败|无效|错误/.test(status) ? 'bad' : 'good'}">${esc2(status)}</div>` : '';
+    if (!res) {
+      return `${note}<div class="imp-empty"><b>写一段事件组，然后点「编译预览」</b>
+        <p class="dim">左侧是一份可直接运行的示例（3 个事件 + 条件触发 + 隐藏奖励）。写法是每行一句的「简易编程」：<code>组名:</code> / <code>事件:</code> / <code>A 选项名 [需 条件] [禁 条件] =&gt; 效果串 # 说明</code>，语法速查看左下角折叠区。</p>
+        <p class="dim">支持 1~20 个事件（推荐 10 个一组）；导入后优先进入跑团牌堆；需要至少一个不带条件的保底选项；也可以直接粘贴 JSON 格式的事件组。</p></div>`;
+    }
+    const warns = (res.warnings || []).length
+      ? `<div class="imp-warns"><b>提示（不影响导入）</b>${res.warnings.map(w => `<div>· ${esc2(w)}</div>`).join('')}</div>` : '';
+    if (!res.ok) {
+      return `${note}<div class="imp-err"><b>编译失败（${res.errors.length} 项）</b>${res.errors.map(e => `<div>· ${esc2(e)}</div>`).join('')}</div>${warns}`;
+    }
+    const g = res.group;
+    const totalOpts = g.events.reduce((s, e) => s + e.opts.length, 0);
+    const race = (window.RACES || []).find(r => r.id === g.focus);
+    const eventsHTML = g.events.map(ev => `
+      <div class="imp-ev">
+        <div class="imp-evtitle"><b>${ev.n}. ${esc2(ev.title)}</b>
+          ${ev.when ? `<span class="imp-tag need">触发：${esc2(EventDSL.condText(ev.when))}</span>` : ''}
+        </div>
+        <div class="imp-bg">${esc2(ev.bg)}</div>
+        ${ev.when ? `<div class="imp-miss">未触发：${esc2(ev.miss.note)}${ev.miss.fx && ev.miss.fx.length ? `（${esc2(EventDSL.fxText(ev.miss.fx))}）` : ''}${ev.miss.opts ? `<br><span class="dim">未触发选项：${ev.miss.opts.map((t, i) => 'ABCD'[i] + ' ' + esc2(t)).join(' / ')}</span>` : ''}</div>` : ''}
+        <div class="imp-opts">
+          ${ev.opts.map(o => `<div class="imp-opt">
+            <div class="imp-optline"><b>${o.k}</b><span class="imp-lbl">${esc2(o.label)}</span>
+              ${o.need ? `<span class="imp-tag need">需 ${esc2(EventDSL.condText(o.need))}</span>` : ''}
+              ${o.closed ? `<span class="imp-tag closed">禁 ${esc2(EventDSL.condText(o.closed))}</span>` : ''}
+              <span class="imp-fx">${esc2(EventDSL.fxText(o.effects))}</span>
+            </div>
+            ${o.long ? `<div class="imp-long">${esc2(o.long)}</div>` : ''}
+            ${o.hidden ? `<div class="imp-hidden">隐藏奖励（${esc2(EventDSL.condText(o.hidden.need))}）：${esc2(EventDSL.fxText(o.hidden.give))}${o.hidden.cost.length ? `；代价：${esc2(EventDSL.fxText(o.hidden.cost))}` : ''}${o.hidden.why ? ` — ${esc2(o.hidden.why)}` : ''}</div>` : ''}
+          </div>`).join('')}
+        </div>
+      </div>`).join('');
+    return `${note}${warns}
+      <div class="imp-ok">✓ 编译通过 · 事件组 ID <code>${esc2(g.id)}</code> · ${g.events.length} 个事件 · ${totalOpts} 个选项 · ${g.hiddenCount} 个隐藏奖励</div>
+      <div class="imp-card">
+        <h3>${esc2(g.name)} ${g.focus ? `<span class="prace" style="background:${race ? race.color : '#555'}">${esc2(race ? race.name : g.focus)}</span>` : ''}</h3>
+        <p class="imp-sum">${esc2(g.summary)}</p>
+        <div class="imp-chain">主线：${esc2(g.chain)}</div>
+        ${eventsHTML}
+      </div>`;
+  }
+
+  function importListHTML() {
+    const list = currentCustomGroups();
+    return `<h3 class="imp-lh">已导入的事件组 <small>${list.length} 个</small></h3>
+      ${list.length
+        ? list.map(g => `<div class="imp-item">
+            <div class="imp-iteminfo"><b>${esc(g.name)}</b><small>ID ${esc(g.id)} · ${g.events.length} 个事件 · ${g.events.reduce((s, e) => s + e.opts.length, 0)} 个选项</small></div>
+            <button class="btn sm danger" data-delid="${esc(g.id)}">删除</button>
+          </div>`).join('')
+        : '<div class="dim">还没有导入的事件组。</div>'}
+      <div class="dim imp-note">导入的事件组会<b>优先加入跑团牌堆</b>（组内事件数不足 10 时用内置事件组补齐到目标事件数）。${REMOTE ? '联机时随房间存档并广播给所有玩家。' : '离线时保存在本机浏览器。'}新开局 / 下一局生效；若当前正在跑团，本局牌堆已定，下一局才会进。</div>`;
+  }
+
+  function openEventImport() {
+    if (!window.EventDSL) { alert('事件导入器脚本未加载（js/eventdsl.js）'); return; }
+    $('#modal').hidden = false;
+    if (impDraft == null) impDraft = EventDSL.SAMPLE_DSL;
+    $('#modalBody').innerHTML = `<div class="dexhead">
+  <h2>事件组导入器 <small>简易文本编程 · 写完点「编译预览」再导入</small></h2>
+  <button class="btn ghost" id="impClose">关闭</button>
+</div>
+<div class="imp-grid">
+  <div class="imp-left">
+    <div class="imp-tools">
+      <button class="btn sm primary" id="impPreview">编译预览</button>
+      <button class="btn sm gold" id="impSave">导入并启用</button>
+      <button class="btn sm" id="impSample">载入示例</button>
+      <button class="btn sm" id="impClear">清空</button>
+      <span class="dim imp-kbd">Ctrl + Enter 编译预览</span>
+    </div>
+    <textarea id="impText" spellcheck="false" placeholder="在这里写事件组 DSL…">${esc(impDraft)}</textarea>
+    <details class="imp-help">
+      <summary>语法速查（点开）</summary>
+      <div class="imp-syntax">
+        <b>组信息</b>：<code>组名: …</code>　<code>势力: orc</code>（可选）　<code>简介: …</code>　<code>主线: …</code>　<code>组ID: u01</code>（可选）<br>
+        <b>事件</b>：<code>事件: 标题</code>　<code>正文: 一段场景</code>（可多行）<br>
+        <b>条件触发</b>（可选）：<code>触发: flag:raided_caravan</code>　<code>未触发: 未卷入时的场景</code>　<code>未触发选项: 甲 / 乙 / 丙 / 丁</code>　<code>未触发效果: g+1</code><br>
+        <b>选项</b>（必须 A、B、C、D 各一行）：<code>A 选项名 [需 条件] [禁 条件] =&gt; 效果串 # 长期说明</code><br>
+        <b>隐藏奖励</b>（可选，紧跟对应选项）：<code>隐藏A: 条件 =&gt; 奖励效果 ; 代价效果 # 说明</code><br>
+        <b>效果串</b>（逗号隔开）：<code>g+2</code> 金币 · <code>h+1</code> 基地生命 · <code>c:minion / c:neutral / c:equip / c:spell / c:any</code> 卡池 · <code>c:orc</code> 种族卡 · <code>c:c / r / e / l / m</code> 按稀有度 · <code>ncard:卡名</code> 指定卡 · <code>rep:guild+1</code> 声望 · <code>flag:名</code> / <code>unflag:名</code> 剧情标记 · <code>free:1</code> 免费抽卡 · <code>lc</code> 失去随机卡 · <code>b+1/+1</code> 随机随从属性 · <code>lvl+1</code> 随机随从升级<br>
+        <b>条件</b>：<code>flag:x</code> · <code>!flag:x</code> · <code>rep.orc&gt;=2</code> · <code>gold&gt;=10</code> · <code>hp&lt;=10</code>；<code>&amp;</code> 为且，<code>|</code> 为或<br>
+        <b>中文别名</b>：<code>金币+2</code> / <code>生命+1</code> / <code>声望.orc+1</code> / <code>标记:x</code> / <code>取消标记:x</code>；以 <code>#</code> 或 <code>//</code> 开头的整行是注释<br>
+        <b>规则</b>：每事件 4 个选项，至少一个不带 [需]/[禁] 的保底选项；声望单次 ±3 以内；也可以直接粘贴 JSON 格式的事件组。
+      </div>
+    </details>
+  </div>
+  <div class="imp-right">
+    <div id="impList">${importListHTML()}</div>
+    <div id="impOut">${importPreviewHTML(impCompile, '')}</div>
+  </div>
+</div>`;
+
+    const ta = $('#impText');
+    const refreshOut = () => { $('#impOut').innerHTML = importPreviewHTML(impCompile, ''); };
+    const runCompile = () => {
+      impDraft = ta.value;
+      impCompile = EventDSL.compile(impDraft, { cards: window.CARDS });
+      refreshOut();
+    };
+    const bindDel = () => {
+      document.querySelectorAll('[data-delid]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.delid;
+        const victim = currentCustomGroups().find(x => x.id === id);
+        if (!confirm(`删除导入的事件组「${(victim && victim.name) || id}」？`)) return;
+        impStatus = `已删除事件组「${(victim && victim.name) || id}」`;
+        const r = await persistCustomGroups(currentCustomGroups().filter(x => x.id !== id));
+        if (!r.ok) impStatus = '删除失败：' + r.msg;
+        $('#impList').innerHTML = importListHTML();
+        $('#impOut').innerHTML = importPreviewHTML(impCompile, impStatus);
+        bindDel();
+      });
+    };
+    bindDel();
+
+    $('#impClose').onclick = () => { $('#modal').hidden = true; };
+    $('#impPreview').onclick = runCompile;
+    $('#impSample').onclick = () => {
+      ta.value = EventDSL.SAMPLE_DSL; impDraft = ta.value; runCompile();
+    };
+    $('#impClear').onclick = () => {
+      ta.value = ''; impDraft = ''; impCompile = null; refreshOut();
+    };
+    ta.oninput = () => { impDraft = ta.value; };
+    ta.onkeydown = e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCompile(); }
+    };
+    $('#impSave').onclick = async () => {
+      impDraft = ta.value;
+      impCompile = EventDSL.compile(impDraft, { cards: window.CARDS });
+      if (!impCompile.ok) { impStatus = ''; refreshOut(); return; }
+      const list = currentCustomGroups().slice();
+      const g = JSON.parse(JSON.stringify(impCompile.group));
+      const sameIdx = list.findIndex(x => x && (x.id === g.id || x.name === g.name));
+      if (sameIdx >= 0) {
+        g.id = list[sameIdx].id;
+        list[sameIdx] = g;
+        impStatus = `已更新同名事件组「${g.name}」`;
+      } else {
+        const taken = new Set([...(window.EVENT_GROUPS || []).map(x => x && x.id), ...list.map(x => x.id)]);
+        if (taken.has(g.id)) {
+          const base = g.id.slice(0, 18);
+          let k = 2;
+          while (taken.has(base + '_' + k)) k++;
+          g.id = base + '_' + k;
+        }
+        list.push(g);
+        impStatus = `已导入事件组「${g.name}」（ID ${g.id}）`;
+      }
+      const r = await persistCustomGroups(list);
+      if (!r.ok) impStatus = '保存失败：' + r.msg;
+      $('#impOut').innerHTML = importPreviewHTML(impCompile, impStatus);
+      $('#impList').innerHTML = importListHTML();
+      bindDel();
+    };
+  }
+
   // ───────── 规则弹窗 ─────────
   function openRules() {
     $('#modal').hidden = false;
@@ -963,6 +1149,7 @@
     Net.connect(token, {
       onState: s => {
         ROOM = s;
+        if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
         G = s.game || null;
         if (G && sel.player >= G.players.length) sel.player = 0;
         render();
@@ -976,6 +1163,10 @@
     E.applyOverrides();
     $('#btnDex').onclick = openDex;
     $('#btnRules').onclick = openRules;
+    const bei = $('#btnEventImport');
+    if (bei) bei.onclick = openEventImport;
+    // 离线：载入本机浏览器里保存的导入事件组（并入选组池）
+    if (!window.UI_REMOTE && window.EventDSL) EventDSL.installCustom(window.EVENT_GROUPS, EventDSL.loadLocal());
     $('#btnReset').onclick = () => {
       if (REMOTE) {
         if (!confirm('结束当前对局回到大厅？座位和种族会保留。')) return;

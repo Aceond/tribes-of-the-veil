@@ -20,3 +20,4 @@ Thumbs.db
 web/assets/cards/*.png
 web/assets/cards/*.jpg
 web/assets/cards/*.webp
+server/custom-groups.json

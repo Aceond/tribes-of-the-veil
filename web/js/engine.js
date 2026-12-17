@@ -287,9 +287,20 @@ window.Engine = (function () {
 
   // ───────── 阶段一：跑团 ─────────
   function startAdventure(g) {
-    const groups = window.EVENT_GROUPS || [];
+    const groups = (window.EVENT_GROUPS || []).filter(x => x && Array.isArray(x.events));
     const count = Math.max(1, Math.ceil((Number(g.cfg.eventCount) || 10) / 10));
-    const deck = shuffle(groups).slice(0, count).flatMap(group => group.events.map(e => `${group.id}:${e.n}`));
+    // 玩家导入的自定义事件组优先进入牌堆；不足的目标事件数再由内置事件组补齐
+    const custom = shuffle(groups.filter(x => x.custom));
+    const builtin = shuffle(groups.filter(x => !x.custom));
+    const picked = custom.slice(0, count);
+    const target = count * 10;
+    let filled = picked.reduce((s, x) => s + x.events.length, 0);
+    while (filled < target && builtin.length) {
+      const grp = builtin.shift();
+      picked.push(grp);
+      filled += grp.events.length;
+    }
+    const deck = picked.flatMap(group => group.events.map(e => `${group.id}:${e.n}`));
     g.adventure = { deck, idx: 0, choices: {}, revealed: false, results: null };
     if (!deck.length) return startPrep(g);
     g.phase = 'adventure';

@@ -24,6 +24,7 @@ const ROOT = path.join(__dirname, '..');
 const WEB = path.join(ROOT, 'web');
 const DATA = path.join(WEB, 'data');
 const SAVE_FILE = process.env.ROOM_FILE || path.join(__dirname, 'room.json');
+const CUSTOM_FILE = process.env.CUSTOM_GROUPS_FILE || path.join(__dirname, 'custom-groups.json');
 const argv = process.argv.slice(2);
 const FRESH = argv.includes('--fresh');
 const TUNNEL = argv.includes('--tunnel');
@@ -32,11 +33,22 @@ const PASS_ARG = (argv.find(a => a.startsWith('--pass=')) || '').slice(7) || pro
 const PORT = parseInt(argv.find(a => /^\d+$/.test(a)) || process.env.PORT || '8377', 10);
 
 // ───────── 载入数据与引擎 ─────────
+const EventDSL = require(path.join(WEB, 'js', 'eventdsl.js'));
+const BASE_GROUPS = JSON.parse(fs.readFileSync(path.join(DATA, 'groups.json'), 'utf8'));
+// 主持台导入的自定义事件组（简易 DSL 编译结果）：随服务器存档，初始化时并入 EVENT_GROUPS
+let customGroups = [];
+try {
+  if (fs.existsSync(CUSTOM_FILE)) {
+    const arr = JSON.parse(fs.readFileSync(CUSTOM_FILE, 'utf8'));
+    customGroups = (Array.isArray(arr) ? arr : []).map(g => EventDSL.sanitizeGroup(g)).filter(r => r.ok).map(r => r.group);
+  }
+} catch (e) { console.error('[自定义事件组读取失败，已忽略]', e.message); customGroups = []; }
+
 global.window = {
   CARDS: JSON.parse(fs.readFileSync(path.join(DATA, 'cards.json'), 'utf8')),
   RACES: JSON.parse(fs.readFileSync(path.join(DATA, 'races.json'), 'utf8')),
   EVENTS: JSON.parse(fs.readFileSync(path.join(DATA, 'events.json'), 'utf8')),
-  EVENT_GROUPS: JSON.parse(fs.readFileSync(path.join(DATA, 'groups.json'), 'utf8')),
+  EVENT_GROUPS: BASE_GROUPS.concat(customGroups),
 };
 global.localStorage = { getItem: () => null, setItem: () => { } };
 require(path.join(WEB, 'js', 'engine.js'));
@@ -104,6 +116,7 @@ function viewFor(client) {
     })),
     cfg: room.cfg,
     races: RACES,
+    customGroups,   // 主持台导入的自定义事件组，所有客户端（主持台 / 玩家端）都需要它来显示事件与跑团
     you: client.role === 'host' ? { role: 'host' } : { role: 'player', pid: client.pid, name: (room.seats[client.pid] || {}).name || '' },
     inLobby: !room.game,
   };
@@ -262,6 +275,32 @@ async function handleAPI(req, res, url) {
 
   if (p === '/api/state' && req.method === 'GET') {
     return sendJSON(res, 200, viewFor(who));
+  }
+
+  // 主持台保存自定义事件组（事件导入器）：消毒校验后写入文件，并广播给所有客户端
+  if (p === '/api/groups' && req.method === 'POST') {
+    if (who.role !== 'host') return sendJSON(res, 403, { ok: false, msg: '只有主持台能导入事件组' });
+    if (!Array.isArray(body.groups)) return sendJSON(res, 400, { ok: false, msg: 'groups 必须是数组' });
+    if (body.groups.length > 30) return sendJSON(res, 400, { ok: false, msg: '自定义事件组最多 30 个' });
+    const clean = [], errs = [];
+    for (const raw of body.groups) {
+      const r = EventDSL.sanitizeGroup(raw);
+      if (!r.ok) errs.push(...r.errors.slice(0, 3));
+      else clean.push(r.group);
+    }
+    const ids = new Set();
+    for (const g of clean) {
+      if (ids.has(g.id)) errs.push(`事件组 id 重复：${g.id}`);
+      ids.add(g.id);
+    }
+    if (errs.length) return sendJSON(res, 400, { ok: false, msg: '事件组数据无效：' + errs[0] });
+    try { fs.writeFileSync(CUSTOM_FILE, JSON.stringify(clean, null, 1), 'utf8'); }
+    catch (e) { return sendJSON(res, 500, { ok: false, msg: '保存失败：' + e.message }); }
+    customGroups = clean;
+    global.window.EVENT_GROUPS.length = 0;
+    global.window.EVENT_GROUPS.push(...BASE_GROUPS, ...clean);
+    broadcast();
+    return sendJSON(res, 200, { ok: true, count: clean.length });
   }
 
   if (p === '/api/act' && req.method === 'POST') {
