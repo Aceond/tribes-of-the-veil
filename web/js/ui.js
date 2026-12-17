@@ -192,7 +192,6 @@
         <option value="round" selected>大回合内不可复用，大回合结束刷新</option>
       </select>
     </label>
-    <label class="chk"><input type="checkbox" id="cEmpty" ${cfg.allowEmpty ? 'checked' : ''}> 允许空场弃权</label>
     <label class="chk"><input type="checkbox" id="cLanes" ${cfg.twoPlayerThreeLanes ? 'checked' : ''}> 2 人时开三线</label>
   </div>`;
   }
@@ -207,7 +206,7 @@
       minMinions: Math.min(E.MINION_CAP, Math.max(1, +$('#cMin').value || 10)),
       suddenFrom: Math.max(2, +$('#cSudden').value || 6),
       cooldownMode: $('#cCd').value,
-      allowEmpty: $('#cEmpty').checked,
+      allowEmpty: false,   // 派遣不能空放：每个存活玩家在每个战场都必须派 1 名随从
       twoPlayerThreeLanes: $('#cLanes').checked,
     };
   }
@@ -272,7 +271,7 @@
     const races = (window.RACES || []).filter(r => r.id !== 'neutral' && r.playable !== false);
     const cfg = Object.assign({
       playerCount: setup.count, startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
-      subRounds: 3, cooldownMode: 'round', allowEmpty: true, minMinions: 10,
+      subRounds: 3, cooldownMode: 'round', allowEmpty: false, minMinions: 10,
       twoPlayerThreeLanes: true, suddenFrom: 6, suddenStep: 1,
     }, setup.cfg);
     m.innerHTML = `<div class="panel">
@@ -502,6 +501,12 @@
     const revealOrder = d.fields.map(f => f.id).slice().sort();
     const cost = E.drawCost(G, p);
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
+    // 派遣校验：任何存活玩家有空战场时都不能揭晓，主办台能看到还差谁 / 哪些战场
+    const unfilled = E.unfilledSlots(G);
+    const unfilledBy = {};
+    unfilled.forEach(u => { (unfilledBy[u.pid] = unfilledBy[u.pid] || []).push(u.fieldId); });
+    const unfilledText = Object.keys(unfilledBy).map(pid => `${G.players[pid].name} 还差 ${unfilledBy[pid].join('、')}`).join('；');
+    const readyToResolve = unfilled.length === 0;
 
     const head = `<header class="d2-head">
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
@@ -663,7 +668,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
           <span class="dim">保底 ${p.pity}/9</span>
-          <span class="d2-tip">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')}</span>
+          <span class="d2-tip ${!d.revealed && !readyToResolve ? 'warn' : ''}">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回'))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -674,7 +679,7 @@
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
           ${d.revealed
             ? `<button class="btn primary d2-go" id="btnNextSub">${d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →'}</button>`
-            : `<button class="btn primary d2-go" id="btnResolve">揭晓并结算</button>`}
+            : `<button class="btn primary d2-go" id="btnResolve" ${readyToResolve ? '' : 'disabled title="还有战场没有派随从，不能空放"'}>揭晓并结算</button>`}
         </div>
       </footer>
     </section>
@@ -755,7 +760,7 @@
         act('assign', { pid: p.id, fieldId: fid, minionUid: null });
         act('cast', { pid: p.id, fieldId: fid, spellUid: null });
       } else {
-        alert('请先在左侧点选一个随从或法术，再点这个战场。');
+        alert('派遣不能空放：请先在左侧点选一个随从或法术，再点这个战场。');
       }
     });
     const rs = $('#btnResolve');
@@ -1084,7 +1089,8 @@
   <b>亡灵 · 复活</b>：带复活的随从首次阵亡时以 1 点生命复活（每名随从整局一次，不触发亡语）。<br>
   <b>精灵 · 控场</b>：带控场的随从参战时，本小回合其他战场上的敌方随从攻击力 -N（不影响同战场与己方）。</p>
   <h3>胜负</h3>
-  <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。</p>
+  <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。<br>
+  <b>派遣不能空放</b>：每个存活玩家在每个参战战场都必须派出 1 名随从（法术可选），未派满时主持台无法揭晓。</p>
 </div>`;
     $('#rClose').onclick = () => { $('#modal').hidden = true; };
   }

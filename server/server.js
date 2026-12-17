@@ -71,7 +71,7 @@ function blankRoom() {
     cfg: {
       startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
       subRounds: 3, minMinions: 10, cooldownMode: 'round',
-      allowEmpty: true, twoPlayerThreeLanes: true, suddenFrom: 6,
+      allowEmpty: false, twoPlayerThreeLanes: true, suddenFrom: 6,
     },
     game: null,
     rev: 0,

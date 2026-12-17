@@ -314,12 +314,14 @@
     const cost = E.drawCost(G, p);
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
     const pc = p.pendingCard;
+    // 派遣校验：自己的每个战场都必须派 1 名随从，不能空放
+    const myUnfilled = E.unfilledSlots(G).filter(u => u.pid === ME).map(u => u.fieldId);
 
     const head = `<header class="d2-head">
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
         ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
       </div>
-      <div class="d2-status">${d.revealed ? '本小回合已结算，等主持台推进' : (pc ? '先处理下方多余的随从' : '全员派遣后由主持台揭晓结算')}</div>
+      <div class="d2-status ${!d.revealed && myUnfilled.length ? 'warn' : ''}">${d.revealed ? '本小回合已结算，等主持台推进' : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : '全员派遣后由主持台揭晓结算'))}</div>
     </header>`;
 
     // ── 右侧战场行 ──
@@ -459,7 +461,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
           <span class="dim">保底 ${p.pity}/9</span>
-          <span class="d2-tip">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')}</span>
+          <span class="d2-tip ${!d.revealed && myUnfilled.length ? 'warn' : ''}">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (myUnfilled.length ? `⚠ 每个战场必须派 1 名随从：还差 ${esc(myUnfilled.join('、'))}` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回'))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -544,7 +546,7 @@
         act('assign', { fieldId: fid, minionUid: null });
         act('cast', { fieldId: fid, spellUid: null });
       } else {
-        toast('先在左侧点选一个随从或法术，再点这个战场');
+        toast('派遣不能空放：先在左侧点选一个随从或法术，再点这个战场');
       }
     });
   }

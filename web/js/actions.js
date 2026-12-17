@@ -69,6 +69,13 @@
       host: true, phase: 'duel',
       run(E, G) {
         if (G.duel.revealed) return { ok: false, msg: '本小回合已结算' };
+        // 派遣校验：每个存活玩家在每个参战战场都必须派 1 名随从，不能空放
+        const miss = E.unfilledSlots ? E.unfilledSlots(G) : [];
+        if (miss.length) {
+          const by = {};
+          miss.forEach(m => { const p = G.players[m.pid]; const nm = p ? p.name : ('玩家' + (m.pid + 1)); (by[nm] = by[nm] || []).push(m.fieldId); });
+          return { ok: false, msg: '派遣不能空放：' + Object.keys(by).map(n => `${n} 还差 ${by[n].join('、')}`).join('；') + '（每个战场必须派 1 名随从）' };
+        }
         E.revealAndResolve(G);
         return ok();
       },

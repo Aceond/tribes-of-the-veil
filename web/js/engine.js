@@ -227,7 +227,7 @@ window.Engine = (function () {
   function newGame(cfg) {
     const c = Object.assign({
       playerCount: 3, startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
-      subRounds: 3, cooldownMode: 'round', allowEmpty: true, minMinions: 10,
+      subRounds: 3, cooldownMode: 'round', allowEmpty: false, minMinions: 10,
       twoPlayerThreeLanes: true,
       // 决胜期：从第 suddenFrom 大回合起，所有随从攻击力每大回合 +(round - suddenFrom + 1)
       suddenFrom: 6, suddenStep: 1,
@@ -1016,19 +1016,23 @@ window.Engine = (function () {
     return { ok: true };
   }
 
-  function allAssigned(g) {
-    const d = g.duel;
+  // 派遣校验：列出所有「存活玩家 × 参战战场」里还没派随从的空位（不能空放）
+  function unfilledSlots(g) {
+    const out = [];
+    const d = g && g.duel;
+    if (!d || !Array.isArray(d.fields)) return out;
     for (const f of d.fields) {
       for (const pid of f.players) {
-        if (!g.players[pid].alive) continue;
-        const pk = d.picks[f.id][pid];
-        if (!pk || !pk.minion) {
-          if (!g.cfg.allowEmpty) return false;
-        }
+        const p = g.players[pid];
+        if (!p || !p.alive) continue;
+        const pk = d.picks && d.picks[f.id] ? d.picks[f.id][pid] : null;
+        if (!pk || !pk.minion) out.push({ pid, fieldId: f.id, name: p.name });
       }
     }
-    return true;
+    return out;
   }
+  // 全员就绪：每个存活玩家在每个参战战场都必须派出 1 名随从（不能空放）
+  function allAssigned(g) { return unfilledSlots(g).length === 0; }
 
   // 结算期伤害明细：记录「谁（玩家 + 随从/法术/效果名）对谁（随从或基地）造成多少伤害」，
   // 揭晓界面按条展示。非结算期（g._dmgEvents 未开）静默跳过。
@@ -1554,7 +1558,7 @@ window.Engine = (function () {
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
-    startDuel, assign, cast, allAssigned, revealAndResolve, nextSub, fieldsOf, minionUsable,
+    startDuel, assign, cast, allAssigned, unfilledSlots, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,
     equipSlotsOf, refreshEquipRoundMods, expireRoundMods, addStatMod, removeStatMod,
     applyOverrides, applyEffects, checkWinner, log, syncUidSeq,

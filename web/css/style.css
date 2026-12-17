@@ -360,6 +360,7 @@ small{color:var(--dim);font-weight:400}
 .d2-res{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;font-size:13px;color:#cfd5e3}
 .d2-res b{color:#fff}
 .d2-tip{font-size:11px;color:var(--dim);flex-basis:100%;line-height:1.4}
+.d2-tip.warn,.d2-status.warn{color:#ffd98a;font-weight:700}
 .d2-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .d2-lbl{font-size:12px;font-weight:700;color:#cfd5e3;margin-right:2px}
 .d2-go{margin-left:auto;padding:7px 18px !important;font-size:13.5px !important;width:auto !important}

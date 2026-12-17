@@ -79,7 +79,13 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
       }
     }
   }
+  // 派遣校验：未派满时揭晓按钮禁用并提示谁还差哪个战场
+  const pre = await page.evaluate(() => ({ disabled: document.querySelector('#btnResolve').disabled, tip: document.querySelector('.d2-tip').textContent.trim() }));
+  if (!pre.disabled || !/派遣不能空放/.test(pre.tip)) { console.log('✗ 空放校验未生效：', JSON.stringify(pre)); errors.push('空放校验未生效'); }
+  await page.screenshot({ path: path.join(OUT, 'smoke-6-duel-empty.png') });
   await assignAll();
+  const post = await page.evaluate(() => ({ disabled: document.querySelector('#btnResolve').disabled, tip: document.querySelector('.d2-tip').textContent.trim() }));
+  if (post.disabled) { console.log('✗ 全员派满后揭晓按钮仍禁用：', JSON.stringify(post)); errors.push('派满后按钮仍禁用'); }
   await page.screenshot({ path: path.join(OUT, 'smoke-6-duel.png') });
   await page.click('#btnResolve');
   await page.waitForTimeout(3000);   // 等逐场揭晓动画播完

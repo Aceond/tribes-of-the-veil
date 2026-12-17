@@ -581,6 +581,49 @@ console.log('· 完整对局流程（跑团 → 备战 → 决斗）与动作守
 }
 
 // ─────────────────────────────────────────────
+console.log('· 派遣校验：不能空放（每个存活玩家 × 每个参战战场必须派随从）');
+{
+  const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startGold: 40 });
+  E.setRace(G, 0, 'orc'); E.setRace(G, 1, 'human');
+  E.startAdventure(G);
+  while (G.phase === 'adventure') { G.players.forEach(p => E.choose(G, p.id, 0)); E.revealEvent(G); E.nextEvent(G); }
+  E.startDuel(G);
+  const p0 = G.players[0], p1 = G.players[1];
+  const d = G.duel;
+  const totalSlots = d.fields.reduce((s, f) => s + f.players.filter(pid => G.players[pid].alive).length, 0);
+  ok(E.unfilledSlots(G).length === totalSlots, `初始应列出全部 ${totalSlots} 个空位，实际 ${E.unfilledSlots(G).length}`);
+  ok(!E.allAssigned(G), '就算 allowEmpty=true（旧配置）未派满也不应视为全员就绪');
+  let r = A.run(E, G, 'resolve', null, {}, { host: true });
+  ok(!r.ok && /派遣不能空放/.test(r.msg || ''), '未派满时主持台揭晓应被拒绝：' + (r.msg || 'ok'));
+  ok(/玩家1 还差/.test(r.msg || '') && /玩家2 还差/.test(r.msg || ''), '拒绝信息应写清谁还差哪些战场，实际：' + r.msg);
+  ok(d.revealed === false, '被拒绝后不应进入已揭晓状态');
+
+  // 只放法术、不派随从：仍算空放
+  const spCard = window.CARDS.find(c => c.type === 'spell');
+  const sp = E.makeInstance(spCard); p0.spells.push(sp);
+  const fA = d.fields.find(f => f.players.includes(0));
+  ok(E.cast(G, 0, fA.id, sp.uid).ok, '施放法术应成功');
+  ok(E.unfilledSlots(G).some(u => u.pid === 0 && u.fieldId === fA.id), '只有法术没有随从的战场应仍算空位');
+  r = A.run(E, G, 'resolve', null, {}, { host: true });
+  ok(!r.ok && /派遣不能空放/.test(r.msg || ''), '只放法术不派随从时揭晓仍应被拒绝');
+
+  // 填满所有存活玩家 × 全部战场
+  for (const f of d.fields) {
+    for (const pid of f.players) {
+      const p = G.players[pid];
+      if (!p.alive) continue;
+      const used = new Set();
+      Object.values(d.picks).forEach(o => { if (o[pid] && o[pid].minion) used.add(o[pid].minion); });
+      const m = p.minions.find(x => E.minionUsable(G, pid, x) && !used.has(x.uid));
+      ok(!!m, `玩家${pid + 1} 应有足够随从填满 ${f.id} 战场`);
+      if (m) ok(E.assign(G, pid, f.id, m.uid).ok, `玩家${pid + 1} 派兵到 ${f.id} 应成功`);
+    }
+  }
+  ok(E.unfilledSlots(G).length === 0 && E.allAssigned(G), '全满后应没有空位且视为全员就绪');
+  r = A.run(E, G, 'resolve', null, {}, { host: true });
+  ok(r.ok && d.revealed === true, '全满后主持台揭晓应成功：' + (r.msg || ''));
+}
+
 // 5. 随机模糊对局（多人数 / 严格冷却 / 2 人三线）
 // ─────────────────────────────────────────────
 console.log('· 随机模糊对局（60 局）');
