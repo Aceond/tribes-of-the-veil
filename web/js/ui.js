@@ -340,7 +340,7 @@
       if (r) {
         if (r.skipped) txt = '未参与';
         else if (r.involved === false) txt = `未卷入 · ${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${r.applied.length ? esc(r.applied.join('，')) : '无资源变化'}`;
-        else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → 设计参考：' + esc(r.ref) : ''}${r.bonus ? '（隐藏奖励：' + esc(r.bonus) + '）' : ''}`;
+        else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → ' + esc(r.ref) : ''}${r.bonus ? '（隐藏奖励：' + esc(r.bonus) + '）' : ''}`;
         else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${r.bonus ? ' 隐藏奖励：' + esc(r.bonus) : ''}`;
       }
       return `<div class="pickrow ${r && !r.skipped ? 'ok' : ''}"><b>${esc(pl.name)}</b><span>${txt}</span></div>`;

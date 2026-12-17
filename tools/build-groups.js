@@ -79,7 +79,7 @@ function parseFx(str, where) {
 }
 const valOf = list => list.reduce((s, f) => s + (f.v || 0), 0);
 
-// 把效果列表写成给人看的设计参考（用于事件文档 / 界面揭晓）
+// 把效果列表写成给人看的结算摘要（用于事件文档 / 界面揭晓）
 function fxRef(fxList) {
   const parts = [];
   let gold = 0;   // 金币正负合并成一条净额，避免「获得 2 金币；失去 1 金币；失去 4 金币」这种拆分
@@ -406,7 +406,7 @@ if (!process.argv.includes('--no-doc') && !errors.length) {
       }
       e.opts.forEach(o => {
         const gate = [o.need ? '需 ' + cond(o.need) : '', o.closed ? '禁 ' + cond(o.closed) : ''].filter(Boolean).join('；');
-        md += `- **${o.k} ${o.label}**${gate ? `（${gate}）` : ''}：${o.res || o.long} → **设计参考**：${o.ref || fxRef([...fixedFx(o), ...o.setFx])}\n`;
+        md += `- **${o.k} ${o.label}**${gate ? `（${gate}）` : ''}：${o.res || o.long} → ${o.ref || fxRef([...fixedFx(o), ...o.setFx])}\n`;
       });
       md += `\n`;
       e.opts.filter(o => o.hidden).forEach(o => {
