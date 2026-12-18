@@ -981,15 +981,33 @@
     <details class="imp-help">
       <summary>语法速查（点开）</summary>
       <div class="imp-syntax">
-        <b>组信息</b>：<code>组名: …</code>　<code>势力: orc</code>（可选）　<code>简介: …</code>　<code>主线: …</code>　<code>组ID: u01</code>（可选）<br>
-        <b>事件</b>：<code>事件: 标题</code>　<code>正文: 一段场景</code>（可多行）<br>
-        <b>条件触发</b>（可选）：<code>触发: flag:raided_caravan</code>　<code>未触发: 未卷入时的场景</code>　<code>未触发选项: 甲 / 乙 / 丙 / 丁</code>　<code>未触发效果: g+1</code><br>
-        <b>选项</b>（必须 A、B、C、D 各一行）：<code>A 选项名 [需 条件] [禁 条件] =&gt; 效果串 # 长期说明</code><br>
-        <b>隐藏奖励</b>（可选，紧跟对应选项）：<code>隐藏A: 条件 =&gt; 奖励效果 ; 代价效果 # 说明</code><br>
-        <b>效果串</b>（逗号隔开）：<code>g+2</code> 金币 · <code>h+1</code> 基地生命 · <code>c:minion / c:neutral / c:equip / c:spell / c:any</code> 卡池 · <code>c:orc</code> 种族卡 · <code>c:c / r / e / l / m</code> 按稀有度 · <code>ncard:卡名</code> 指定卡 · <code>rep:guild+1</code> 声望 · <code>flag:名</code> / <code>unflag:名</code> 剧情标记 · <code>free:1</code> 免费抽卡 · <code>lc</code> 失去随机卡 · <code>b+1/+1</code> 随机随从属性 · <code>lvl+1</code> 随机随从升级<br>
-        <b>条件</b>：<code>flag:x</code> · <code>!flag:x</code> · <code>rep.orc&gt;=2</code> · <code>gold&gt;=10</code> · <code>hp&lt;=10</code>；<code>&amp;</code> 为且，<code>|</code> 为或<br>
-        <b>中文别名</b>：<code>金币+2</code> / <code>生命+1</code> / <code>声望.orc+1</code> / <code>标记:x</code> / <code>取消标记:x</code>；以 <code>#</code> 或 <code>//</code> 开头的整行是注释<br>
-        <b>规则</b>：每事件 4 个选项（A/B/C/D 各一行）；声望单次 ±3 以内；也可以直接粘贴 JSON 格式的事件组。
+        <div class="syn-grp">组信息（字段：中文说明（英文别名））</div>
+        <div class="syn-row"><code>组名</code>：事件组名称（<code>name</code> / <code>名称</code>）</div>
+        <div class="syn-row"><code>组ID</code>：自定义编号，可选（<code>id</code>，如 <code>u01</code>）</div>
+        <div class="syn-row"><code>势力</code>：聚焦势力，可选（<code>focus</code>）：兽族（orc）| 人族（human）| 亡灵（undead）| 精灵（elf）| 娜迦（naga）| 巨龙（dragon）| 恶魔（demon）| 巨魔（troll）| 矮人（dwarf）| 元素（elemental）| 灰烬商盟（guild）| 自由佣兵团（merc）| 蚀界教团（cult）| 三环学社（scholar）| 海上走私者（smuggler）</div>
+        <div class="syn-row"><code>简介</code>：事件组简介（<code>summary</code> / <code>摘要</code>）　<code>主线</code>：主线说明（<code>chain</code>）</div>
+        <div class="syn-grp">事件字段</div>
+        <div class="syn-row"><code>事件</code>：事件标题（<code>event</code> / <code>事件名</code>）　<code>正文</code>：场景描述，可多行（<code>text</code> / <code>背景</code>）</div>
+        <div class="syn-row"><code>触发</code>：触发条件，可选（<code>when</code>，如 <code>flag:raided_caravan</code>）；不满足的玩家走「未触发」分支</div>
+        <div class="syn-row"><code>未触发</code>：未卷入时的场景（<code>miss</code>）　<code>未触发选项</code>：4 个，用 <code>/</code> 隔开（<code>missopts</code> / <code>未触发时选项</code>）　<code>未触发效果</code>：如 <code>g+1</code>（<code>missfx</code>）</div>
+        <div class="syn-row"><code>A / B / C / D</code>：4 个选项各一行，格式 <code>A 选项名 [需 条件] [禁 条件] =&gt; 效果串 # 长期说明</code>；<code>需</code>（<code>need</code>）= 满足才可选，<code>禁</code>（<code>closed</code>）= 满足时锁定，均可省略；箭头也可写 <code>-&gt;</code> 或 <code>→</code></div>
+        <div class="syn-row"><code>隐藏A / 隐藏B / 隐藏C / 隐藏D</code>：紧跟对应选项的条件奖励（<code>隐藏A: 条件 =&gt; 奖励效果 ; 代价效果 # 说明</code>；奖励与代价用 <code>;</code> 隔开，代价可省）</div>
+        <div class="syn-grp">效果串（写在 =&gt; 后，用逗号分隔；可直接写中文别名）</div>
+        <div class="syn-row"><code>g+2</code>：金币 +2（中文 <code>金币+2</code>，英文 gold = 金币）　<code>g-2</code>：扣 2 金币</div>
+        <div class="syn-row"><code>h+1</code>：基地生命 +1（中文 <code>生命+1</code>，英文 hp = 生命）</div>
+        <div class="syn-row"><code>c:minion</code>：种族随从卡（minion 随从）| <code>c:neutral</code>：中立随从卡（neutral 中立）| <code>c:equip</code>：装备卡（equip 装备）| <code>c:spell</code>：法术卡（spell 法术）| <code>c:any</code>：随机卡牌（any 任意）</div>
+        <div class="syn-row"><code>c:orc</code>：指定种族卡（race 种族）：兽族（orc）| 人族（human）| 亡灵（undead）| 精灵（elf）| 娜迦（naga）| 巨龙（dragon）| 恶魔（demon）| 巨魔（troll）| 矮人（dwarf）| 元素（elemental）</div>
+        <div class="syn-row"><code>c:c</code>：普通卡（common 普通）| <code>c:r</code>：稀有卡（rare 稀有）| <code>c:e</code>：史诗卡（epic 史诗）| <code>c:l</code>：传说卡（legend 传说）| <code>c:m</code>：神话卡（mythic 神话）；以上 <code>c:</code> 后均可加 <code>:N</code> 给 N 张（N ≤ 5），如 <code>c:e:2</code></div>
+        <div class="syn-row"><code>ncard:卡名</code>：指定卡（ncard = 指定名字的卡牌）　<code>lc</code> / <code>lc:2</code>：失去随机卡牌（losecard 失去卡牌，默认 1 张）</div>
+        <div class="syn-row"><code>rep:guild+1</code>：势力声望 +1（中文 <code>声望.guild+1</code>，英文 rep = 声望，单次 ±3 以内）　<code>free:1</code>：免费抽卡 ×1（英文 free = 免费，中文 <code>免费抽卡:1</code>，1~5）</div>
+        <div class="syn-row"><code>flag:名</code>：设置剧情标记（英文 flag = 标记，中文 <code>标记:名</code>）　<code>unflag:名</code>：清除剧情标记（英文 unflag = 取消标记，中文 <code>取消标记:名</code>）</div>
+        <div class="syn-row"><code>b+1/+1</code>：随机随从 +攻击/+生命（英文 buff = 增益）　<code>lvl+1</code>：随机随从升级（英文 level = 升级）</div>
+        <div class="syn-grp">条件（写在 [需 …] / [禁 …] / 触发: / 隐藏A: 后）</div>
+        <div class="syn-row"><code>flag:x</code>：拥有标记 x（中文 <code>标记:x</code>）| <code>!flag:x</code>：没有标记 x</div>
+        <div class="syn-row"><code>rep.orc&gt;=2</code>：某势力声望 ≥ 2（中文 <code>声望.orc&gt;=2</code>，英文 rep = 声望）| <code>gold&gt;=10</code>：金币 ≥ 10（中文 <code>金币&gt;=10</code>，英文 gold = 金币）| <code>hp&lt;=10</code>：基地生命 ≤ 10（中文 <code>生命&lt;=10</code> / <code>基地生命&lt;=10</code>，英文 hp = 生命）</div>
+        <div class="syn-row">比较符：<code>&gt;=</code> <code>&lt;=</code> <code>&gt;</code> <code>&lt;</code> <code>=</code>；<code>&amp;</code> = 且（and），<code>|</code> = 或（or）；<code>none</code> / <code>无</code> = 无条件</div>
+        <div class="syn-grp">注释与规则</div>
+        <div class="syn-row">以 <code>#</code> 或 <code>//</code> 开头的整行是注释；每事件必须 4 个选项（A/B/C/D 各一行）；声望单次 ±3 以内；可配 4 个未触发专属选项；也可直接粘贴 JSON 格式的事件组。</div>
       </div>
     </details>
   </div>
@@ -1153,15 +1171,40 @@
     <details class="imp-help">
       <summary>语法速查（点开）</summary>
       <div class="imp-syntax">
-        <b>卡牌头</b>：<code>卡牌: 卡名</code>（每张卡以此开头，可一次写多张）　<code>卡牌ID: uc01</code>（可选，必须以 uc 开头）<br>
-        <b>必填</b>：<code>类型: 随从|法术|装备</code>　<code>种族: orc|human|undead|elf|naga|dragon|demon|troll|dwarf|elemental|neutral</code>（或 兽族/人族/…/中立）　<code>稀有度: c|r|e|l|m</code>（或 普通/稀有/史诗/传说/神话）<br>
-        <b>随从</b>：<code>攻击: 0~10</code>　<code>生命: 1~20</code>　<code>效果: …</code>（可选）<br>
-        &nbsp;&nbsp;词条：<code>kb:效果</code> 战吼 / <code>dr:效果</code> 亡语（dmg2、siege2、heal2、gold2、atk+1@round、hp+2 等）· <code>growA/H</code> 成长 · <code>evoN:目标卡名</code> 进化 · <code>enrageN</code> 激怒 · <code>techN</code> 科技 · <code>ctrlN</code> 控场 · <code>revive</code> 复活 · <code>syn:类型:N:目标</code> 合成 · <code>combo:类型:N:目标</code> 组合 · <code>elem:阶:目标</code> 元素材料<br>
-        <b>法术</b>：<code>效果: …</code>（必填）　<code>速度: 0~100</code>（可选，不写按效果自动估算）<br>
-        &nbsp;&nbsp;<code>dmgN / siegeN / healN / goldN / drawN / freeze / nullify</code> · <code>atk±N@battle|round|next|perm</code> / <code>hp±N@…</code> / <code>weakN</code> · 可加 <code>~概率</code>（如 <code>hp+2~70</code>）· 抉择：<code>ch:dmg2|heal3</code>（2~4 个分支）<br>
-        <b>装备</b>：<code>效果: …</code>（必填）　<code>atk+2</code> / <code>hp+2</code>（可带 <code>@round / @next / @perm</code>，省略 = 永久，可 <code>~概率</code>）· <code>decayN</code> 耐久损耗 · <code>slotN</code> 额外装备槽<br>
-        <b>文本</b>：<code>文本: …</code>（可选，不写按效果自动生成）<br>
-        <b>规则</b>：每批最多 30 张；不能与内置卡重名或重 ID；同名导入卡再次导入 = 覆盖更新（沿用原 ID）；进化 / 合成 / 组合 / 元素材料的目标必须是已有卡或同批新卡；也可以直接粘贴 JSON（单张或数组）。
+        <div class="syn-grp">卡牌头（每张卡以「卡牌: 卡名」开头，可一次写多张）</div>
+        <div class="syn-row"><code>卡牌</code>：卡名（<code>name</code> / <code>卡名</code> / <code>名称</code>）　<code>卡牌ID</code>：自定义编号，可选（<code>id</code>，必须以 <code>uc</code> 开头，小写字母/数字/下划线，总长 3~24）</div>
+        <div class="syn-grp">字段（中文字段名 与 英文别名）</div>
+        <div class="syn-row"><code>类型</code>（<code>type</code>）：随从（minion）| 法术（spell）| 装备（equip）</div>
+        <div class="syn-row"><code>种族</code>（<code>race</code>）：兽族（orc）| 人族（human）| 亡灵（undead）| 精灵（elf）| 娜迦（naga）| 巨龙（dragon）| 恶魔（demon）| 巨魔（troll）| 矮人（dwarf）| 元素（elemental）| 中立（neutral）（也可直接写中文名）</div>
+        <div class="syn-row"><code>稀有度</code>（<code>rarity</code>）：普通（c / common）| 稀有（r / rare）| 史诗（e / epic）| 传说（l / legend）| 神话（m / mythic）（也可直接写中文名）</div>
+        <div class="syn-row"><code>攻击</code>（<code>atk</code>，别名 <code>攻击力</code>）：0~10，随从必填　<code>生命</code>（<code>hp</code>，别名 <code>血量</code>）：1~20，随从必填</div>
+        <div class="syn-row"><code>速度</code>（<code>speed</code>）：0~100，法术可选（不写按效果自动估算）　<code>效果</code>（<code>effects</code> / <code>fx</code>）：效果串，逗号分隔</div>
+        <div class="syn-row"><code>文本</code>（<code>text</code>，别名 <code>效果文本</code>）：卡面描述，可选（不写按效果自动生成）</div>
+        <div class="syn-grp">随从词条（写在「效果:」里，逗号分隔）</div>
+        <div class="syn-row"><code>kb:效果</code> = 战吼（battlecry）：登场时触发，多条用 <code>|</code> 隔开</div>
+        <div class="syn-row"><code>dr:效果</code> = 亡语（deathrattle）：阵亡时触发，多条用 <code>|</code> 隔开</div>
+        <div class="syn-row"><code>growA/H</code> = 成长（grow）：每获胜一次永久 +A/+H，如 <code>grow1/1</code></div>
+        <div class="syn-row"><code>evoN:目标卡名</code> = 进化（evo）：第 N 场胜利后变成目标卡（N 1~9），如 <code>evo2:狼王</code></div>
+        <div class="syn-row"><code>enrageN</code> = 激怒（enrage）：受伤后攻击力 +N　<code>techN</code> = 科技（tech）：参战累积科技 +N（人族）　<code>ctrlN</code> = 控场（ctrl）：压制其他战场敌方随从攻击力 -N（精灵）</div>
+        <div class="syn-row"><code>revive</code> = 复活（revive）：首次阵亡时以 1 点生命站起（每局一次）</div>
+        <div class="syn-row"><code>syn:类型:N:目标</code> = 合成（synth）：同类型合成卡凑 N 张变成目标卡（N 2~5，共占 1 格，如 <code>syn:零件:2:铁甲战车</code>）</div>
+        <div class="syn-row"><code>combo:类型:N:目标</code> = 组合（combo）：组合部件凑 N 个变成目标卡（N 2~5）　<code>elem:阶:目标</code> = 元素材料（elem）：阶数 1~3，凑 3 张合成目标卡</div>
+        <div class="syn-grp">战吼 / 亡语可用的效果（写在 kb: / dr: 后，多条用 | 隔开）</div>
+        <div class="syn-row"><code>dmgN</code> = 对敌方随从造成 N 点伤害（dmg 伤害）　<code>siegeN</code> = 对敌方基地造成 N 点伤害（siege 攻城）　<code>healN</code> = 己方基地恢复 N 点生命（heal 治疗）　<code>goldN</code> = 获得 N 金币（gold 金币）　<code>atk+N</code> / <code>hp+N</code> = 攻击力/生命增减（可带 <code>@持续</code>，见下）</div>
+        <div class="syn-grp">法术效果（写在「效果:」里，逗号分隔）</div>
+        <div class="syn-row"><code>dmgN</code> = 对敌方随从造成 N 点伤害　<code>siegeN</code> = 对敌方基地造成 N 点伤害　<code>healN</code> = 己方基地恢复 N 点生命　<code>goldN</code> = 获得 N 金币　<code>drawN</code> = 抽 N 张牌（draw 抽牌，最多 5）</div>
+        <div class="syn-row"><code>freeze</code> = 冻结（freeze）：敌方随从本场无法攻击　<code>nullify</code> = 否决（nullify）：无效化敌方本场法术，并撤掉一个生效中的永久法术</div>
+        <div class="syn-row"><code>atk±N</code> = 己方随从攻击力增减（atk 攻击力）　<code>hp±N</code> = 己方随从生命增减（hp 生命）　<code>weakN</code> = 敌方随从攻击力 -N（weak 削弱）</div>
+        <div class="syn-row"><code>持续</code>（写在属性后）：<code>@battle</code> = 本场战斗临时（默认）| <code>@round</code> = 本大回合 | <code>@next</code> = 下一回合生效 | <code>@perm</code> = 永久，如 <code>atk+2@perm</code></div>
+        <div class="syn-row"><code>~概率</code> = 触发概率（1~100），如 <code>hp+2~70</code> = 70% 概率生命 +2（仅法术 / 装备的属性效果支持）</div>
+        <div class="syn-row"><code>ch:分支1|分支2</code> = 抉择（choice）：施放时 2~4 选 1，如 <code>ch:dmg2|heal3</code></div>
+        <div class="syn-grp">装备效果（写在「效果:」里，逗号分隔）</div>
+        <div class="syn-row"><code>atk+N</code> = 装备者攻击力 +N　<code>hp+N</code> = 装备者生命 +N（可带 <code>@round</code> / <code>@next</code> / <code>@perm</code>，省略 = 永久；可加 <code>~概率</code>；装备不支持 <code>@battle</code> 与 <code>weak</code>）</div>
+        <div class="syn-row"><code>decayN</code> = 耐久损耗（decay）：每次使用后装备加成 -N　<code>slotN</code> = 额外装备槽（slot）：可额外装备 N 件（1~2，也可写 <code>slot+N</code>）</div>
+        <div class="syn-grp">属性缩写对照</div>
+        <div class="syn-row"><code>atk</code> = 攻击力　<code>hp</code> = 生命　<code>dmg</code> = 伤害　<code>siege</code> = 攻城（打基地）　<code>heal</code> = 治疗（回基地）　<code>gold</code> = 金币　<code>draw</code> = 抽牌　<code>weak</code> = 削弱　<code>decay</code> = 耐久损耗　<code>slot</code> = 装备槽　<code>~P</code> = 概率 P%</div>
+        <div class="syn-grp">规则</div>
+        <div class="syn-row">每批最多 30 张；不能与内置卡重名或重 ID；同名导入卡再次导入 = 覆盖更新（沿用原 ID）；进化 / 合成 / 组合 / 元素材料的目标必须是已有卡或同批新卡；也可以直接粘贴 JSON（单张或数组）。</div>
       </div>
     </details>
   </div>

@@ -459,6 +459,8 @@ small{color:var(--dim);font-weight:400}
 .imp-syntax{margin-top:8px;line-height:1.9;color:#c6cbda}
 .imp-syntax code{background:#232838;border:1px solid #38405a;border-radius:4px;padding:0 4px;font-size:11.5px;color:#ffe9a3;font-family:Consolas,monospace;white-space:normal;word-break:break-all}
 .imp-syntax b{color:#e6e9f0}
+.imp-syntax .syn-grp{display:block;margin:8px 0 3px;color:var(--gold);font-weight:700;border-bottom:1px dashed #3a425c;padding-bottom:2px}
+.imp-syntax .syn-row{margin:2px 0;line-height:1.85}
 .imp-right{display:flex;flex-direction:column;gap:10px;min-width:0;max-height:78vh;overflow:auto;padding-right:2px}
 .imp-err,.imp-warns,.imp-status,.imp-ok,.imp-empty{border-radius:7px;padding:8px 10px;font-size:12.5px;line-height:1.6}
 .imp-err{background:#3a1f1f;border:1px solid #6b2f2f;color:#ffb3ad}
