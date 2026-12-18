@@ -127,6 +127,11 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
       const b = await p1.$(`[data-pool="${pool}"]`);
       if (b) { await b.click(); await sleep(180); }
     }
+    // 主持台也给房主席位抽一次，确保战报里双方名字都有来源（不再依赖事件随机给的卡）
+    for (const pool of ['minion', 'spell', 'neutral', 'equip']) {
+      const hb = await host.$(`#hMain [data-pool="${pool}"]`);
+      if (hb && !(await host.$eval(`#hMain [data-pool="${pool}"]`, el => el.disabled))) { await hb.click(); await sleep(220); break; }
+    }
     await sleep(350);
     await p1.screenshot({ path: path.join(OUT, 'net-7-player-prep.png') });
     await host.screenshot({ path: path.join(OUT, 'net-8-host-prep.png') });
@@ -134,7 +139,8 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     // 战报隐私
     const hostLog = await host.$$eval('#hLog .lline', els => els.map(e => e.textContent).join('\n'));
     const p1Log = await p1.$$eval('#pLog .lline', els => els.map(e => e.textContent).join('\n'));
-    ok(/阿狗/.test(hostLog) && /房主/.test(hostLog), '主持台战报应含所有玩家');
+    ok(/阿狗.*抽到/.test(hostLog), '主持台战报应含所有玩家（玩家阿狗的抽卡）');
+    ok(/房主.*抽到/.test(hostLog), '主持台战报应含所有玩家（房主自己的抽卡）');
     ok(!/房主.*抽到/.test(p1Log), '玩家战报不应含别人的抽卡');
     ok(/抽到/.test(p1Log), '玩家战报应含自己的抽卡');
 

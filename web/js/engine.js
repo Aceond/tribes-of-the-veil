@@ -895,7 +895,7 @@ window.Engine = (function () {
       const lanes = g.cfg.twoPlayerThreeLanes ? 3 : 1;
       for (let i = 0; i < lanes; i++) fields.push({ id: 'ABCDEFG'[i], players: ps.slice(), melee: false });
     } else if (n === 3) {
-      // 三人局：A/B/C 两两互打 + F 中央战场（全员统一结算）
+      // 三人局：A/B/C 两两互打 + F 中央战场（全员混战，持续打到只剩一人或全灭）
       fields.push({ id: 'A', players: [ps[0], ps[1]], melee: false });
       fields.push({ id: 'B', players: [ps[0], ps[2]], melee: false });
       fields.push({ id: 'C', players: [ps[1], ps[2]], melee: false });
@@ -1341,14 +1341,38 @@ window.Engine = (function () {
       const alive = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0);
       if (alive.length >= 2) {
         if (f.cycle || (f.melee && alive.length > 2)) {
-          // 混战（中央 F）：统一结算 —— 所有存活随从同时出手，各对其余随从造成一次攻击伤害，
-          // 再统一判定死亡；没有先后手，被击杀的随从这一轮照样出手。
-          const snap = alive.slice();
-          for (const aPid of snap) for (const bPid of snap) {
-            if (aPid === bPid) continue;
-            strike(g, ctx.units[aPid], ctx.units[bPid]);
+          // 混战（中央 F）：每轮统一结算、没有先后手 —— 所有存活随从同时出手，各对其余所有随从造成一次攻击伤害，
+          // 再统一判定死亡（被击杀的随从这一轮照样出手）。只要场上还有 2 名及以上玩家存活就继续下一轮，
+          // 一直打到全员阵亡、或只剩一名玩家单独存活为止。
+          const done = new Set();   // 已做过阵亡结算的玩家（避免重复触发亡语）
+          let cur = alive.slice();
+          let rounds = 0;
+          while (cur.length >= 2 && rounds < 200) {
+            rounds++;
+            const snap = cur.slice();
+            const hpBefore = snap.map(pid => ctx.units[pid].hp);
+            for (const aPid of snap) for (const bPid of snap) {
+              if (aPid === bPid) continue;
+              strike(g, ctx.units[aPid], ctx.units[bPid]);
+            }
+            // 统一判死亡：循环到没有新的阵亡为止（亡语伤害可能继续击倒本轮已出手过的随从；复活只触发一次）
+            let again = true;
+            while (again) {
+              again = false;
+              for (const pid of snap) {
+                if (done.has(pid)) continue;
+                const m = ctx.units[pid];
+                if (!m || m.hp > 0) continue;
+                if (checkDeath(g, m, g.players[pid], ctx)) { done.add(pid); again = true; }
+              }
+            }
+            const hpChanged = snap.some((pid, i) => ctx.units[pid].hp !== hpBefore[i]);
+            const died = snap.some(pid => done.has(pid));
+            // 本轮没有任何生命变化（全员 0 攻）→ 再打也不会有结果，按平局收场
+            if (!hpChanged && !died) break;
+            cur = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0 && !done.has(pid));
           }
-          for (const pid of alive) checkDeath(g, ctx.units[pid], g.players[pid], ctx);
+          if (rounds > 1) log(g, `战场 ${f.id}：混战共进行 ${rounds} 轮，打到${cur.length ? '只剩 ' + g.players[cur[0]].name + ' 存活' : '全员阵亡'}`);
         } else {
           // 两人对打：同时出手，双方都打完后统一判定死亡
           const [p1, p2] = alive;
@@ -1420,7 +1444,7 @@ window.Engine = (function () {
   }
 
   // 结算整个小回合：所有战场按字母顺序依次结算（A → B → C → D → F）。
-  // F 是中央战场，排在最后；它内部全员统一结算，没有先后手。
+  // F 是中央战场，排在最后；它内部全员混战（每轮同时出手、没有先后手），一直打到只剩一人或全灭。
   // 顺序结算下，前面场次把某人打出场后，他后面本来要参与的场自然结算不了
   // （resolveField 会按存活者过滤），等价于「当场收缩」，不需要额外迁移派兵。
   // 精灵 · 控场：盘算本小回合来自「其他战场」的控场压制
