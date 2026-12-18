@@ -4,7 +4,8 @@
  *   双击打开（file://）          → 离线单机主持台
  *   连上服务器                   → 入口页：创建房间 / 加入房间 / 继续我的房间 / 离线单机
  *   #host=CODE  / #play=CODE     → 直接进入对应房间的主持台 / 玩家端
- *   #host / #play                → 打开入口页（若本地有房间令牌可直接进入）
+ *   #watch=CODE                  → 直接进入对应房间的观战端（只读）
+ *   #host / #play / #watch       → 打开入口页（若本地有房间令牌可直接进入）
  *   #offline                     → 强制离线单机
  */
 (function () {
@@ -45,7 +46,7 @@
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (!k || !k.startsWith(PREFIX)) continue;
-        const m = k.slice(PREFIX.length).match(/^([0-9A-Za-z]+)\.(hostToken|playerToken)$/);
+        const m = k.slice(PREFIX.length).match(/^([0-9A-Za-z]+)\.(hostToken|playerToken|watchToken)$/);
         if (!m) continue;
         const rid = m[1].toUpperCase();
         if (!seen[rid]) seen[rid] = { rid, roles: [] };
@@ -62,6 +63,7 @@
     try {
       localStorage.removeItem(PREFIX + rid + '.hostToken');
       localStorage.removeItem(PREFIX + rid + '.playerToken');
+      localStorage.removeItem(PREFIX + rid + '.watchToken');
       localStorage.removeItem(PREFIX + rid + '.meta');
     } catch (e) { }
   }
@@ -84,7 +86,7 @@
     if (!raw) return { role: null, rid: null };
     const [r, v] = raw.split('=');
     const role = (r || '').toLowerCase();
-    if (!['host', 'play', 'offline', 'gate', 'join'].includes(role)) return { role: null, rid: null };
+    if (!['host', 'play', 'watch', 'offline', 'gate', 'join'].includes(role)) return { role: null, rid: null };
     return { role, rid: v ? decodeURIComponent(v).trim().toUpperCase() : null };
   }
 
@@ -93,17 +95,19 @@
     document.body.classList.remove('play');
     window.UI_REMOTE = !!remote;
     window.UI_ROOM_ID = rid || null;
-    const bm = $('#btnMask'); if (bm) bm.hidden = !remote;
+    const bm = $('#btnMask'); if (bm) bm.hidden = true;   // 联机房主视图由服务端直接脱敏（不能看其他玩家手牌），不再需要遮蔽开关
     const bg = $('#btnGate'); if (bg) { bg.hidden = false; bg.textContent = remote ? '⇄ 回首页' : '⇄ 切换'; bg.title = remote ? '回到首页（房间不会关闭）' : '回到入口选择'; }
     if (!remote) $('#phaseLabel').textContent = '离线单机';
     await loadScript('js/ui.js');
     window.UI.init();
   }
 
-  async function startPlay(rid) {
+  async function startPlay(rid, watch) {
     show('shellPlay');
     document.body.classList.add('play');
+    document.body.classList.toggle('watch', !!watch);
     window.PLAYER_ROOM_ID = rid || null;
+    window.PLAYER_WATCH = !!watch;
     loadCSS('css/play.css');
     await loadScript('js/player.js');
     window.Player.init();
@@ -127,11 +131,13 @@
             <span>房间 <b>${r.rid}</b>${r.name ? ' · ' + r.name : ''}</span>
             ${r.roles.includes('hostToken') ? `<button class="btn sm primary" data-continue="host" data-rid="${r.rid}">主持台</button>` : ''}
             ${r.roles.includes('playerToken') ? `<button class="btn sm" data-continue="player" data-rid="${r.rid}">玩家端</button>` : ''}
+            ${r.roles.includes('watchToken') ? `<button class="btn sm" data-continue="watch" data-rid="${r.rid}">观战</button>` : ''}
             <button class="btn sm danger" data-forget="${r.rid}" title="只清除本机记录，不关闭服务器房间">移除</button>
           </div>`).join('')}</div>`;
         box.querySelectorAll('[data-continue]').forEach(b => b.onclick = () => {
           const rid = b.dataset.rid;
           if (b.dataset.continue === 'host') { location.hash = 'host=' + rid; startHost(true, rid); }
+          else if (b.dataset.continue === 'watch') { location.hash = 'watch=' + rid; startPlay(rid, true); }
           else { location.hash = 'play=' + rid; startPlay(rid); }
         });
         box.querySelectorAll('[data-forget]').forEach(b => b.onclick = () => {
@@ -180,6 +186,25 @@
         startPlay(rid);
       } catch (e) { setMsg('连不上服务器'); }
     };
+    const watchBtn = $('#gateWatch');
+    if (watchBtn) watchBtn.onclick = async () => {
+      const code = ($('#gateWatchCode').value || '').trim().toUpperCase();
+      const name = ($('#gateWatchName').value || '').trim() || '观战者';
+      if (!code) return setMsg('填一下 6 位房间码');
+      setMsg('进入观战中…');
+      try {
+        const r = await fetch('/api/rooms/' + encodeURIComponent(code) + '/watch', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, code }),
+        }).then(x => x.json());
+        if (!r.ok) return setMsg(r.msg || '进入观战失败');
+        const rid = r.roomId || code;
+        try { localStorage.setItem(PREFIX + rid + '.watchToken', r.token); } catch (e) { }
+        setRoomMeta(rid, { code: r.code || rid, name, role: 'watch' });
+        location.hash = 'watch=' + rid;
+        startPlay(rid, true);
+      } catch (e) { setMsg('连不上服务器'); }
+    };
     const goJoin = () => joinBtn && joinBtn.click();
     const gc = $('#gateJoinCode'); if (gc) gc.onkeydown = e => { if (e.key === 'Enter') goJoin(); };
     const gn = $('#gateJoinName'); if (gn) gn.onkeydown = e => { if (e.key === 'Enter') goJoin(); };
@@ -213,6 +238,7 @@
 
     if (role === 'host' && rid) return startHost(true, rid);
     if (role === 'play' && rid) return startPlay(rid);
+    if (role === 'watch' && rid) return startPlay(rid, true);
 
     renderGate(info);
     const raw = (location.hash || '').replace(/^#/, '');

@@ -16,6 +16,9 @@ global.localStorage = { getItem: () => null, setItem: () => { } };
 require(path.join(WEB, 'js/engine.js'));
 require(path.join(WEB, 'js/actions.js'));
 const E = window.Engine;
+// 确定性用例默认关闭 F 战场奇遇随机奖励；专项用例显式传 fReward:true
+const _rawNewGame = E.newGame.bind(E);
+E.newGame = cfg => _rawNewGame(Object.assign({ fReward: false }, cfg || {}));
 const A = window.Actions;
 const GROUPS = window.EVENT_GROUPS;
 const RACES = window.RACES.filter(r => r.id !== 'neutral').map(r => r.id);
@@ -386,8 +389,24 @@ console.log('· 隐藏奖励 / 锁定选项 / 未触发分支');
     E.revealEvent(G);
     const r = G.adventure.results[0];
     ok(r && r.bonus && r.bonus === hs.o.hidden.why, '满足条件后应触发隐藏奖励并附带说明');
+    ok(r && r.hiddenInfo && r.hiddenInfo.giveText && r.hiddenInfo.giveText.length > 0, '隐藏奖励应带实际奖励明细（不只是 flavor 文案），实际 ' + JSON.stringify(r && r.hiddenInfo));
+    ok(r && r.hiddenInfo && r.hiddenInfo.why === hs.o.hidden.why, '隐藏奖励明细应保留说明文案');
+    ok(r && r.applied.length > 0, '隐藏奖励的奖励 / 代价应实际结算进 applied');
+    ok(G.log.some(l => /隐藏奖励触发/.test(l) && r.hiddenInfo && l.includes(r.hiddenInfo.giveText)), '战报应写明隐藏奖励实际内容');
     const after = snapshot(p0);
     ok(after.cards.length + after.gold + after.hp !== before.cards.length + before.gold + before.hp || r.applied.length > 0, '隐藏奖励应产生实际变化');
+    // 跑团历史：揭晓后应记录本事件与各玩家选择结果（含隐藏奖励明细），进入下一事件后仍保留
+    const a = G.adventure;
+    ok(Array.isArray(a.history) && a.history.length === 1, '揭晓后应写入跑团历史');
+    const h = a.history && a.history[0];
+    ok(h && h.title === hs.e.title && h.n === 1 && h.theme, '跑团历史应记录事件标题 / 序号 / 主题');
+    ok(h && h.results && h.results[0] && h.results[0].hiddenInfo && h.results[0].hiddenInfo.giveText, '跑团历史应保留隐藏奖励明细');
+    ok(h && h.results && h.results[1] && typeof h.results[1].optIdx === 'number', '跑团历史应记录其他玩家的选择');
+    // 脱敏视图保留历史（已揭晓内容公开），但下一事件仍未揭晓时 results 不应泄露
+    const mv = A.mask(G, 0);
+    ok(mv.adventure.history && mv.adventure.history.length === 1 && mv.adventure.history[0].title === hs.e.title, '脱敏视图应保留已揭晓的跑团历史');
+    G.adventure.idx = 0; G.adventure.revealed = false;
+    ok(G.adventure.history.length === 1, '历史不随当前事件重置');
   }
 
   // 锁定选项：找一个 need 为声望条件、且事件 when 为空（或只依赖 flag）的选项
@@ -626,6 +645,42 @@ console.log('· 派遣校验：不能空放（每个存活玩家 × 每个参战
 
 // 5. 随机模糊对局（多人数 / 严格冷却 / 2 人三线）
 // ─────────────────────────────────────────────
+console.log('· 满员抽卡：Actions 出售 / 丢弃新卡与超限出售');
+{
+  const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true });
+  E.setRace(G, 0, 'orc'); E.setRace(G, 1, 'human');
+  G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+  const p = G.players[0];
+  const commons = window.CARDS.filter(c => c.type === 'minion' && c.race === 'orc' && c.rarity === 'common' && !c.synth).slice(0, 12);
+  p.minions = commons.slice(0, 10).map(c => E.makeInstance(c));
+  p.gold = 10;
+
+  // 满格抽到随从（挂起）：可出售新卡 / 丢弃新卡；挂起期间抽卡被拒绝、出售不锁
+  p.pendingCard = E.makeInstance(commons[0]);
+  ok(!A.run(E, G, 'draw', 0, { pool: 'minion' }).ok, '待处理新卡未处理前 draw 动作应被拒绝');
+  const goldBefore = p.gold;
+  const sp = A.run(E, G, 'sellPending', 0, {});
+  ok(sp.ok && p.pendingCard === null && p.gold === goldBefore + (E.SELL[commons[0].rarity] || 1), 'Actions sellPending 应出售新卡并按稀有度得金');
+  p.pendingCard = E.makeInstance(commons[0]);
+  const g2 = p.gold;
+  const dp = A.run(E, G, 'discardPending', 0, {});
+  ok(dp.ok && p.pendingCard === null && p.gold === g2, 'Actions discardPending 应丢弃新卡且不得金币');
+  const pendInst = E.makeInstance(commons[0]);
+  p.pendingCard = pendInst;
+  const victim = p.minions.find(m => !m.synth);
+  const sellOld = A.run(E, G, 'sell', 0, { uid: victim.uid });
+  ok(sellOld.ok && p.pendingCard === null && p.minions.some(m => m.uid === pendInst.uid), '挂起时出售旧随从应放行，卖出腾格后新卡自动入列');
+
+  // 事件抽卡超限（11 格）：卖出多余随从换金币并解除丢弃阻塞
+  p.minions.push(E.makeInstance(commons[10]));
+  p.discardNeed = 1;
+  const g3 = p.gold;
+  const extra = p.minions.find(m => !m.synth);
+  const sellOver = A.run(E, G, 'sell', 0, { uid: extra.uid });
+  ok(sellOver.ok && p.gold > g3, '超限时 Actions sell 应允许出售多余随从换金币');
+  ok(p.discardNeed === 0, '卖掉多余随从后应解除超限阻塞');
+}
+
 console.log('· 随机模糊对局（60 局）');
 {
   const configs = [

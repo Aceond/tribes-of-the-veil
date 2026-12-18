@@ -14,12 +14,13 @@
 
   const ok = extra => Object.assign({ ok: true }, extra || {});
 
-  // 待处理事项锁：备战期超出随从格待丢弃 / 满格抽到随从待选择替换对象，未处理完前其他操作一律等它
+  // 待处理事项锁：备战期超出随从格待处理 / 满格抽到随从待处理（替换 / 出售 / 丢弃），
+  // 未处理完前抽卡、升级、合成、装备、标记完毕等操作等它；出售始终放行（卖出可腾格 / 处理超限）
   const blockedByPending = (G, pid) => {
     const p = G.players && G.players[pid];
     if (!p) return null;
-    if (G.phase === 'prep' && p.discardNeed > 0) return `请先丢弃多余的随从（还需腾出 ${p.discardNeed} 格）`;
-    if ((G.phase === 'prep' || G.phase === 'duel') && p.pendingCard) return `请先为刚抽到的「${p.pendingCard.name}」选择要替换的随从`;
+    if (G.phase === 'prep' && p.discardNeed > 0) return `请先处理多余的随从（还需腾出 ${p.discardNeed} 格：可出售换金币或丢弃）`;
+    if ((G.phase === 'prep' || G.phase === 'duel') && p.pendingCard) return `请先处理刚抽到的「${p.pendingCard.name}」：替换一张旧随从，或直接出售 / 丢弃新卡`;
     return null;
   };
 
@@ -61,7 +62,7 @@
     startDuel: {
       host: true, phase: 'prep',
       run(E, G) {
-        if (G.players.some(p => p.alive && (p.discardNeed > 0 || p.pendingCard))) return { ok: false, msg: '还有待处理的随从（多余待丢弃 / 抽到待替换），处理完才能进入决斗' };
+        if (G.players.some(p => p.alive && (p.discardNeed > 0 || p.pendingCard))) return { ok: false, msg: '还有待处理的随从（超限多余随从 / 抽到的新随从），处理完才能进入决斗' };
         E.startDuel(G); return ok();
       },
     },
@@ -117,14 +118,32 @@
       },
     },
     sell: {
+      // 出售不锁：满格抽卡等待处理时也能卖（卖出腾出格位则新随从自动入列）；超出 10 格时可卖随从换金币
       phase: 'prep',
       run(E, G, pid, a) {
-        const blk = blockedByPending(G, pid); if (blk) return { ok: false, msg: blk };
         return E.sell(G, pid, a.uid);
       },
     },
+    sellPending: {
+      // 满格抽到不想要的随从：直接出售新卡（按稀有度换金币，不占随从格）
+      phase: null,
+      run(E, G, pid, a) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能出售' };
+        if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一个小回合再处理' };
+        return E.sellPending(G, pid);
+      },
+    },
+    discardPending: {
+      // 满格抽到不想要的随从：直接丢弃新卡（不返还金币，不占随从格）
+      phase: null,
+      run(E, G, pid, a) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能丢弃' };
+        if (G.phase === 'duel' && G.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一个小回合再处理' };
+        return E.discardPending(G, pid);
+      },
+    },
     discard: {
-      // 只处理事件抽卡后超出随从格上限的多余随从（不返还金币）
+      // 处理事件抽卡后超出随从格上限的多余随从（不返还金币）
       phase: 'prep',
       run(E, G, pid, a) { return E.discardMinion(G, pid, a.uid); },
     },
@@ -204,14 +223,20 @@
 
   /* ───── 脱敏 ─────
    * 给某位玩家看的对局快照：别人的手牌、暗置选择、派遣全部抹掉。
-   * 主持台（viewerPid = null）拿全量。
+   * viewerPid：视角玩家；extraPids：额外允许看到手牌的玩家（如房主代操作的无设备席位 / 托管席位）。
+   * viewerPid = -1 表示观战者 / 无席位的纯主持：所有人都看不到手牌与暗置选择。
+   * viewerPid = null（离线单机主持台）返回全量。
    */
-  function mask(G, viewerPid) {
+  function mask(G, viewerPid, extraPids) {
     if (viewerPid === null || viewerPid === undefined) return G;
+    const allow = new Set();
+    if (viewerPid !== null && viewerPid !== undefined) allow.add(viewerPid);
+    (extraPids || []).forEach(x => { if (x !== null && x !== undefined) allow.add(x); });
     const g = JSON.parse(JSON.stringify(G));
 
     g.players.forEach(p => {
-      if (p.id === viewerPid) return;
+      if (allow.has(p.id)) return;
+      p.handHidden = true;
       p.minionCount = p.minions.length;
       p.spellCount = p.spells.length;
       p.equipCount = p.equips.length;
@@ -224,11 +249,11 @@
       const a = g.adventure;
       // 未来事件不可见：只留当前事件的 id
       a.deck = a.deck.map((id, i) => (i === a.idx ? id : null));
+      const srcChoices = a.choices || {};
       a.chosen = {};
-      g.players.forEach(p => { a.chosen[p.id] = a.choices[p.id] !== undefined; });
-      const mine = a.choices[viewerPid];
+      g.players.forEach(p => { a.chosen[p.id] = srcChoices[p.id] !== undefined; });
       a.choices = {};
-      if (mine !== undefined) a.choices[viewerPid] = mine;
+      allow.forEach(pid => { if (srcChoices[pid] !== undefined) a.choices[pid] = srcChoices[pid]; });
       if (!a.revealed) a.results = null;
     }
 
@@ -240,7 +265,7 @@
         const cur = (d.picks && d.picks[f.id]) || {};
         f.players.forEach(pid => {
           const pk = cur[pid];
-          if (pid === viewerPid) { picks[f.id][pid] = pk || {}; return; }
+          if (allow.has(pid)) { picks[f.id][pid] = pk || {}; return; }
           if (!pk) { picks[f.id][pid] = {}; return; }
           // 只告诉「派了没」，不告诉派了什么
           picks[f.id][pid] = { hidden: true, hasMinion: !!pk.minion, hasSpell: !!pk.spell };
@@ -251,12 +276,12 @@
       // history 里是已揭晓的结果，保留
     }
 
-    // 战报：私有条目只给归属玩家
+    // 战报：私有条目只给归属玩家（与允许查看的席位）
     const meta = g.logMeta || [];
     const keep = [];
     g.log.forEach((line, i) => {
       const owner = meta[i];
-      if (owner === null || owner === undefined || owner === viewerPid) keep.push(line);
+      if (owner === null || owner === undefined || allow.has(owner)) keep.push(line);
     });
     g.log = keep;
     delete g.logMeta;

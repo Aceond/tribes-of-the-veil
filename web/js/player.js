@@ -10,9 +10,65 @@
 
   let S = null;              // 服务器状态
   let G = null;              // S.game（已脱敏）
-  let ME = 0;                // 我的 pid
+  let ME = 0;                // 我的 pid（观战者为 null）
   let ONLINE = true;
+  const WATCH = !!window.PLAYER_WATCH;
   let sel = { minion: null, equip: null, spell: null };
+
+  // 隐藏奖励明细（引擎 hiddenInfo：实际奖励 / 代价 / 说明；缺省兼容旧字段 bonus）
+  function hiddenDetail(r) {
+    if (!r) return '';
+    const h = r.hiddenInfo;
+    if (!h) return r.bonus ? `<span class="hidden-bonus">（隐藏奖励：${esc(r.bonus)}）</span>` : '';
+    const give = h.giveText || '';
+    const cost = h.costText ? `；代价：${esc(h.costText)}` : '';
+    const why = h.why ? ` — ${esc(h.why)}` : '';
+    return `<span class="hidden-bonus">（🎁 隐藏奖励：${esc(give)}${h.pendingDraw ? '（卡牌备战时抽取）' : ''}${cost}${why}）</span>`;
+  }
+
+  // 跑团历史（已揭晓事件 + 所有玩家当时的选择与结果）
+  function historyHTML() {
+    const a = G && G.adventure;
+    const hist = (a && Array.isArray(a.history)) ? a.history : [];
+    if (!hist.length) return '<div class="hist-empty dim">还没有已揭晓的跑团事件。</div>';
+    return hist.slice().reverse().map(h => {
+      const rows = Object.keys(h.results || {}).map(pid => {
+        const r = h.results[pid];
+        if (!r) return '';
+        let txt;
+        if (r.skipped) txt = '<span class="dim">未参与</span>';
+        else if (r.involved === false) txt = `未卷入 · ${'ABCD'[r.optIdx] || ''} ${esc(r.label || '')}：${(r.applied || []).map(esc).join('，') || '无资源变化'}`;
+        else {
+          const main = r.res || (r.applied || []).join('，') || '无资源变化';
+          txt = `${'ABCD'[r.optIdx] || ''} ${esc(r.label || '')}：${esc(main)}${r.ref ? ' → ' + esc(r.ref) : ''}${hiddenDetail(r)}`;
+        }
+        return `<div class="histrow ${r.skipped ? 'skip' : 'ok'}"><b>${esc(r.name || ('玩家' + (Number(pid) + 1)))}${r.name && G && G.players[pid] && pid === ME ? '（你）' : ''}</b><span>${txt}</span></div>`;
+      }).join('');
+      return `<div class="hist-item">
+        <div class="hist-head"><b>事件 ${h.n} · ${esc(h.title || '')}</b><span class="theme">${esc(h.theme || '')}</span></div>
+        <div class="hist-text">${esc(h.text || '')}</div>
+        <div class="hist-rows">${rows || '<div class="dim">无玩家记录</div>'}</div>
+      </div>`;
+    }).join('');
+  }
+  function openPHistory() {
+    if (!G) return;
+    const a = G.adventure;
+    const n = (a && Array.isArray(a.history)) ? a.history.length : 0;
+    const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
+    if (!m || !body) return;
+    m.hidden = false;
+    body.innerHTML = `<div class="dexhead histhead">
+  <h2>📜 跑团历史 <small>已揭晓 ${n} / 共 ${a ? a.deck.length : 0} 个事件</small></h2>
+  <button class="btn ghost" id="phistClose">关闭</button>
+</div>
+<div class="histlist">${historyHTML()}</div>`;
+    document.querySelector('#phistClose').onclick = () => { m.hidden = true; };
+  }
+  function historyBtnHTML(id) {
+    const n = (G && G.adventure && Array.isArray(G.adventure.history)) ? G.adventure.history.length : 0;
+    return `<button class="btn sm" id="${id}">📜 跑团历史（${n}）</button>`;
+  }
 
   // 持续性抉择法术：每次施放都要让玩家重新选效果
   function askSpellMode(sp) {
@@ -44,7 +100,7 @@
 
   let ROOM_ID = String(window.PLAYER_ROOM_ID || '').toUpperCase() || '';
   let ROOM_CODE = ROOM_ID;
-  function tokenKey() { return 'wowtribes.room.' + ROOM_ID + '.playerToken'; }
+  function tokenKey() { return 'wowtribes.room.' + ROOM_ID + (WATCH ? '.watchToken' : '.playerToken'); }
   const cardHTML = (c, o) => window.CardView.cardHTML(c, Object.assign({ game: G }, o || {}));
 
   function act(type, args) {
@@ -70,42 +126,42 @@
 
   // ───────── 顶栏 ─────────
   function renderTop() {
-    if (!S) { $('#pTitle').textContent = '种族纷争'; $('#pStatus').textContent = ''; return; }
+    if (!S) { $('#pTitle').textContent = WATCH ? '种族纷争 · 观战' : '种族纷争'; $('#pStatus').textContent = ''; return; }
     const me = S.you || {};
-    $('#pTitle').textContent = me.name || '种族纷争';
+    $('#pTitle').textContent = WATCH ? ('观战 · 房间 ' + S.code) : (me.name || '种族纷争');
     const st = $('#pStatus');
-    st.textContent = ONLINE ? `房间 ${S.code}` : '断线重连中…';
+    st.textContent = ONLINE ? (WATCH ? '● 观战中' : `房间 ${S.code}`) : '断线重连中…';
     st.className = ONLINE ? 'on' : 'off';
   }
 
   // ───────── 加入 ─────────
   function renderJoin(m) {
     m.innerHTML = `<div class="panel center">
-  <h2 class="ptitle">种族纷争</h2>
-  <p class="dim">输入名字和房间码，加入主持台开的房间</p>
+  <h2 class="ptitle">${WATCH ? '观战' : '种族纷争'}</h2>
+  <p class="dim">${WATCH ? '输入名字和房间码，只读观战（不占座位、看不到玩家手牌）' : '输入名字和房间码，加入主持台开的房间'}</p>
   <div class="joinform">
-    <input id="jName" placeholder="你的名字" maxlength="16" autocomplete="off">
+    <input id="jName" placeholder="${WATCH ? '你的名字（观战者）' : '你的名字'}" maxlength="16" autocomplete="off">
     <input id="jCode" placeholder="房间码（6 位，必填）" maxlength="8" autocomplete="off" value="${esc(ROOM_ID || '')}">
-    <button class="btn primary big" id="jBtn">加入房间</button>
+    <button class="btn primary big" id="jBtn">${WATCH ? '进入观战' : '加入房间'}</button>
   </div>
   <div id="jMsg" class="dim"></div>
 </div>`;
     const go = async () => {
       const name = $('#jName').value.trim();
       const code = ($('#jCode').value || '').trim().toUpperCase();
-      if (!name) return ($('#jMsg').textContent = '先填名字');
+      if (!name) return ($('#jMsg').textContent = WATCH ? '先填名字（可留空，默认观战者）' : '先填名字');
       if (!code) return ($('#jMsg').textContent = '房间码也要填，问一下主持人');
       $('#jMsg').textContent = '连接中…';
       try {
-        const r = await fetch('/api/rooms/' + encodeURIComponent(code) + '/join', {
+        const r = await fetch('/api/rooms/' + encodeURIComponent(code) + (WATCH ? '/watch' : '/join'), {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, code }),
         }).then(x => x.json());
         if (!r.ok) return ($('#jMsg').textContent = r.msg || '加入失败');
         ROOM_ID = r.roomId || code; ROOM_CODE = r.code || ROOM_ID;
         try { localStorage.setItem(tokenKey(), r.token); } catch (e) { }
-        if (window.RoomStore) RoomStore.setRoomMeta(ROOM_ID, { code: ROOM_CODE, name, role: 'player' });
-        history.replaceState(null, '', '#play=' + ROOM_ID);
+        if (window.RoomStore) RoomStore.setRoomMeta(ROOM_ID, { code: ROOM_CODE, name, role: WATCH ? 'watch' : 'player' });
+        history.replaceState(null, '', (WATCH ? '#watch=' : '#play=') + ROOM_ID);
         connect(r.token);
       } catch (e) {
         $('#jMsg').textContent = '连不上服务器，确认地址没打错、服务器开着';
@@ -123,14 +179,14 @@
     const races = allRaces.filter(r => r.id !== 'neutral' && r.playable !== false);
     m.innerHTML = `<div class="panel">
   <div class="lobbyhead">
-    <h2>大厅</h2>
+    <h2>${WATCH ? '大厅 · 观战' : '大厅'}</h2>
     <div class="roomcode">房间码 <b>${esc(S.code)}</b></div>
   </div>
-  <div class="dim">你是 <b>${esc(me.name || '')}</b>，选一个种族：</div>
+  ${WATCH ? `<div class="dim">你正在观战（${esc((S.you || {}).name || '观战者')}）：不占座位、不能操作、看不到玩家手牌，开局后自动同步进度。</div>` : `<div class="dim">你是 <b>${esc(me.name || '')}</b>，选一个种族：</div>
   <div class="racegrid big">
     ${races.map(r => `<button class="racebtn ${me.race === r.id ? 'on' : ''}" data-race="${r.id}" style="--rc:${r.color}">${esc(r.name)}</button>`).join('')}
   </div>
-  ${me.race ? `<p class="raceDesc">${esc((allRaces.find(r => r.id === me.race) || {}).desc || '')}</p>` : ''}
+  ${me.race ? `<p class="raceDesc">${esc((allRaces.find(r => r.id === me.race) || {}).desc || '')}</p>` : ''}`}
   <h3>座位</h3>
   <div class="seatlist">
     ${S.seats.map(s => {
@@ -142,9 +198,9 @@
       </div>`;
     }).join('')}
   </div>
-  <div class="dim wait">${S.seats.every(s => s.race) ? '全员就绪，等主持台开始对局…' : '等所有人选好种族…'}</div>
+  <div class="dim wait">${WATCH ? '观战中，等待主持台开局…' : (S.seats.every(s => s.race) ? '全员就绪，等主持台开始对局…' : '等所有人选好种族…')}</div>
 </div>`;
-    m.querySelectorAll('[data-race]').forEach(b => b.onclick = () => act('setSeat', { race: b.dataset.race }));
+    if (!WATCH) m.querySelectorAll('[data-race]').forEach(b => b.onclick = () => act('setSeat', { race: b.dataset.race }));
   }
 
   // ───────── 跑团 ─────────
@@ -152,26 +208,26 @@
     const a = G.adventure;
     const ev = E.currentEvent(G, ME);
     if (!ev) { m.innerHTML = '<div class="panel center"><p class="dim">等待主持台…</p></div>'; return; }
-    const mine = a.choices[ME];
+    const mine = WATCH ? undefined : a.choices[ME];
     m.innerHTML = `<div class="panel">
-  <div class="evhead">事件 ${a.idx + 1} / ${a.deck.length}<span class="theme">${esc(ev.theme)}</span></div>
+  <div class="evhead">事件 ${a.idx + 1} / ${a.deck.length}<span class="theme">${esc(ev.theme)}</span>${historyBtnHTML('pHistBtn')}</div>
   <h2 class="evtitle">${esc(ev.title)}</h2>
   <p class="evtext">${esc(ev.text)}</p>
   <div class="opts">
     ${ev.options.map((o, i) => `
-      <button class="opt ${mine === i ? 'on' : ''}" data-i="${i}" ${a.revealed || o.locked ? 'disabled' : ''}>
+      <button class="opt ${mine === i ? 'on' : ''}" data-i="${i}" ${a.revealed || o.locked || WATCH ? 'disabled' : ''}>
         <b>${'ABCD'[i]}</b> ${esc(o.label)}${o.locked ? '（条件未满足）' : ''}
       </button>`).join('')}
   </div>
-  <div class="selrow">${a.revealed ? '已揭晓' : mine !== undefined ? '✔ 已暗置选择，等主持台揭晓' : '请选择一个选项'}</div>
+  <div class="selrow">${a.revealed ? '已揭晓' : WATCH ? '观战中：已揭晓的结果对所有人公开' : (mine !== undefined ? '✔ 已暗置选择，等主持台揭晓' : '请选择一个选项')}</div>
   <div class="picktable">
     ${G.players.map(pl => {
       const r = a.revealed && a.results ? a.results[pl.id] : null;
       let txt;
       if (r) {
         if (r.skipped) txt = '未参与';
-        else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → ' + esc(r.ref) : ''}${r.bonus ? '（隐藏奖励：' + esc(r.bonus) + '）' : ''}`;
-        else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${r.bonus ? ' 隐藏奖励：' + esc(r.bonus) : ''}`;
+        else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → ' + esc(r.ref) : ''}${hiddenDetail(r)}`;
+        else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${hiddenDetail(r)}`;
       } else {
         txt = a.chosen && a.chosen[pl.id] ? '✔ 已选择' : '<span class="dim">未选择</span>';
       }
@@ -179,11 +235,21 @@
     }).join('')}
   </div>
 </div>`;
-    m.querySelectorAll('.opt').forEach(b => b.onclick = () => act('choose', { optIdx: +b.dataset.i }));
+    const hb = document.querySelector('#pHistBtn'); if (hb) hb.onclick = openPHistory;
+    if (!WATCH) m.querySelectorAll('.opt').forEach(b => b.onclick = () => act('choose', { optIdx: +b.dataset.i }));
   }
 
   // ───────── 备战 ─────────
   function renderPrep(m) {
+    if (WATCH) {
+      m.innerHTML = `<div class="panel">
+  <div class="prephead"><h2>备战 · 观战</h2><div class="res">${historyBtnHTML('pHistPrep')}</div></div>
+  <div class="dim">手牌仅玩家本人可见；观战只能看到公开信息（金币 / 基地生命 / 卡牌数量 / 是否完毕）。</div>
+  <div class="picktable">${G.players.map(pl => `<div class="pickrow ${pl.alive ? '' : 'skip'}"><b>${esc(pl.name)}</b><span>🪙 ${pl.gold} · 🏰 ${pl.hp} · ⚔ ${pl.minionCount != null ? pl.minionCount : 0} · ✦ ${pl.spellCount != null ? pl.spellCount : 0} · ⛨ ${pl.equipCount != null ? pl.equipCount : 0}${pl.ready ? ' · ✔ 备战完毕' : ' · 备战中…'}${pl.alive ? '' : ' · 已出局'}</span></div>`).join('')}</div>
+</div>`;
+      const hb = document.querySelector('#pHistPrep'); if (hb) hb.onclick = openPHistory;
+      return;
+    }
     const p = G.players[ME];
     const cost = E.drawCost(G, p);
     const blocked = p.discardNeed > 0;
@@ -196,10 +262,13 @@
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}${p.tech ? `　⚙ 科技 ${p.tech}` : ''}${p.freeDraws ? `　<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
   ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
-  ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请丢弃多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）。多余的随从不能折算金币。</div>` : ''}
-  ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：请选择要用它替换掉的随从（先抽卡、再替换）。
+  ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请处理多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）——可以<b>出售</b>多余随从按稀有度换金币，也可以<b>丢弃</b>（不返还金币）。</div>` : ''}
+  ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：可以选一张旧随从替换，也可以<b>直接出售 / 丢弃刚抽到的这张新卡</b>（不占随从格）。
     <div class="pendcard">${cardHTML(window.CARD_BY_ID[pending.cardId], { inst: pending, pid: ME })}</div>
-    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}</div>
+    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
+      <button class="btn sm gold" data-sellpend="1">出售新卡（+${E.SELL[pending.rarity] || 1} 金）</button>
+      <button class="btn sm danger" data-discardpend="1">丢弃新卡</button>
+    </div>
   </div>` : ''}
   <div class="drawbar">
     <span class="lbl">抽卡（每次 ${cost} 金）</span>
@@ -220,8 +289,8 @@
       return `<div class="slot">
         ${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: ME, sel: sel.minion === mn.uid })}
         <div class="acts">
-          ${locked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
-          <button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
+          ${locked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>`}
+          ${pending ? '' : `<button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
           ${blocked ? `<button class="btn sm danger" data-discard="${mn.uid}">丢弃</button>` : ''}
         </div>
       </div>`;
@@ -243,11 +312,15 @@
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
   <div class="row center">
+    ${historyBtnHTML('pHistPrep')}
     <button class="btn ${p.ready ? '' : 'primary'} big" id="btnReady" ${locked ? 'disabled' : ''}>${p.ready ? '✔ 已标记完毕（点此取消）' : '备战完毕'}</button>
   </div>
   <div class="dim wait">标记完毕后等主持台进入决斗。</div>
 </div>`;
 
+    const hbp = document.querySelector('#pHistPrep'); if (hbp) hbp.onclick = openPHistory;
+    m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.equip = null; act('sellPending', {}); });
+    m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.equip = null; act('discardPending', {}); });
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
       act('draw', { pool: b.dataset.pool });
     });
@@ -293,9 +366,77 @@
     $('#btnReady').onclick = () => act('setReady', { ready: !p.ready });
   }
 
+  // 观战视角的决斗界面：只读、脱敏（看不到任何手牌与暗置内容，揭晓后看结果）
+  function renderDuelWatch(m) {
+    const d = G.duel;
+    const duelKey = d.round + '-' + d.sub;
+    if (!d.revealed) {
+      revealStep = 0; revealKey = duelKey;
+      if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+    } else {
+      if (revealKey !== duelKey) { revealKey = duelKey; revealStep = 0; }
+      if (!revealTimer && revealStep < d.fields.length) {
+        revealTimer = setInterval(() => {
+          revealStep++;
+          if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
+          if (G && G.duel && G.duel.revealed) render();
+        }, 650);
+      }
+    }
+    const revealOrder = d.fields.map(f => f.id).slice().sort();
+    const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
+    const fieldsHTML = d.fields.map(f => {
+      const fIdx = revealOrder.indexOf(f.id);
+      const shown = d.revealed && revealStep > fIdx;
+      const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
+      const alivePlayers = f.players.filter(pid => G.players[pid].alive);
+      const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
+      const tiles = alivePlayers.map(pid => {
+        const pl = G.players[pid];
+        const r = res && res.units ? res.units[pid] : null;
+        if (d.revealed && shown && r) {
+          return `<div class="d2-unit ${r.dead ? 'dead' : ''}"><div class="uinfo"><b>${esc(r.name)}</b>
+            <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${r.hp < (r.maxHp || r.hp) ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div></div></div>`;
+        }
+        if (d.revealed && shown) return `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
+        return `<div class="d2-unit unknown"><span class="q">${d.revealed ? '…' : '?'}</span><span><i class="d2-owner">${esc(pl.name)}</i>${d.revealed ? '结算中…' : '暗置中'}</span></div>`;
+      }).join('<span class="d2-vs">VS</span>');
+      let badge = `<span class="badge wait">${d.revealed ? '结算中…' : '未揭晓'}</span>`;
+      let rep = `<div class="wait">${d.revealed ? '结算中…' : '暗置中，揭晓后显示结果与伤害明细'}</div>`;
+      if (res) {
+        badge = `<span class="badge ${res.winner != null ? 'win' : 'draw'}">${esc(E.fieldResultText(G, res))}</span>`;
+        const lines = E.fieldDamageLines(G, res);
+        const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
+        rep = (lines.length ? lines.map(x => `<div class="rl">${esc(x)}</div>`).join('') : '<div class="wait">本场无伤害</div>') + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+      }
+      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''}">
+        <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
+        <div class="d2-box">
+          <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}</div>
+          <div class="d2-units">${tiles}</div>
+        </div>
+        <div class="d2-report">${rep}</div>
+      </div>`;
+    }).join('');
+    m.innerHTML = `<div class="duel2 d2-watch">
+  <header class="d2-head">
+    <div class="d2-title"><b>决斗 · 观战</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
+      ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
+    </div>
+    <div class="d2-pills">${G.players.map(pl => `<span class="d2-pill ${pl.alive ? '' : 'dead'}"><b>${esc(pl.name)}</b><span>🪙${pl.gold} · 🏰${pl.hp}${pl.alive ? '' : ' · 已出局'}</span></span>`).join('')}</div>
+  </header>
+  <div class="d2-body watch-body">
+    <section class="d2-right">
+      ${fieldsHTML}
+      <div class="d2-note">观战视角：看不到任何玩家手牌与暗置内容；每场揭晓后显示胜负、逐条伤害明细与 F 战场奇遇奖励。</div>
+    </section>
+  </div>
+</div>`;
+  }
   // 决斗界面（新布局：左 手牌 / 操作 · 右 战场与逐条伤害明细）
   function renderDuel(m) {
     const d = G.duel;
+    if (WATCH) return renderDuelWatch(m);
     const p = G.players[ME];
     const duelKey = d.round + '-' + d.sub;
     if (!d.revealed) {
@@ -407,7 +548,8 @@
           const label = res.winner != null && res.winner !== ME ? E.fieldResultText(G, res) + '（对方）' : E.fieldResultText(G, res);
           badge = `<span class="badge ${cls}">${esc(label)}</span>`;
           const lines = E.fieldDamageLines(G, res);
-          rep = lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`;
+          const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
+          rep = (lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`) + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
         }
       }
 
@@ -423,10 +565,12 @@
     }).join('');
 
     const pendHTML = (pc && !d.revealed) ? `<div class="d2-pending">
-      <div><b>抽到随从「${esc(pc.name)}」，但随从格已满 ${E.MINION_CAP} 格</b>　请选择要用它替换掉的随从（先抽卡、再替换）</div>
+      <div><b>抽到随从「${esc(pc.name)}」，但随从格已满 ${E.MINION_CAP} 格</b>　可以替换一张旧随从，也可以直接出售 / 丢弃刚抽到的这张新卡</div>
       <div class="d2-pendrow">
         <span class="d2-pendmini"><img src="${Art.url(window.CARD_BY_ID[pc.cardId])}" alt=""><b>${esc(pc.name)}</b></span>
         ${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
+        <button class="btn sm gold" data-sellpend="1">出售新卡（+${E.SELL[pc.rarity] || 1} 金）</button>
+        <button class="btn sm danger" data-discardpend="1">丢弃新卡</button>
       </div>
     </div>` : '';
 
@@ -498,6 +642,8 @@
       sel.minion = null; sel.spell = null;
       act('replace', { uid: b.dataset.replace });
     });
+    m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('sellPending', {}); });
+    m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('discardPending', {}); });
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       if (b.disabled) return;
@@ -559,10 +705,12 @@
   function renderOver(m) {
     const w = G.winner != null ? G.players[G.winner] : null;
     m.innerHTML = `<div class="panel center">
-  <h2 class="winner">${w ? (w.id === ME ? '你赢了！' : esc(w.name) + ' 获胜') : '平局'}</h2>
+  <h2 class="winner">${w ? (WATCH ? esc(w.name) + ' 获胜' : (w.id === ME ? '你赢了！' : esc(w.name) + ' 获胜')) : '平局'}</h2>
   <p>共进行 ${G.duel ? G.duel.round : 0} 个大回合。</p>
-  <p class="dim">等主持台开下一局。</p>
+  <p class="dim">${WATCH ? '观战结束，等主持台开下一局。' : '等主持台开下一局。'}</p>
+  <div class="row center"><button class="btn sm" id="pHistEnd">📜 跑团历史（${(G.adventure && G.adventure.history || []).length}）</button></div>
 </div>`;
+    const he = document.querySelector('#pHistEnd'); if (he) he.onclick = openPHistory;
   }
 
   // ───────── 渲染 ─────────
@@ -574,8 +722,10 @@
     renderTop();
     renderLog();
     const m = $('#pMain');
-    // 决斗阶段放宽容器并切到两栏对战布局
-    if (m) m.classList.toggle('pmain-wide', !!(S && !S.inLobby && G && G.phase === 'duel'));
+    // 决斗阶段放宽容器并切到两栏对战布局；同时锁定页面，手机战斗时不随手指滑动偏移
+    const inDuel = !!(S && !S.inLobby && G && G.phase === 'duel');
+    if (m) m.classList.toggle('pmain-wide', inDuel);
+    document.body.classList.toggle('duel-lock', inDuel);
     if (!S) return renderJoin(m);
     if (S.inLobby || !G) return renderLobby(m);
     if (G.phase === 'adventure') return renderAdventure(m);
@@ -588,14 +738,16 @@
   function connect(token) {
     Net.connect(ROOM_ID, token, {
       onState: s => {
-        if (!s || !s.you || s.you.role !== 'player') { return; }
+        if (!s || !s.you) return;
+        const wantRole = WATCH ? 'spectator' : 'player';
+        if (s.you.role !== wantRole) return;
         if (s.roomId) { ROOM_ID = s.roomId; ROOM_CODE = s.code || ROOM_CODE; }
         if (window.EventDSL && Array.isArray(s.customGroups)) EventDSL.installCustom(window.EVENT_GROUPS, s.customGroups);
         if (window.CardDSL && Array.isArray(s.customCards)) CardDSL.installCustom(window.CARDS, s.customCards);
         S = s;
-        ME = s.you.pid;
+        ME = WATCH ? null : s.you.pid;
         G = s.game || null;
-        if (G && !G.players[ME]) { S = null; G = null; }
+        if (!WATCH && G && !G.players[ME]) { S = null; G = null; }
         render();
       },
       onStatus: ok => { ONLINE = ok; renderTop(); },
@@ -612,7 +764,7 @@
 
   async function leaveRoom() {
     if (!S) { location.hash = 'gate'; location.reload(); return; }
-    if (!confirm('离开这个房间？大厅离开会释放席位，对局中离开席位会转为托管。')) return;
+    if (!confirm(WATCH ? '离开观战？' : '离开这个房间？大厅离开会释放席位，对局中离开席位会转为托管。')) return;
     try { await Net.leave(); } catch (e) { }
     try { localStorage.removeItem(tokenKey()); } catch (e) { }
     location.hash = 'gate'; location.reload();
@@ -629,7 +781,7 @@
     if (token) {
       let st = null;
       try { st = await fetch('/api/rooms/' + encodeURIComponent(ROOM_ID) + '/state?token=' + encodeURIComponent(token)).then(x => x.json()); } catch (e) { }
-      if (st && st.you && st.you.role === 'player') { connect(token); return; }
+      if (st && st.you && st.you.role === (WATCH ? 'spectator' : 'player')) { connect(token); return; }
       try { localStorage.removeItem(tokenKey()); } catch (e) { }
     }
     render();

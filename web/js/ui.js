@@ -14,6 +14,56 @@
   let G = null;
   let sel = { player: 0, minion: null, spell: null, equip: null, replace: null };
 
+  // 隐藏奖励明细（引擎 hiddenInfo：实际奖励 / 代价 / 说明；缺省兼容旧字段 bonus）
+  function hiddenDetail(r) {
+    if (!r) return '';
+    const h = r.hiddenInfo;
+    if (!h) return r.bonus ? `<span class="hidden-bonus">🎁 隐藏奖励：${esc(r.bonus)}</span>` : '';
+    const give = h.giveText || '';
+    const cost = h.costText ? `；代价：${esc(h.costText)}` : '';
+    const why = h.why ? ` — ${esc(h.why)}` : '';
+    return `<span class="hidden-bonus">🎁 隐藏奖励：${esc(give)}${h.pendingDraw ? '（卡牌备战时抽取）' : ''}${cost}${why}</span>`;
+  }
+
+  function historyHTML() {
+    const a = G && G.adventure;
+    const hist = (a && Array.isArray(a.history)) ? a.history : [];
+    if (!hist.length) return '<div class="hist-empty dim">还没有已揭晓的跑团事件。</div>';
+    return hist.slice().reverse().map(h => {
+      const rows = Object.keys(h.results || {}).map(pid => {
+        const r = h.results[pid];
+        if (!r) return '';
+        let txt;
+        if (r.skipped) txt = '<span class="dim">未参与</span>';
+        else if (r.involved === false) txt = `未卷入 · ${'ABCD'[r.optIdx] || ''} ${esc(r.label || '')}：${(r.applied || []).map(esc).join('，') || '无资源变化'}`;
+        else {
+          const main = r.res || (r.applied || []).join('，') || '无资源变化';
+          txt = `${'ABCD'[r.optIdx] || ''} ${esc(r.label || '')}：${esc(main)}${r.ref ? ' → ' + esc(r.ref) : ''}${hiddenDetail(r)}`;
+        }
+        return `<div class="histrow ${r.skipped ? 'skip' : 'ok'}"><b>${esc(r.name || ('玩家' + (Number(pid) + 1)))}</b><span>${txt}</span></div>`;
+      }).join('');
+      return `<div class="hist-item">
+        <div class="hist-head"><b>事件 ${h.n} · ${esc(h.title || '')}</b><span class="theme">${esc(h.theme || '')}</span></div>
+        <div class="hist-text">${esc(h.text || '')}</div>
+        <div class="hist-rows">${rows || '<div class="dim">无玩家记录</div>'}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function openHistory() {
+    if (!G) return;
+    const a = G.adventure;
+    const n = (a && Array.isArray(a.history)) ? a.history.length : 0;
+    const m = $('#modal'), body = $('#modalBody');
+    m.hidden = false;
+    body.innerHTML = `<div class="dexhead histhead">
+  <h2>📜 跑团历史 <small>已揭晓 ${n} / 共 ${a ? a.deck.length : 0} 个事件</small></h2>
+  <button class="btn ghost" id="histClose">关闭</button>
+</div>
+<div class="histlist">${historyHTML()}</div>`;
+    $('#histClose').onclick = () => { m.hidden = true; };
+  }
+
   // 持续性抉择法术：每次施放都要让玩家重新选效果
   function askSpellMode(sp) {
     if (!sp || !sp.modes || sp.modes.length <= 1) return 0;
@@ -145,9 +195,9 @@
   <div class="pstats">
     <span title="金币">🪙 ${p.gold}</span>
     <span title="基地生命">🏰 ${p.hp}</span>
-    <span title="随从">⚔ ${E.minionSlotCount(p.minions)}</span>
-    <span title="法术">✦ ${p.spells.length}</span>
-    <span title="装备">⛨ ${p.equips.length}</span>
+    <span title="随从">${p.handHidden ? '🔒 ' : ''}⚔ ${p.handHidden ? (p.minionCount || 0) : E.minionSlotCount(p.minions)}</span>
+    <span title="法术">✦ ${p.handHidden ? (p.spellCount || 0) : p.spells.length}</span>
+    <span title="装备">⛨ ${p.handHidden ? (p.equipCount || 0) : p.equips.length}</span>
     ${p.tech ? `<span title="科技（3/6/10 点解锁全族加成）">⚙ ${p.tech}</span>` : ''}
     ${ready}
   </div>
@@ -188,6 +238,7 @@
     <label>每大回合小回合数 <input type="number" id="cSub" value="${cfg.subRounds}"></label>
     <label>保底随从数 <input type="number" id="cMin" value="${Math.min(E.MINION_CAP, cfg.minMinions || 10)}" min="1" max="${E.MINION_CAP}"></label>
     <label>决胜期起始大回合 <input type="number" id="cSudden" value="${cfg.suddenFrom}" min="2"></label>
+    <label title="每隔多少轮 F 战场战斗（发生真实交战），该轮 F 的唯一获胜者获得随机奇遇奖励：金币 / 基地回血 / 某族史诗及以上随从·法术·装备支援卡">F 奇遇间隔（轮） <input type="number" id="cFRew" value="${cfg.fRewardEvery || 2}" min="1" max="20"></label>
     <label>随从 / 法术冷却
       <select id="cCd">
         <option value="round" selected>大回合内不可复用，大回合结束刷新</option>
@@ -206,6 +257,8 @@
       subRounds: +$('#cSub').value || 3,
       minMinions: Math.min(E.MINION_CAP, Math.max(1, +$('#cMin').value || 10)),
       suddenFrom: Math.max(2, +$('#cSudden').value || 6),
+      fReward: true,
+      fRewardEvery: Math.max(1, +($('#cFRew') ? $('#cFRew').value : 2) || 2),
       cooldownMode: $('#cCd').value,
       allowEmpty: false,   // 派遣不能空放：每个存活玩家在每个战场都必须派 1 名随从
       twoPlayerThreeLanes: $('#cLanes').checked,
@@ -231,8 +284,9 @@
   <div class="howto">
     ${lans.map(u => urlRow('局域网', u + path)).join('')}
     ${pubUrl ? urlRow(pubUrl.indexOf('trycloudflare') >= 0 ? '公网穿透' : '公网地址', pubUrl) : '<div class="dim">公网穿透未开启（需要时在主机上用 <code>start-tunnel.bat</code> 启动，或部署到公网服务器）。</div>'}
-    <div class="dim">玩家用手机 / 电脑浏览器打开上面任一地址，填名字和<b>房间码</b>加入。没设备的玩家可以由主持台「加一个座位」，开局后在左侧点选该玩家代为操作。</div>
+    <div class="dim">玩家用手机 / 电脑浏览器打开上面任一地址，填名字和<b>房间码</b>加入；其他人也可在首页选「观战」输入房间码只读观看（不占座位、看不到任何人手牌）。没设备的玩家可以由主持台「加一个座位」，开局后在左侧点选该玩家代为操作。房主不能查看/操作其他正在游戏的玩家手牌。</div>
   </div>
+  ${((ROOM && ROOM.spectators) || []).length ? `<div class="dim">👁 观战 ${ROOM.spectators.length} 人：${ROOM.spectators.map(s => esc(s.name)).join('、')}</div>` : ''}
   <h3>座位（${seats.length}/4）</h3>
   <div class="seats">
     ${seats.map(s => `<div class="seatrow">
@@ -288,7 +342,7 @@
     const cfg = Object.assign({
       playerCount: setup.count, startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
       subRounds: 3, cooldownMode: 'round', allowEmpty: false, minMinions: 10,
-      twoPlayerThreeLanes: true, suddenFrom: 6, suddenStep: 1,
+      twoPlayerThreeLanes: true, suddenFrom: 6, suddenStep: 1, fReward: true, fRewardEvery: 2,
     }, setup.cfg);
     m.innerHTML = `<div class="panel">
   <h2>开局设置</h2>
@@ -332,9 +386,23 @@
   // ───────── 跑团 ─────────
   function renderAdventure(m) {
     const a = G.adventure;
+    const p = G.players[sel.player];
+    if (p && p.handHidden) {
+      m.innerHTML = `<div class="panel">
+  <div class="evhead">事件 ${a.idx + 1} / ${a.deck.length}</div>
+  <h2>🔒 ${esc(p.name)} 的选择仅本人可见</h2>
+  <p class="dim">房主不能查看其他玩家的手牌与暗置选择。请在左侧切回自己的席位操作，或等待该玩家选择后由主持台「揭晓结算」。</p>
+  <div class="row end"><button class="btn" id="btnHist">📜 跑团历史（已揭晓 ${((a.history || []).length)} 个）</button>
+    ${a.revealed ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>` : `<button class="btn primary big" id="btnReveal" ${G.players.filter(pl => pl.alive).every(pl => a.chosen && a.chosen[pl.id]) ? '' : 'disabled'}>揭晓结算</button>`}</div>
+  <div class="picktable">${G.players.map(pl => `<div class="pickrow"><b>${esc(pl.name)}</b><span>${a.revealed ? '已揭晓（见跑团历史）' : (a.chosen && a.chosen[pl.id] ? '✔ 已选择' : '未选择')}</span></div>`).join('')}</div>
+</div>`;
+      const hb0 = $('#btnHist'); if (hb0) hb0.onclick = openHistory;
+      const rv0 = $('#btnReveal'); if (rv0) rv0.onclick = () => act('revealEvent', {});
+      if (a.revealed) { const nx0 = $('#btnNext'); if (nx0) nx0.onclick = () => act('nextEvent', {}); }
+      return;
+    }
     const ev = E.currentEvent(G, sel.player);
     if (!ev) { if (!REMOTE) { E.nextEvent(G); } return render(); }
-    const p = G.players[sel.player];
     const mine = a.choices[p.id];
     m.innerHTML = `<div class="panel">
   <div class="evhead">事件 ${a.idx + 1} / ${a.deck.length}<span class="theme">${esc(ev.theme)}</span></div>
@@ -355,19 +423,21 @@
       if (r) {
         if (r.skipped) txt = '未参与';
         else if (r.involved === false) txt = `未卷入 · ${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${r.applied.length ? esc(r.applied.join('，')) : '无资源变化'}`;
-        else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → ' + esc(r.ref) : ''}${r.bonus ? '（隐藏奖励：' + esc(r.bonus) + '）' : ''}`;
-        else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${r.bonus ? ' 隐藏奖励：' + esc(r.bonus) : ''}`;
+        else if (r.res || r.ref) txt = `${'ABCD'[r.optIdx]} ${esc(r.label || '')}：${esc(r.res || r.long || '')}${r.ref ? ' → ' + esc(r.ref) : ''}${hiddenDetail(r)}`;
+        else txt = `${'ABCD'[r.optIdx]} · ${r.applied.length ? r.applied.map(esc).join('，') : '无资源变化'}${r.long ? '。' + esc(r.long) : ''}${hiddenDetail(r)}`;
       }
       return `<div class="pickrow ${r && !r.skipped ? 'ok' : ''}"><b>${esc(pl.name)}</b><span>${txt}</span></div>`;
     }).join('')}
   </div>
   <div class="row end">
+    <button class="btn" id="btnHist">📜 跑团历史（已揭晓 ${((a.history || []).length)} 个）</button>
     ${a.revealed
       ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>`
-      : `<button class="btn primary big" id="btnReveal" ${E.allChosen(G) ? '' : 'disabled'}>揭晓结算</button>`}
+      : `<button class="btn primary big" id="btnReveal" ${(REMOTE ? G.players.filter(pl => pl.alive).every(pl => a.chosen && a.chosen[pl.id]) : E.allChosen(G)) ? '' : 'disabled'}>揭晓结算</button>`}
   </div>
 </div>`;
 
+    const hbn = $('#btnHist'); if (hbn) hbn.onclick = openHistory;
     m.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       act('choose', { pid: sel.player, optIdx: +b.dataset.i });
     });
@@ -380,6 +450,15 @@
   // ───────── 备战 ─────────
   function renderPrep(m) {
     const p = G.players[sel.player];
+    if (p && p.handHidden) {
+      m.innerHTML = `<div class="panel">
+  <h2>🔒 ${esc(p.name)} 的手牌仅本人可见</h2>
+  <p class="dim">房主不能查看其他玩家的手牌（随从 / 法术 / 装备）。请在左侧切回自己的席位操作。</p>
+  <div class="row end"><button class="btn" id="btnHistPrep">📜 跑团历史（已揭晓 ${((G.adventure && G.adventure.history) || []).length} 个）</button></div>
+</div>`;
+      const hbp = $('#btnHistPrep'); if (hbp) hbp.onclick = openHistory;
+      return;
+    }
     const cost = E.drawCost(G, p);
     const blocked = p.discardNeed > 0;
     const pending = p.pendingCard || null;   // 满格抽到的随从：先抽到、再选择替换谁
@@ -391,10 +470,13 @@
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}　${p.freeDraws ? `<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
   ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
-  ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请丢弃多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）。多余的随从不能折算金币。</div>` : ''}
-  ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：请选择要用它替换掉的随从（先抽卡、再替换）。
+  ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请处理多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）——可以<b>出售</b>多余随从按稀有度换金币，也可以<b>丢弃</b>（不返还金币）。</div>` : ''}
+  ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：可以选一张旧随从替换，也可以<b>直接出售 / 丢弃刚抽到的这张新卡</b>（不占随从格）。
     <div class="pendcard">${cardHTML(window.CARD_BY_ID[pending.cardId], { inst: pending, pid: p.id })}</div>
-    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}</div>
+    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
+      <button class="btn sm gold" data-sellpend="1">出售新卡（+${E.SELL[pending.rarity] || 1} 金）</button>
+      <button class="btn sm danger" data-discardpend="1">丢弃新卡</button>
+    </div>
   </div>` : ''}
   <div class="drawbar">
     <span class="lbl">抽卡（每次 ${cost} 金）</span>
@@ -416,8 +498,8 @@
       return `<div class="slot">
         ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid })}
         <div class="acts">
-          ${locked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>
-          <button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
+          ${locked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>`}
+          ${pending ? '' : `<button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
           ${blocked ? `<button class="btn sm danger" data-discard="${mn.uid}">丢弃</button>` : ''}
         </div>
       </div>`;
@@ -438,9 +520,12 @@
         <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
-  <div class="row end"><button class="btn primary big" id="btnToDuel" ${locked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
+  <div class="row end"><button class="btn" id="btnHistPrep">📜 跑团历史</button><button class="btn primary big" id="btnToDuel" ${locked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
 </div>`;
 
+    const hbp = $('#btnHistPrep'); if (hbp) hbp.onclick = openHistory;
+    m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('sellPending', { pid: p.id }); });
+    m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('discardPending', { pid: p.id }); });
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
       act('draw', { pid: p.id, pool: b.dataset.pool });
     });
@@ -499,6 +584,7 @@
   function renderDuel(m) {
     const d = G.duel;
     const p = G.players[sel.player];
+    const hh = !!p.handHidden;   // 联机房主视角：其他玩家手牌被脱敏隐藏
     // 逐场揭晓节奏：每 650ms 亮一个战场，顺序与引擎结算一致（A→B→C→D→F）
     const duelKey = d.round + '-' + d.sub;
     if (!d.revealed) {
@@ -623,7 +709,8 @@
           const label = res.winner != null && res.winner !== p.id ? E.fieldResultText(G, res) + '（对方）' : E.fieldResultText(G, res);
           badge = `<span class="badge ${cls}">${esc(label)}</span>`;
           const lines = E.fieldDamageLines(G, res);
-          rep = lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`;
+          const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
+          rep = (lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`) + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
         }
       }
 
@@ -640,11 +727,13 @@
 
     // ── 左侧手牌 / 操作 ──
     const pc = p.pendingCard;
-    const pendHTML = (pc && !d.revealed) ? `<div class="d2-pending">
-      <div><b>抽到随从「${esc(pc.name)}」，但随从格已满 ${E.MINION_CAP} 格</b>　请选择要用它替换掉的随从（先抽卡、再替换）</div>
+    const pendHTML = (pc && !d.revealed && !hh) ? `<div class="d2-pending">
+      <div><b>抽到随从「${esc(pc.name)}」，但随从格已满 ${E.MINION_CAP} 格</b>　可以替换一张旧随从，也可以直接出售 / 丢弃刚抽到的这张新卡</div>
       <div class="d2-pendrow">
         <span class="d2-pendmini"><img src="${Art.url(window.CARD_BY_ID[pc.cardId])}" alt=""><b>${esc(pc.name)}</b></span>
         ${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
+        <button class="btn sm gold" data-sellpend="1">出售新卡（+${E.SELL[pc.rarity] || 1} 金）</button>
+        <button class="btn sm danger" data-discardpend="1">丢弃新卡</button>
       </div>
     </div>` : '';
 
@@ -652,6 +741,7 @@
   ${head}
   <div class="d2-body">
     <section class="d2-left">
+      ${hh ? `<div class="d2-sec"><div class="d2-dim">🔒 <b>${esc(p.name)}</b> 的手牌（随从 / 法术 / 装备）仅本人可见，房主不能查看他人手牌。可点上方自己的席位操作，或直接揭晓 / 推进。</div></div>` : `
       <div class="d2-sec">
         <div class="d2-sech"><b>随从</b><small>占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格 · 冷却中的置灰，同一小回合不可重复派遣；每名随从只能升级一次</small></div>
         <div class="d2-minions">
@@ -677,21 +767,21 @@
         <div class="d2-spells ${d.revealed ? 'locked' : ''}">
           ${p.spells.map(s => { const ready = s.cdRound !== d.round; return `<div class="d2-mcard">${cardHTML(window.CARD_BY_ID[s.cardId], { inst: s, pid: p.id, sel: !d.revealed && sel.spell === s.uid, cls: ready ? '' : 'cooling' })}</div>`; }).join('') || '<div class="dim">没有法术</div>'}
         </div>
-      </div>
+      </div>`}
       ${pendHTML}
       <footer class="d2-acts">
-        ${d.revealed ? '' : synthBar(p)}
+        ${d.revealed || hh ? '' : synthBar(p)}
         <div class="d2-res">
-          <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
-          <span class="dim">保底 ${p.pity}/9</span>
-          <span class="d2-tip ${!d.revealed && !readyToResolve ? 'warn' : ''}">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回'))}</span>
+          <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${hh ? (p.minionCount || 0) : E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
+          <span class="dim">${hh ? '' : `保底 ${p.pity}/9`}</span>
+          <span class="d2-tip ${!d.revealed && !readyToResolve ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
-          <button class="btn sm primary" data-dd="minion" ${d.revealed || pc ? 'disabled' : ''}>种族随从</button>
-          <button class="btn sm primary" data-dd="neutral" ${d.revealed || pc ? 'disabled' : ''}>中立随从</button>
-          <button class="btn sm primary" data-dd="equip" ${d.revealed || pc ? 'disabled' : ''}>装备</button>
-          <button class="btn sm primary" data-dd="spell" ${d.revealed || pc ? 'disabled' : ''}>法术</button>
+          <button class="btn sm primary" data-dd="minion" ${d.revealed || pc || hh ? 'disabled' : ''}>种族随从</button>
+          <button class="btn sm primary" data-dd="neutral" ${d.revealed || pc || hh ? 'disabled' : ''}>中立随从</button>
+          <button class="btn sm primary" data-dd="equip" ${d.revealed || pc || hh ? 'disabled' : ''}>装备</button>
+          <button class="btn sm primary" data-dd="spell" ${d.revealed || pc || hh ? 'disabled' : ''}>法术</button>
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
           ${d.revealed
             ? `<button class="btn primary d2-go" id="btnNextSub">${d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →'}</button>`
@@ -723,6 +813,8 @@
       sel.minion = null; sel.spell = null;
       act('replace', { pid: p.id, uid: b.dataset.replace });
     });
+    m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('sellPending', { pid: p.id }); });
+    m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('discardPending', { pid: p.id }); });
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       if (b.disabled) return;
@@ -1297,7 +1389,8 @@
   4 人：正方形排布 —— 甲(左上) 乙(左下) 丙(右下) 丁(右上)，四条边 A 甲乙 / B 乙丙 / C 丙丁 / D 丁甲，中央 F 四人混战（每人 3 个战场）<br>
   战场结算顺序：全部按字母 A→B→C→D→F 依次结算，F 排在最后。<br>
   F 混战：每轮全员同时出手（没有先后手，被击杀的随从这一轮照样出手）—— 每个随从同时打其余所有随从各一次，再统一判死亡；只要场上还剩 2 名及以上玩家存活就继续下一轮，一直打到全员阵亡或只剩一名玩家单独存活为止；活到最后的玩家对其余所有玩家基地造成攻击力伤害。
-  击杀者胜，对其余所有玩家基地各造成攻击力伤害（其余玩家基地各吃一次）；两人以上存活则平局。顺序结算中有人出局，他后面本要参与的场自动跳过，下一小回合按剩余人数重排（4→3→2），F 中央战场始终保留：4 人剩 3 人按三人混战，剩 2 人时 F 由这两人按 1v1 结算（A 仍是普通 1v1）。</p>
+  击杀者胜，对其余所有玩家基地各造成攻击力伤害（其余玩家基地各吃一次）；两人以上存活则平局。顺序结算中有人出局，他后面本要参与的场自动跳过，下一小回合按剩余人数重排（4→3→2），F 中央战场始终保留：4 人剩 3 人按三人混战，剩 2 人时 F 由这两人按 1v1 结算（A 仍是普通 1v1）。<br>
+  <b>F 战场奇遇</b>：每隔 X 轮 F 战斗（默认 2 轮，主持台规则参数可调），该轮 F 的<b>唯一获胜者</b>随机获得：金币 +2~4 / 基地生命 +2~4 / 某族『史诗及以上』支援卡（随从·法术·装备随机，提示会写清种族、级别与类型）。</p>
   <h3>斗蛐蛐</h3>
   <p>双方互相造成攻击力伤害；生命 ≤0 死亡；同归于尽为平局。<br>
   胜者对敌方基地造成攻击力伤害（自杀式），随后进入冷却（本大回合不可再用）。<br>
@@ -1323,7 +1416,10 @@
   <b>精灵 · 控场</b>：带控场的随从参战时，本小回合其他战场上的敌方随从攻击力 -N（不影响同战场与己方）。</p>
   <h3>胜负</h3>
   <p>基地生命 ≤0 出局；只剩 1 人时该玩家获胜。<br>
-  <b>派遣不能空放</b>：每个存活玩家在每个参战战场都必须派出 1 名随从（法术可选），未派满时主持台无法揭晓。</p>
+  <b>派遣不能空放</b>：每个存活玩家在每个参战战场都必须派出 1 名随从（法术可选），未派满时主持台无法揭晓。<br>
+  <b>满格抽卡</b>：随从满 10 格时抽到随从，可替换一张旧随从，也可直接出售 / 丢弃刚抽到的新卡；事件抽卡超出 10 格时，多余随从可出售换金币或直接丢弃。<br>
+  <b>隐藏奖励</b>：选项满足隐藏条件时触发，揭晓界面与历史记录会写出实际奖励 / 代价与说明。<br>
+  <b>联机隐私</b>：房主不能查看 / 操作其他正在游戏的玩家手牌；其他人可输入房间码「观战」，只读、不占座位、看不到任何手牌。</p>
 </div>`;
     $('#rClose').onclick = () => { $('#modal').hidden = true; };
   }
@@ -1332,11 +1428,13 @@
   let MASK = false; // 联机主持台的「遮蔽他方信息」：按当前选中玩家的视角渲染
 
   function render() {
+    // 联机主持台由服务端直接下发脱敏视图（房主也看不到其他玩家手牌），遮蔽开关只用于离线单机
     let restore = null;
-    if (REMOTE && MASK && G && G.phase !== 'over') {
+    if (!REMOTE && MASK && G && G.phase !== 'over') {
       restore = G;
       G = Actions.mask(G, sel.player);
     }
+    document.body.classList.toggle('duel-lock', !!(G && G.phase === 'duel'));
     try {
       renderTop(); renderPlayers(); renderMain(); renderLog();
     } finally {

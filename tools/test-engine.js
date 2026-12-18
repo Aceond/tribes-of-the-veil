@@ -12,6 +12,9 @@ global.window = {
 global.localStorage = { getItem: () => null, setItem: () => { } };
 require(path.join(WEB, 'js/engine.js'));
 const E = window.Engine;
+// 确定性用例默认关闭 F 战场奇遇随机奖励；专项用例显式传 fReward:true
+const _rawNewGame = E.newGame.bind(E);
+E.newGame = cfg => _rawNewGame(Object.assign({ fReward: false }, cfg || {}));
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
@@ -1066,6 +1069,173 @@ console.log('· 结算明细写清「谁对谁造成多少伤害」+ 亡语灼�
   ok(lines.some(s => /玩家1「兽人血斧手（亡语）」对 玩家2 基地造成 1 点伤害/.test(s)), 'A：明细应写清亡语来源与目标，实际 ' + JSON.stringify(lines));
   ok(lines.some(s => /玩家2「.+」对 玩家1「兽人血斧手」造成 5 点伤害/.test(s)), 'A：明细应写清随从对随从的伤害来源与目标，实际 ' + JSON.stringify(lines));
   ok(lines.some(s => /玩家2「.+」对 玩家1 基地造成 5 点伤害/.test(s)), 'A：明细应写清胜者对甲基地造成 5 点伤害，实际 ' + JSON.stringify(lines));
+}
+
+console.log('· 战后生命值：结果不出现负数、参战随从复原');
+{
+  const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true });
+  for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+  G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+  const [p0, p1] = G.players;
+  const a = E.makeInstance(window.CARDS.find(c => c.type === 'minion' && !c.synth));
+  const b = E.makeInstance(window.CARDS.find(c => c.type === 'minion' && !c.synth));
+  a.kw = []; a.fx = []; a.atk = 5; a.hp = 3; a.maxHp = 3;
+  b.kw = []; b.fx = []; b.atk = 5; b.hp = 3; b.maxHp = 3;
+  p0.minions = [a]; p1.minions = [b]; G.players[2].minions = [];
+  G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } };
+  G.duel.picks.B = {}; G.duel.picks.C = {}; G.duel.picks.F = {};
+  E.revealAndResolve(G);
+  const rA = G.duel.results.find(r => r.field === 'A');
+  ok(rA.units[0] && rA.units[0].dead && rA.units[0].hp === 0, '阵亡随从结算结果应为 0 血（不能是负数），实际 ' + JSON.stringify(rA.units[0]));
+  ok(rA.units[1] && rA.units[1].dead && rA.units[1].hp === 0, '双方互杀都应显示 0 血，实际 ' + JSON.stringify(rA.units[1]));
+  ok(a.hp === a.maxHp && a.hp > 0, '战后随从生命应复原为最大生命，实际 ' + a.hp + '/' + a.maxHp);
+  ok(b.hp === b.maxHp && b.hp > 0, '战后阵亡随从同样应复原（不残留负数 / 0 血），实际 ' + b.hp + '/' + b.maxHp);
+}
+
+console.log('· 满员抽卡：出售 / 丢弃新卡 / 卖旧卡自动补位 / 超限可出售');
+{
+  const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true });
+  E.setRace(G, 0, 'orc'); E.setRace(G, 1, 'human');
+  G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+  const p = G.players[0];
+  const commons = window.CARDS.filter(c => c.type === 'minion' && c.race === 'orc' && c.rarity === 'common' && !c.synth).slice(0, 12);
+  ok(commons.length >= 11, '需要足够多的兽族普通随从作样本');
+  p.minions = commons.slice(0, 10).map(c => E.makeInstance(c));
+  const pendingCard = window.CARDS.find(c => c.type === 'minion' && c.race === 'orc' && !c.synth);
+  p.gold = 10;
+
+  // ① 出售新抽到的卡：按稀有度得金，不占随从格
+  p.pendingCard = E.makeInstance(pendingCard);
+  const rar = p.pendingCard.rarity, gainPending = E.SELL[rar] || 1;
+  const r1 = E.sellPending(G, 0);
+  ok(r1.ok && r1.gain === gainPending && p.gold === 10 + gainPending, '出售待处理新卡应按稀有度得金，实际 +' + (r1.gain));
+  ok(p.pendingCard === null && E.minionSlotCount(p.minions) === 10, '出售新卡后不占随从格，随从列保持 10 格');
+
+  // ② 丢弃新抽到的卡：不得金币
+  p.pendingCard = E.makeInstance(pendingCard);
+  const gBefore = p.gold;
+  const r2 = E.discardPending(G, 0);
+  ok(r2.ok && p.gold === gBefore && p.pendingCard === null, '丢弃新卡不得金币，只清掉挂起状态');
+
+  // ③ 挂起期间出售一张旧随从（腾出格位）→ 新卡自动入列，不再强制替换
+  const pend = E.makeInstance(pendingCard);
+  p.pendingCard = pend;
+  const victim = p.minions.find(m => !m.synth);
+  const r3 = E.sell(G, 0, victim.uid);
+  ok(r3.ok && r3.placed && r3.placed.uid === pend.uid && p.pendingCard === null, '卖旧随从腾格后新卡应自动入列，实际 ' + JSON.stringify(r3));
+  ok(p.minions.length === 10 && p.minions.some(m => m.uid === pend.uid), '自动入列后随从仍为 10 张（卖 1 补 1）');
+
+  // ④ 超限（事件抽卡 11 格）时可以直接出售多余随从换金币并解除阻塞
+  const extra = E.makeInstance(commons[10]);
+  p.minions.push(extra);
+  p.discardNeed = 1;
+  const g4 = p.gold;
+  const victim2 = p.minions.find(m => !m.synth);
+  const r4 = E.sell(G, 0, victim2.uid);
+  ok(r4.ok && p.gold === g4 + (E.SELL[victim2.rarity] || 1), '超限时出售随从应正常得金');
+  ok(p.discardNeed === 0 && E.minionSlotCount(p.minions) <= 10, '卖掉多余随从后超限应解除，实际 discardNeed=' + p.discardNeed);
+
+  // ⑤ 满格抽卡挂起时不能继续抽卡，但出售不锁
+  p.gold = 20;
+  const prev = p.pendingCard;
+  p.pendingCard = E.makeInstance(pendingCard);
+  ok(!E.draw(G, 0, 'minion').ok, '待处理新随从没处理前不能继续抽卡');
+  const sellR = E.sell(G, 0, p.minions.find(m => !m.synth).uid);
+  ok(sellR.ok, '待处理新随从期间仍可出售其他随从');
+  p.pendingCard = prev || null;
+}
+
+console.log('· F 战场奇遇：每隔 X 轮唯一获胜者随机奖励');
+{
+  const mkF = (extra) => {
+    const G = E.newGame(Object.assign({ playerCount: 3, minMinions: 10, allowEmpty: true, fReward: true, fRewardEvery: 2 }, extra || {}));
+    for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+    G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G);
+    G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+    const [p0, p1] = G.players;
+    const m0 = E.makeInstance(window.CARDS.find(c => c.type === 'minion' && !c.synth));
+    m0.kw = []; m0.fx = []; m0.atk = 5; m0.hp = m0.maxHp = 99;
+    const m1 = E.makeInstance(window.CARDS.find(c => c.type === 'minion' && c.rarity === 'common' && !c.synth));
+    m1.kw = []; m1.fx = []; m1.atk = 1; m1.hp = m1.maxHp = 1;
+    p0.minions = [m0]; p1.minions = [m1]; G.players[2].minions = [];
+    G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid } };
+    G.duel.picks.A = {}; G.duel.picks.B = {}; G.duel.picks.C = {};
+    return G;
+  };
+  const origRand = Math.random;
+  try {
+    // ① 每 2 轮一次：第 1 轮不发奖，第 2 轮唯一获胜者甲拿金币 +2
+    {
+      const G = mkF(); const p0 = G.players[0]; const g0 = p0.gold;
+      Math.random = () => 0;
+      E.revealAndResolve(G);
+      let rF = G.duel.results.find(r => r.field === 'F');
+      ok(rF && rF.winner === 0, 'F：甲应为唯一胜者');
+      ok(!rF.fReward && p0.gold === g0, '每隔 2 轮：第 1 轮不发奇遇奖励');
+      ok(G.duel.fRound === 1, 'F 战斗轮数应为 1，实际 ' + G.duel.fRound);
+      // 第 2 轮 F
+      G.duel.revealed = false; G.duel.results = null;
+      const m0 = p0.minions[0]; const p1 = G.players[1];
+      const m1b = E.makeInstance(window.CARDS.find(c => c.type === 'minion' && c.rarity === 'common' && !c.synth));
+      m1b.kw = []; m1b.fx = []; m1b.atk = 1; m1b.hp = m1b.maxHp = 1; p1.minions = [m1b];
+      G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1b.uid } };
+      G.duel.picks.A = {}; G.duel.picks.B = {}; G.duel.picks.C = {};
+      E.revealAndResolve(G);
+      rF = G.duel.results.find(r => r.field === 'F');
+      ok(G.duel.fRound === 2, 'F 战斗轮数应为 2，实际 ' + G.duel.fRound);
+      ok(rF && rF.fReward && rF.fReward.pid === 0 && rF.fReward.kind === 'gold', '第 2 轮唯一胜者甲应获得奇遇金币奖励，实际 ' + JSON.stringify(rF && rF.fReward));
+      ok(p0.gold === g0 + 2, 'F 奇遇金币应为 +2，实际 +' + (p0.gold - g0));
+      ok(E.fieldRewardText(G, rF).includes('F 战场奇遇') && E.fieldRewardText(G, rF).includes('金币 +2'), 'fieldRewardText 应写出奇遇奖励，实际 ' + E.fieldRewardText(G, rF));
+      ok(G.log.some(l => /F 战场奇遇/.test(l) && /金币 \+2/.test(l)), '战报应记录 F 战场奇遇');
+    }
+    // ② 间隔可调 + 基地回血：fRewardEvery=1，R=0.4 → kind=heal、+3
+    {
+      const G = mkF({ fRewardEvery: 1 }); const p0 = G.players[0]; const hp0 = p0.hp;
+      Math.random = () => 0.4;
+      E.revealAndResolve(G);
+      const rF = G.duel.results.find(r => r.field === 'F');
+      ok(rF && rF.fReward && rF.fReward.kind === 'heal' && rF.fReward.pid === 0, 'fRewardEvery=1：第 1 轮唯一胜者应获得回血奖励，实际 ' + JSON.stringify(rF && rF.fReward));
+      ok(p0.hp === hp0 + 3 && /基地生命 \+3/.test(rF.fReward.text), '基地回血应为 +3（无上限），实际 ' + p0.hp + ' / ' + (rF.fReward && rF.fReward.text));
+    }
+    // ③ 种族支援卡：R=0.7 → kind=support；提示需写清 X族 / 级别 / 类型
+    {
+      const G = mkF({ fRewardEvery: 1 }); const p0 = G.players[0];
+      Math.random = () => 0.7;
+      E.revealAndResolve(G);
+      const rF = G.duel.results.find(r => r.field === 'F');
+      const rw = rF && rF.fReward;
+      ok(rw && rw.kind === 'support', '应触发种族支援奇遇，实际 ' + JSON.stringify(rw));
+      if (rw && rw.card) {
+        ok(['epic', 'legend', 'mythic'].includes(rw.card.rarity), '支援卡应为史诗及以上，实际 ' + rw.card.rarity);
+        ok(['minion', 'spell', 'equip'].includes(rw.card.type), '支援卡类型应为随从/法术/装备，实际 ' + rw.card.type);
+        const raceCn = E.FACTION_CN[rw.card.race], rarCn = E.RARITY_CN[rw.card.rarity], typeCn = E.TYPE_CN[rw.card.type];
+        ok(rw.text.includes(raceCn) && rw.text.includes(rarCn + '级') && rw.text.includes(typeCn + '支援卡'), '提示应写明种族 / 级别 / 类型支援卡，实际 ' + rw.text);
+      } else {
+        ok(/支援卡|金币/.test(rw.text || ''), '支援卡提示应写清种族级别类型或兜底金币，实际 ' + JSON.stringify(rw));
+      }
+    }
+    // ④ 无唯一获胜者（同归于尽 / 空场不战而胜）不发奖 / 不计轮
+    {
+      const G = mkF({ fRewardEvery: 1 }); const p0 = G.players[0], p1 = G.players[1];
+      const a = p0.minions[0], b = p1.minions[0];
+      a.atk = 3; a.hp = a.maxHp = 1; b.atk = 3; b.hp = b.maxHp = 1;
+      p0.gold = 0; p1.gold = 0;
+      Math.random = () => 0;
+      E.revealAndResolve(G);
+      const rF = G.duel.results.find(r => r.field === 'F');
+      ok(rF && rF.winner === null && !rF.fReward, 'F 平局无唯一获胜者时不应发奇遇奖励，实际 ' + JSON.stringify(rF && rF.fReward));
+      ok(p0.gold === 0 && p1.gold === 0, '平局不发奖');
+      const G2 = mkF({ fRewardEvery: 1 });
+      G2.duel.picks.F = { 0: { minion: G2.players[0].minions[0].uid } };
+      Math.random = () => 0.4;
+      E.revealAndResolve(G2);
+      const rF2 = G2.duel.results.find(r => r.field === 'F');
+      ok(rF2 && rF2.winner === 0 && !rF2.fReward && !G2.duel.fRound, 'F 空场不战而胜不计轮也不发奖，实际 fRound=' + G2.duel.fRound);
+    }
+  } finally { Math.random = origRand; }
 }
 
 console.log('· 决胜期');

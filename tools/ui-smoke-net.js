@@ -139,10 +139,17 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     // 战报隐私
     const hostLog = await host.$$eval('#hLog .lline', els => els.map(e => e.textContent).join('\n'));
     const p1Log = await p1.$$eval('#pLog .lline', els => els.map(e => e.textContent).join('\n'));
-    ok(/阿狗.*抽到/.test(hostLog), '主持台战报应含所有玩家（玩家阿狗的抽卡）');
-    ok(/房主.*抽到/.test(hostLog), '主持台战报应含所有玩家（房主自己的抽卡）');
+    ok(/房主.*抽到/.test(hostLog), '主持台战报应含自己的抽卡');
+    ok(!/阿狗.*抽到/.test(hostLog), '房主不应看到其他玩家（阿狗）的抽卡（房主不能看他人手牌）');
     ok(!/房主.*抽到/.test(p1Log), '玩家战报不应含别人的抽卡');
     ok(/抽到/.test(p1Log), '玩家战报应含自己的抽卡');
+    // 房主视角看不到其他玩家的手牌：选中对手席位时显示脱敏提示
+    await host.click('.pcard[data-pid="1"]');
+    await sleep(250);
+    const hostMaskedText = await host.textContent('#hMain');
+    ok(/仅本人可见/.test(hostMaskedText), '房主选中其他玩家时应显示手牌仅本人可见的提示');
+    await host.click('.pcard[data-pid="0"]');
+    await sleep(200);
 
     // 双端进入决斗并各自派遣
     for (const p of [p1, p2]) {
@@ -201,11 +208,8 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     const phase = await host.evaluate(() => window.UI.getGame().phase);
     ok(phase === 'duel' || phase === 'over', '结算后应仍在决斗或结束，实际 ' + phase);
 
-    // 遮蔽他方开关
-    await host.click('#btnMask');
-    await sleep(250);
-    await host.screenshot({ path: path.join(OUT, 'net-13-host-masked.png') });
-    await host.click('#btnMask');
+    // 联机主持台由服务端下发脱敏视图：遮蔽他方开关已隐藏
+    ok(await host.$eval('#btnMask', el => el.hidden), '联机主持台的遮蔽开关应隐藏（已由服务端脱敏）');
 
     console.log(errors.length ? '前端报错：' : '无前端报错');
     errors.slice(0, 20).forEach(e => console.log('  ' + e));

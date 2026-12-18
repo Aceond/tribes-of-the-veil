@@ -101,6 +101,37 @@ async function waitUp() {
     // 对局中禁止陌生人加入
     const late = await req('POST', '/api/rooms/' + B.roomId + '/join', { name: '迟到的', code: B.roomId });
     ok(!late.ok && /对局已开始/.test(late.msg || ''), '对局中应禁止新玩家加入');
+    // ── 房主隐私：看不到其他玩家手牌与暗置选择、不能代为操作 ──
+    const hb0 = await state(B.roomId, B.hostToken);
+    ok(hb0.game.players[0].minions.length === 0 && (hb0.game.players[0].minionCount || 0) > 0 && hb0.game.players[0].handHidden === true, '房主看不到玩家手牌（随从）');
+    ok(hb0.game.players[1].spells.length === 0 && hb0.game.adventure.choices[0] === undefined, '房主看不到玩家手牌与暗置选择');
+    const hostProxy = await act(B.roomId, B.hostToken, 'choose', { pid: 0, optIdx: 0 });
+    ok(!hostProxy.ok, '房主不应能替正在游戏的玩家操作');
+
+    // ── 观战系统：可随时加入、只读、看不到任何手牌；离开后令牌失效 ──
+    const w1 = await req('POST', '/api/rooms/' + B.roomId + '/watch', { name: '观众甲', code: B.roomId });
+    ok(w1.ok && w1.token && w1.spectator === true, '对局中应允许加入观战');
+    const badWatch = await req('POST', '/api/rooms/' + B.roomId + '/watch', { name: '错码', code: 'ZZZZZZ' });
+    ok(!badWatch.ok, '观战房间码错误应被拒绝');
+    const wv = await state(B.roomId, w1.token);
+    ok(wv.you && wv.you.role === 'spectator' && wv.you.pid === null, '观战者视图应标记 role=spectator 且无席位');
+    ok(wv.game && wv.game.players.every(pl => pl.minions.length === 0 && pl.spells.length === 0 && pl.equips.length === 0 && pl.handHidden === true), '观战者看不到任何玩家手牌');
+    ok(wv.game.adventure.choices[0] === undefined && wv.game.adventure.choices[1] === undefined, '观战者看不到暗置选择');
+    const specAct = await act(B.roomId, w1.token, 'choose', { optIdx: 0 });
+    ok(!specAct.ok && specAct.code === 'FORBIDDEN', '观战者不能执行对局动作');
+    const hbw = await state(B.roomId, B.hostToken);
+    ok((hbw.spectators || []).some(s => s.name === '观众甲'), '房间视图应列出观战者');
+    // 玩家 / 主持台仍可正常推进；观战者能看到公开结果
+    await act(B.roomId, jb.token, 'choose', { optIdx: 0 });
+    await act(B.roomId, jb2.token, 'choose', { optIdx: 0 });
+    const revB = await act(B.roomId, B.hostToken, 'revealEvent', {});
+    ok(revB.ok, '有观战者时仍可正常揭晓');
+    const wv2 = await state(B.roomId, w1.token);
+    ok(wv2.game.adventure.revealed === true && wv2.game.adventure.results && Object.keys(wv2.game.adventure.results).length === 2, '观战者能看到揭晓后的公开结果');
+    const wl = await req('POST', '/api/rooms/' + B.roomId + '/leave', {}, w1.token);
+    ok(wl.ok, '观战者应能离开');
+    ok(!(await state(B.roomId, w1.token)).you, '观战者离开后令牌应失效');
+
     // 玩家离开对局：pid 稳定、席位标记 left，令牌失效
     const leaveB = await req('POST', '/api/rooms/' + B.roomId + '/leave', {}, jb.token);
     ok(leaveB.ok, '对局中玩家应能离开');
@@ -142,10 +173,10 @@ async function waitUp() {
     let stD = null;
     for (let i = 0; i < 50; i++) {
       stD = await state(ridD, hostD);
-      if (stD.game && stD.game.adventure && stD.game.adventure.choices[1] !== undefined) break;
+      if (stD.game && stD.game.adventure && stD.game.adventure.chosen && stD.game.adventure.chosen[1]) break;
       await sleep(80);
     }
-    ok(stD && stD.game && stD.game.adventure.choices[1] !== undefined, '服务端玩家应自动完成事件选择');
+    ok(stD && stD.game && stD.game.adventure.chosen && stD.game.adventure.chosen[1], '服务端玩家应自动完成事件选择');
     // 玩家侧视图看不到主持台全量（脱敏由 Actions.mask 保证：不能有 tokens 等本来就无；验证 host 视图与玩家视图分区）
     // 托管席位选事件，推进完整跑团
     let guard = 0;
@@ -156,7 +187,7 @@ async function waitUp() {
       let a = null;
       for (let i = 0; i < 50; i++) {
         a = (await state(ridD, hostD)).game.adventure;
-        if (a.revealed || a.choices[1] !== undefined) break;
+        if (a.revealed || (a.chosen && a.chosen[1])) break;
         await sleep(50);
       }
       const rv = await act(ridD, hostD, 'revealEvent', {});
@@ -176,7 +207,7 @@ async function waitUp() {
     }
     ok(readyBot, '服务端玩家应在备战阶段自动抽卡并标记完毕');
     const sBot = await state(ridD, hostD);
-    ok(sBot.game.players[1].minions.length > 0 || sBot.game.players[1].gold < 20, '服务端玩家应实际执行过抽卡/升级等备战动作');
+    ok((sBot.game.players[1].minionCount || 0) > 0 || sBot.game.players[1].gold < 20, '服务端玩家应实际执行过抽卡/升级等备战动作');
 
     // ── 存档恢复：重启服务器后 A / B / D 仍在且令牌可用 ──
     srvLog = srv.log;

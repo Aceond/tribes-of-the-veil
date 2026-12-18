@@ -11,6 +11,13 @@ window.Engine = (function () {
   const UP_ATK = 2, UP_HP = 2;
   const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
   const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
+  const FACTION_CN = {
+    orc: '兽族', human: '人族', undead: '亡灵', elf: '精灵', naga: '娜迦', dragon: '巨龙',
+    demon: '恶魔', troll: '巨魔', dwarf: '矮人', elemental: '元素', neutral: '中立',
+    guild: '灰烬商盟', merc: '自由佣兵团', cult: '蚀界教团', scholar: '三环学社', smuggler: '海上走私者',
+  };
+  // 可被 F 战场奇遇「种族支援」抽到的种族（不含中立）
+  const SUPPORT_RACES = ['orc', 'human', 'undead', 'elf', 'naga', 'dragon', 'demon', 'troll', 'dwarf', 'elemental'];
   // 随从上限：固定 10 张。备战期靠抽卡补到 10，决斗期满员就只能替换。
   const MINION_CAP = 10;
 
@@ -231,6 +238,9 @@ window.Engine = (function () {
       twoPlayerThreeLanes: true,
       // 决胜期：从第 suddenFrom 大回合起，所有随从攻击力每大回合 +(round - suddenFrom + 1)
       suddenFrom: 6, suddenStep: 1,
+      // F 战场奇遇：每隔 fRewardEvery 轮 F 战斗，该轮 F 的唯一获胜者获得随机奖励
+      // （金币 / 基地回血 / 某族史诗及以上支援卡：随从·法术·装备）
+      fReward: true, fRewardEvery: 2,
     }, cfg || {});
     const g = {
       cfg: c, phase: 'setup', log: [], logMeta: [],
@@ -301,7 +311,7 @@ window.Engine = (function () {
       filled += grp.events.length;
     }
     const deck = picked.flatMap(group => group.events.map(e => `${group.id}:${e.n}`));
-    g.adventure = { deck, idx: 0, choices: {}, revealed: false, results: null };
+    g.adventure = { deck, idx: 0, choices: {}, revealed: false, results: null, history: [] };
     if (!deck.length) return startPrep(g);
     g.phase = 'adventure';
     log(g, `<b>跑团阶段开始</b>，共 ${deck.length} 个事件。`);
@@ -366,8 +376,45 @@ window.Engine = (function () {
       const hidden = opt.hidden && conditionMet(p, opt.hidden.need) ? opt.hidden : null;
       for (const key of Object.keys(p.rep || {})) p.rep[key] -= Math.sign(p.rep[key]);
       const applied = applyEffects(g, p, [...(opt.effects || []), ...(opt.set || []), ...(hidden ? [...hidden.cost, ...hidden.give] : [])]);
-      a.results[p.id] = { optIdx: oi, applied, long: opt.long, res: opt.res || opt.long, ref: opt.ref || '', label: opt.label, bonus: hidden?.why, involved: !opt.miss, view: { ...view, options: view.options.map(({ label, locked }) => ({ label, locked })) } };
+      // 隐藏奖励的实际内容（奖励 / 代价 / 说明）——界面与历史记录都据此展示，不能再只写 flavor 文案
+      const hiddenInfo = hidden ? {
+        why: hidden.why || '',
+        giveText: fxText(hidden.give || []),
+        costText: fxText(hidden.cost || []),
+        pendingDraw: (hidden.give || []).some(f => f.t === 'card' && !f.name && f.pool !== 'equip' && f.pool !== 'spell'),
+      } : null;
+      a.results[p.id] = { optIdx: oi, applied, long: opt.long, res: opt.res || opt.long, ref: opt.ref || '', label: opt.label, bonus: hidden?.why, hiddenInfo, involved: !opt.miss, view: { ...view, options: view.options.map(({ label, locked }) => ({ label, locked })) } };
+      if (hidden) {
+        const costPart = hiddenInfo.costText ? `；代价：${hiddenInfo.costText}` : '';
+        const drawPart = hiddenInfo.pendingDraw ? '（卡牌奖励在备战开始时抽取）' : '';
+        log(g, `<b>🎁 隐藏奖励触发</b>：${p.name}「${opt.label}」→ ${hiddenInfo.giveText}${drawPart}${costPart}${hiddenInfo.why ? ` — ${hiddenInfo.why}` : ''}`);
+      }
     }
+    // 记录已揭晓事件历史（供主持台 / 玩家随时回看；只含已公开的揭晓结果）
+    if (!Array.isArray(a.history)) a.history = [];
+    const curId = a.deck[a.idx];
+    const [gid, en] = String(curId || '').split(':');
+    const grp = (window.EVENT_GROUPS || []).find(x => x.id === gid);
+    const evDef = grp && grp.events[Number(en) - 1];
+    const histResults = {};
+    for (const pid of Object.keys(a.results)) {
+      const r = a.results[pid];
+      const pl = g.players[pid];
+      if (!r) continue;
+      histResults[pid] = r.skipped
+        ? { skipped: true, name: pl ? pl.name : ('玩家' + (Number(pid) + 1)) }
+        : {
+          name: pl ? pl.name : ('玩家' + (Number(pid) + 1)),
+          optIdx: r.optIdx, label: r.label, involved: r.involved !== false,
+          applied: r.applied || [], res: r.res || '', ref: r.ref || '',
+          bonus: r.bonus || '', hiddenInfo: r.hiddenInfo || null,
+        };
+    }
+    a.history.push({
+      id: curId || '', n: a.idx + 1,
+      title: evDef ? evDef.title : '', theme: grp ? grp.name : '', text: evDef ? evDef.bg : '',
+      results: histResults,
+    });
     const ev = currentEvent(g);
     if (ev) log(g, `<b>事件「${ev.title}」</b>揭晓。`);
   }
@@ -380,7 +427,7 @@ window.Engine = (function () {
   // ───────── 效果结算 ─────────
   function cardRewardLabel(f) {
     if (f.name) return `【${f.name}】`;
-    if (f.race) return `${f.race} 种族卡`;
+    if (f.race) return `${FACTION_CN[f.race] || f.race} 种族卡`;
     const rar = ({ c: '普通', r: '稀有', e: '史诗', l: '传说', m: '神话' })[f.rarity];
     if (rar) return `${rar}卡`;
     if (f.pool === 'equip') return '装备卡';
@@ -388,6 +435,30 @@ window.Engine = (function () {
     if (f.pool === 'minion') return '随从卡';
     if (f.pool === 'neutral') return '中立卡';
     return '卡牌';
+  }
+  // 把效果列表写成中文摘要（隐藏奖励明细 / 历史记录用）
+  function fxText(fxList) {
+    const parts = [];
+    let gold = 0;
+    for (const f of fxList || []) {
+      if (!f) continue;
+      const n = f.n || 1;
+      switch (f.t) {
+        case 'gold': gold += n; break;
+        case 'hp': parts.push(`基地生命 ${n > 0 ? '+' : ''}${n}`); break;
+        case 'rep': parts.push(`${FACTION_CN[f.faction] || f.faction}声望 ${n > 0 ? '+' : ''}${n}`); break;
+        case 'card': parts.push(`获得${cardRewardLabel(f)}${n > 1 ? ` ×${n}` : ''}`); break;
+        case 'losecard': parts.push(`失去随机卡牌 ×${n}`); break;
+        case 'buff': parts.push(`随机随从 ${f.a >= 0 ? '+' : ''}${f.a}/${f.h >= 0 ? '+' : ''}${f.h}`); break;
+        case 'lvl': parts.push(`随机随从升级 ×${n}`); break;
+        case 'free': parts.push(`免费抽卡 ×${n}`); break;
+        case 'flag': parts.push(`获得剧情标记「${f.name}」`); break;
+        case 'unflag': parts.push(`清除剧情标记「${f.name}」`); break;
+        default: break;
+      }
+    }
+    if (gold) parts.unshift(`金币 ${gold > 0 ? '+' : ''}${gold}`);
+    return parts.join('，');
   }
   function applyEffects(g, p, fxList) {
     const out = [];
@@ -527,7 +598,7 @@ window.Engine = (function () {
       if (!p.alive) continue;
       g.prep.eventDraws[p.id] = resolveEventCards(g, p);
       p.discardNeed = Math.max(0, minionSlotCount(p.minions) - MINION_CAP);
-      if (p.discardNeed > 0) log(g, `<b>${p.name} 的随从格超出上限</b>：请丢弃 ${p.discardNeed} 格多余随从（不能折成金币）。`, p.id);
+      if (p.discardNeed > 0) log(g, `<b>${p.name} 的随从格超出上限</b>：请处理 ${p.discardNeed} 格多余随从（出售可按稀有度换金币，丢弃不返还金币），处理完才能继续行动。`, p.id);
     }
     log(g, '<b>备战阶段开始</b>：抽卡、装备、升级、出售。');
   }
@@ -556,7 +627,7 @@ window.Engine = (function () {
   function draw(g, pid, pool) {
     const p = g.players[pid];
     if (!p) return { ok: false, msg: '玩家不存在' };
-    if (p.pendingCard) return { ok: false, msg: `请先为刚抽到的「${p.pendingCard.name}」选择要替换的随从` };
+    if (p.pendingCard) return { ok: false, msg: `请先处理刚抽到的「${p.pendingCard.name}」：替换一张旧随从，或直接出售 / 丢弃新卡` };
     const cost = drawCost(g, p);
     if (p.freeDraws > 0) p.freeDraws--;
     else if (p.gold >= cost) p.gold -= cost;
@@ -578,7 +649,7 @@ window.Engine = (function () {
       const mergeSynth = card.synth && p.minions.some(x => x.synth && x.synth.type === card.synth.type);
       if (!mergeSynth && minionSlotCount(p.minions) >= MINION_CAP) {
         p.pendingCard = inst;   // 先抽到；玩家看到牌之后再指定替换谁
-        log(g, `${p.name} 抽到「${card.name}」（${RARITY_CN[card.rarity]}），随从格已满，等待选择要替换的随从`, pid);
+        log(g, `${p.name} 抽到「${card.name}」（${RARITY_CN[card.rarity]}），随从格已满：可替换一张旧随从，或直接出售 / 丢弃新卡`, pid);
         return { ok: true, card: inst, pendingReplace: true };
       }
     }
@@ -591,7 +662,7 @@ window.Engine = (function () {
   function replaceDraw(g, pid, targetUid) {
     const p = g.players[pid];
     if (!p) return { ok: false, msg: '玩家不存在' };
-    if (!p.pendingCard) return { ok: false, msg: '没有等待替换的抽卡' };
+    if (!p.pendingCard) return { ok: false, msg: '没有等待处理的新随从' };
     if (!['prep', 'duel'].includes(g.phase)) return { ok: false, msg: '当前阶段不能替换随从' };
     if (g.phase === 'duel' && g.duel && g.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一小回合再替换' };
     const target = p.minions.find(x => x.uid === targetUid);
@@ -609,6 +680,43 @@ window.Engine = (function () {
     insertInstance(p, inst, 'minion');
     log(g, `${p.name} 用「${inst.name}」替换掉「${target.name}」（${RARITY_CN[inst.rarity]}）`, pid);
     return { ok: true, card: inst, replaced: { uid: target.uid, name: target.name } };
+  }
+
+  // 随从格空出后，把挂起的抽卡随从自动补入随从列（满格抽卡后出售旧随从 / 卖出其他卡有空位时）
+  function finishPending(g, p) {
+    const inst = p.pendingCard;
+    if (!inst) return null;
+    if (minionSlotCount(p.minions) >= MINION_CAP) return null;
+    p.pendingCard = null;
+    insertInstance(p, inst, 'minion');
+    log(g, `${p.name} 随从格已空出，刚抽到的「${inst.name}」自动加入随从列`, p.id);
+    return inst;
+  }
+  // 满格抽到不想要的随从：直接出售新抽到的卡（按稀有度换金币，不占随从格）
+  function sellPending(g, pid) {
+    const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (!p.pendingCard) return { ok: false, msg: '没有等待处理的新随从' };
+    if (!['prep', 'duel'].includes(g.phase)) return { ok: false, msg: '当前阶段不能出售' };
+    if (g.phase === 'duel' && g.duel && g.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一小回合再处理' };
+    const inst = p.pendingCard;
+    p.pendingCard = null;
+    const gain = SELL[inst.rarity] || 1;
+    p.gold += gain;
+    log(g, `${p.name} 出售刚抽到的「${inst.name}」+${gain} 金（不占随从格）`, pid);
+    return { ok: true, gain, name: inst.name };
+  }
+  // 满格抽到不想要的随从：直接丢弃新抽到的卡（不返还金币，不占随从格）
+  function discardPending(g, pid) {
+    const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    if (!p.pendingCard) return { ok: false, msg: '没有等待处理的新随从' };
+    if (!['prep', 'duel'].includes(g.phase)) return { ok: false, msg: '当前阶段不能丢弃' };
+    if (g.phase === 'duel' && g.duel && g.duel.revealed) return { ok: false, msg: '本小回合已揭晓，下一小回合再处理' };
+    const inst = p.pendingCard;
+    p.pendingCard = null;
+    log(g, `${p.name} 丢弃刚抽到的「${inst.name}」（不占随从格，不返还金币）`, pid);
+    return { ok: true, name: inst.name };
   }
 
   function upgradeCost(m) { return m.level >= 1 ? null : (UPGRADE_COST[m.rarity] || 4); }
@@ -698,6 +806,7 @@ window.Engine = (function () {
 
   function sell(g, pid, uidStr) {
     const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
     let inst = null;
     for (const k of ['minions', 'spells', 'equips']) inst = inst || p[k].find(x => x.uid === uidStr);
     if (!inst) return { ok: false, msg: '卡牌不存在' };
@@ -709,7 +818,16 @@ window.Engine = (function () {
     const gain = SELL[inst.rarity] || 1;
     p.gold += gain;
     log(g, `${p.name} 出售「${inst.name}」+${gain} 金`, pid);
-    return { ok: true, gain };
+    // 事件抽卡后超出 10 格：卖掉随从腾出格位即减少待处理数（可以出售换金币，也可以丢弃不返金）
+    const beforeNeed = p.discardNeed || 0;
+    if (beforeNeed > 0) {
+      p.discardNeed = Math.max(0, minionSlotCount(p.minions) - MINION_CAP);
+      if (p.discardNeed < beforeNeed) log(g, `${p.name} 处理多余随从（还需处理 ${p.discardNeed} 格）`, pid);
+    }
+    // 满格抽卡挂起中：卖掉其他卡腾出随从格后，刚抽到的随从自动入列，不必再强制替换
+    let placed = null;
+    if (p.pendingCard && minionSlotCount(p.minions) < MINION_CAP) placed = finishPending(g, p);
+    return { ok: true, gain, placed: placed ? { uid: placed.uid, name: placed.name } : null, discardNeed: p.discardNeed || 0 };
   }
 
   const DUR_CN = { battle: '临时', round: '本大回合', next: '下一回合生效', perm: '永久' };
@@ -1034,7 +1152,8 @@ window.Engine = (function () {
         const p = g.players[pid];
         if (!p || !p.alive) continue;
         const pk = d.picks && d.picks[f.id] ? d.picks[f.id][pid] : null;
-        if (!pk || !pk.minion) out.push({ pid, fieldId: f.id, name: p.name });
+        // 脱敏视图里别人的派遣只有 hasMinion 标记（minion 为 null），也要算已派
+        if (!pk || (!pk.minion && !pk.hasMinion)) out.push({ pid, fieldId: f.id, name: p.name });
       }
     }
     return out;
@@ -1297,6 +1416,51 @@ window.Engine = (function () {
     }
   }
 
+  // ───────── F 战场奇遇（随机奖励） ─────────
+  // 每隔 X 轮 F 战斗（cfg.fRewardEvery），该轮 F 的唯一获胜者随机获得：
+  //   金币 +2~4 / 基地生命 +2~4（基地无上限）/ 某族「史诗及以上」支援卡（随从·法术·装备随机）
+  // 支援随从若遇随从格已满且不能并入合成组：挂到 pendingCard（可替换 / 出售 / 丢弃）；已有挂起卡时改为 +3 金币。
+  function grantSupport(g, pid) {
+    const p = g.players[pid];
+    const race = pick(SUPPORT_RACES);
+    const type = pick(['minion', 'spell', 'equip']);
+    const pool = (window.CARDS || []).filter(c => c.race === race && c.type === type && ['epic', 'legend', 'mythic'].includes(c.rarity));
+    if (!pool.length) return null;
+    const card = pick(pool);
+    // 提示必须写清：X族 什么级别 什么类型的支援卡
+    const label = `${FACTION_CN[race]} ${RARITY_CN[card.rarity]}级 ${TYPE_CN[type]}支援卡「${card.name}」`;
+    if (type === 'minion') {
+      const mergeSynth = card.synth && p.minions.some(x => x.synth && x.synth.type === card.synth.type);
+      if (!mergeSynth && minionSlotCount(p.minions) >= MINION_CAP) {
+        if (p.pendingCard) {
+          p.gold += 3;
+          return { text: `支援卡「${label}」因随从格已满且已有待处理随从，改为 金币 +3`, card: null };
+        }
+        p.pendingCard = makeInstance(card);
+        return { text: `获得 ${label}（随从格已满，待你选择替换 / 出售 / 丢弃）`, card };
+      }
+    }
+    insertInstance(p, makeInstance(card), type);
+    return { text: `获得 ${label}`, card };
+  }
+  function grantFReward(g, pid) {
+    const p = g.players[pid];
+    let kind = pick(['gold', 'heal', 'support']);
+    if (kind === 'support') {
+      const sup = grantSupport(g, pid);
+      if (sup) return { pid, kind, text: sup.text, card: sup.card ? { name: sup.card.name, rarity: sup.card.rarity, type: sup.card.type, race: sup.card.race } : null };
+      kind = 'gold';   // 支援池为空时兜底发金币
+    }
+    if (kind === 'gold') {
+      const n = 2 + Math.floor(R() * 3);
+      p.gold += n;
+      return { pid, kind: 'gold', text: `金币 +${n}`, gold: n };
+    }
+    const n = 2 + Math.floor(R() * 3);
+    healBase(p, n);
+    return { pid, kind: 'heal', text: `基地生命 +${n}`, hp: n };
+  }
+
   // 结算单个战场，返回该场结果
   function resolveField(g, f, d) {
       const ctx = { field: f, fieldPlayers: f.players.filter(pid => g.players[pid].alive), units: {} };
@@ -1403,7 +1567,8 @@ window.Engine = (function () {
       const res = { field: f.id, winner, dmg: 0, units: {} };
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
-        res.units[pid] = m ? { name: m.name, hp: m.hp, atk: m._atkNow, dead: m.hp <= 0 } : null;
+        // 战报里阵亡随从显示 0 血（不能把战斗扣成负数的生命原样抛给界面）
+        res.units[pid] = m ? { name: m.name, hp: Math.max(0, m.hp), atk: m._atkNow, dead: m.hp <= 0 } : null;
       }
       if (winner !== null) {
         const wm = ctx.units[winner];
@@ -1441,10 +1606,25 @@ window.Engine = (function () {
         const m = ctx.units[pid];
         if (!m) continue;
         m.cdRound = d.round;
-        if (m.hp > 0) { m.hp = m.maxHp; } // 战后回满
+        // 战后回满：所有参战随从（含本场阵亡的）生命值都复原为最大生命，不留下负数
+        // （随从没有永久阵亡：阵亡只是本场战斗失败，进入冷却后下一大回合还能再上场）
+        m.hp = m.maxHp;
         // 装备耐久：带 decay 的装备每参战一次损耗
         applyEquipDurability(g, pid, m);
         delete m._atkNow; delete m._enrageNow; delete m._owner;
+      }
+      // F 战场奇遇：每隔 fRewardEvery 轮 F 战斗，该轮 F 的「唯一获胜者」可获随机奖励
+      // 只有真正发生 F 战斗（双方都有人到场）才计轮；空场不战而胜不计轮也不发奖
+      if (f.id === 'F' && g.cfg.fReward !== false && fielded.length >= 2) {
+        d.fRound = (d.fRound || 0) + 1;
+        const every = Math.max(1, Math.floor(Number(g.cfg.fRewardEvery) || 2));
+        if (winner !== null && d.fRound % every === 0) {
+          const reward = grantFReward(g, winner);
+          if (reward) {
+            res.fReward = reward;
+            log(g, `<b>🎁 F 战场奇遇（第 ${d.fRound} 轮）</b>：唯一获胜者 ${g.players[winner].name} 获得 ${reward.text}`);
+          }
+        }
       }
     res.events = g._dmgEvents || [];
     delete g._dmgEvents;
@@ -1583,12 +1763,18 @@ window.Engine = (function () {
   function fieldDamageLines(g, res) {
     return ((res && res.events) || []).map(e => eventDmgText(g, e));
   }
+  // F 战场奇遇奖励单列一行（不混进伤害明细，避免把奖励误当伤害）
+  function fieldRewardText(g, res) {
+    const rw = res && res.fReward;
+    if (!rw || !g.players[rw.pid]) return '';
+    return `🎁 F 战场奇遇：${g.players[rw.pid].name} 获得 ${rw.text}`;
+  }
 
   return {
-    RARITY_CN, TYPE_CN, KW_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
-    fieldResultText, fieldDamageLines,
+    RARITY_CN, TYPE_CN, KW_CN, FACTION_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
+    fieldResultText, fieldDamageLines, fieldRewardText, fxText,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
-    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, equip, unequip, topUpMinions, discardMinion, replaceDraw,
+    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, sellPending, discardPending, equip, unequip, topUpMinions, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
     startDuel, assign, cast, allAssigned, unfilledSlots, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,

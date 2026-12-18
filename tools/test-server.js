@@ -117,7 +117,13 @@ async function waitReady() {
     ok(v1.game.adventure.choices[0] === undefined, '不应看到别人的暗置选择');
     ok(v1.game.adventure.chosen[0] === true, '应能看到别人「已选择」');
     const vh = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);
-    ok(vh.game.adventure.choices[0] === 1, '主持台应能看到全部暗置选择');
+    // 这个测试的主持台没有占席位（纯房主）：按新规则房主也看不到任何玩家的手牌与暗置选择，只能看到「谁已选」
+    ok(vh.game.adventure.choices[0] === undefined && vh.game.adventure.choices[1] === undefined, '房主不应看到玩家的暗置选择');
+    ok(vh.game.adventure.chosen[0] === true && vh.game.adventure.chosen[1] !== true, '房主仍能看到谁已选择');
+    ok(vh.game.players[0].minions.length === 0 && vh.game.players[0].minionCount > 0, '房主不应看到玩家手牌（随从）');
+    // 房主不能替其他正在游戏的玩家操作
+    const proxy = await act(host.token, 'choose', { pid: 1, optIdx: 0 });
+    ok(!proxy.ok, '房主不应能替其他玩家操作');
 
     // 主持台不能提前揭晓
     const early = await act(host.token, 'revealEvent', {});
@@ -148,7 +154,8 @@ async function waitReady() {
     const p0 = await req('GET', '/api/rooms/' + RID + '/state', null, T[0]);
     const p1 = await req('GET', '/api/rooms/' + RID + '/state', null, T[1]);
     const drawn = hView.game.log.filter(l => /抽到/.test(l));
-    ok(drawn.length >= 9, '主持台应看到全部抽卡日志，实际 ' + drawn.length);
+    ok(drawn.length === 0, '房主不应看到玩家的私有抽卡日志，实际 ' + drawn.length);
+    ok(hView.game.players[0].minions.length === 0 && hView.game.players[1].minions.length === 0 && hView.game.players[2].equips.length === 0 && hView.game.players[2].spells.length === 0, '房主备战期也看不到玩家手牌');
     const p1Log = p1.game.log.filter(l => /抽到/.test(l));
     ok(p1Log.every(l => l.includes(names[1])), '玩家日志只应含自己的抽卡');
     ok(!p1Log.some(l => l.includes(names[0])), '玩家日志不应含别人的抽卡');

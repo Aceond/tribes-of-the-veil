@@ -29,6 +29,13 @@
           <button class="btn primary big" id="gateJoin">加入房间</button>
           <small>向主持人要房间码，输入名字即可参战</small>
         </div>
+        <div class="gatecard">
+          <h3>观战</h3>
+          <input id="gateWatchCode" placeholder="6 位房间码" maxlength="8" autocomplete="off">
+          <input id="gateWatchName" placeholder="你的名字（观战者）" maxlength="16" autocomplete="off">
+          <button class="btn primary big" id="gateWatch">进入观战</button>
+          <small>只读旁观：不占座位、不能操作，看不到任何玩家手牌</small>
+        </div>
       </div>
       <div id="gateRooms"></div>
       <div id="gateMsg" class="dim"></div>

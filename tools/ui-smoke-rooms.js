@@ -112,7 +112,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
       // 等服务端玩家自动选择
       await host.waitForFunction(() => {
         const g = window.UI && window.UI.getGame && window.UI.getGame();
-        return g && g.adventure && (!g.adventure.revealed ? g.adventure.choices[1] !== undefined : true);
+        return g && g.adventure && (!g.adventure.revealed ? !!(g.adventure.chosen && g.adventure.chosen[1]) : true);
       }, { timeout: 6000 });
       await host.click('#btnReveal');
       await host.waitForFunction(() => { const g = window.UI.getGame(); return !g || g.adventure.revealed; }, { timeout: 6000 });

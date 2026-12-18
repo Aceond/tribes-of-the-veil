@@ -36,6 +36,7 @@ const PORT = parseInt(argv.find(a => /^\d+$/.test(a)) || process.env.PORT || '83
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const MAX_ROOMS = Math.max(1, +process.env.MAX_ROOMS || 50);
 const MAX_SEATS = 4;
+const MAX_SPECTATORS = 16;
 const ROOM_TTL_MS = Math.max(1, +process.env.ROOM_TTL_HOURS || 24) * 3600 * 1000;
 const LOBBY_TTL_MS = Math.max(1, +process.env.LOBBY_TTL_HOURS || 2) * 3600 * 1000;
 
@@ -133,6 +134,7 @@ function roomSaveShape(room) {
     schema: 2, id: room.id, code: room.code,
     createdAt: room.createdAt, updatedAt: room.updatedAt,
     host: room.host,
+    spectators: (room.spectators || []).map(s => ({ id: s.id, name: s.name, tokenHash: s.tokenHash, joinedAt: s.joinedAt })),
     cfg: room.cfg,
     seats: room.seats.map(s => ({
       pid: s.pid, name: s.name, race: s.race, tokenHash: s.tokenHash,
@@ -189,7 +191,7 @@ function blankRoom(id, cfg) {
     createdAt: now, updatedAt: now, lastActive: now,
     host: { name: '主持人', tokenHash: '', passSalt: null, passHash: null, seatPid: null },
     cfg: cleanCfg(DEFAULT_CFG, cfg || {}),
-    seats: [], custom: { groups: [], cards: [] },
+    seats: [], spectators: [], custom: { groups: [], cards: [] },
     game: null, rev: 0,
     _clients: new Map(),   // connId -> { id, kind, role, pid, res, send, close }
     _agentScheduled: false,
@@ -217,6 +219,9 @@ function hydrateRoom(raw) {
     leftAt: s.leftAt || null,
   })).sort((a, b) => a.pid - b.pid) : [];
   room.seats.forEach((s, i) => { if (s.pid == null) s.pid = i; });
+  room.spectators = Array.isArray(raw.spectators) ? raw.spectators.filter(s => s && s.tokenHash).map((s, i) => ({
+    id: s.id || ('s' + i), name: cleanName(s.name, '观战者'), tokenHash: s.tokenHash, joinedAt: s.joinedAt || Date.now(),
+  })) : [];
   room.custom = {
     groups: raw.custom && Array.isArray(raw.custom.groups) ? raw.custom.groups : [],
     cards: raw.custom && Array.isArray(raw.custom.cards) ? raw.custom.cards : [],
@@ -293,6 +298,11 @@ function onlineFor(room, pid) {
   return false;
 }
 
+// 房主「不能看其他玩家手牌」：只有自己的席位、无设备代操作席位与已离开（托管）席位对房主可见
+function hostVisibleExtraPids(room) {
+  return room.seats.filter(s => s.pid !== room.host.seatPid && !s.isServer && (s.controller === 'host' || !!s.leftAt)).map(s => s.pid);
+}
+
 function viewFor(room, client) {
   const base = {
     roomId: room.id, code: room.code, rev: room.rev,
@@ -310,15 +320,25 @@ function viewFor(room, client) {
     inLobby: !room.game,
     phase: room.game ? room.game.phase : 'lobby',
     publicUrl: PUBLIC_URL,
+    spectators: (room.spectators || []).map(s => ({ id: s.id, name: s.name })),
     you: client.role === 'host'
       ? { role: 'host', pid: room.host.seatPid, name: room.host.name }
-      : { role: 'player', pid: client.pid, name: (room.seats[client.pid] || {}).name || '' },
+      : client.role === 'spectator'
+        ? { role: 'spectator', pid: null, name: client.name || '观战者' }
+        : { role: 'player', pid: client.pid, name: (room.seats[client.pid] || {}).name || '' },
   };
   if (client.role === 'host') {
     base.lanUrls = PUBLIC_URL ? [] : lanIPs().map(ip => `http://${ip}:${PORT}`);
   }
   if (room.game) {
-    base.game = client.role === 'host' ? room.game : Actions.mask(room.game, client.pid);
+    if (client.role === 'host') {
+      const hv = room.host.seatPid === null || room.host.seatPid === undefined ? -1 : room.host.seatPid;
+      base.game = Actions.mask(room.game, hv, hostVisibleExtraPids(room));
+    } else if (client.role === 'spectator') {
+      base.game = Actions.mask(room.game, -1);
+    } else {
+      base.game = Actions.mask(room.game, client.pid);
+    }
   }
   return base;
 }
@@ -369,6 +389,8 @@ function authToken(room, token) {
   }
   const seat = room.seats.find(s => !s.leftAt && s.tokenHash && tokenEq(s.tokenHash, token));
   if (seat) return { rid: room.id, role: 'player', pid: seat.pid, source: 'http' };
+  const spec = (room.spectators || []).find(s => s.tokenHash && tokenEq(s.tokenHash, token));
+  if (spec) return { rid: room.id, role: 'spectator', pid: null, spectatorId: spec.id, name: spec.name, source: 'http' };
   return null;
 }
 
@@ -527,6 +549,7 @@ function roomAction(room, actor, type, args) {
 function dispatch(room, actor, type, args) {
   args = args || {};
   if (!room || !rooms.has(room.id)) return { ok: false, msg: '房间不存在或已关闭', code: 'ROOM_CLOSED' };
+  if (actor.role === 'spectator') return { ok: false, msg: '观战者只能观看，不能操作', code: 'FORBIDDEN' };
   const isHost = actor.role === 'host';
 
   // 权限：非主持只能动自己的席位（忽略外部传的 pid）
@@ -553,6 +576,12 @@ function dispatch(room, actor, type, args) {
   if (isHost) {
     pid = args.pid !== undefined && args.pid !== null ? (args.pid | 0) : room.host.seatPid;
     if (pid === null || pid === undefined) return { ok: false, msg: '请选择玩家', code: 'INVALID' };
+    // 房主不能看其他玩家的手牌，因此也不能替正在游戏中的其他玩家操作（无设备 / 已离开托管席位除外）
+    if (pid !== room.host.seatPid) {
+      const ps = room.seats[pid];
+      const canProxy = ps && !ps.isServer && (ps.controller === 'host' || !!ps.leftAt);
+      if (!canProxy) return { ok: false, msg: '房主不能查看/操作其他玩家的手牌，请让该玩家在自己的设备上操作（无设备或已离开的席位除外）', code: 'FORBIDDEN' };
+    }
   } else {
     pid = actor.pid;
   }
@@ -779,6 +808,20 @@ async function handleAPI(req, res, url) {
     return sendJSON(res, 200, { ok: true, roomId: room.id, code: room.code, token, pid: seat.pid });
   }
 
+  // 观战：不占座位、只读、看不到任何人的手牌（对局中 / 大厅中都可进入）
+  if (sub === 'watch' && req.method === 'POST') {
+    if (rateLimited('watch:' + clientIP(req), 60 * 1000, 30)) return sendJSON(res, 429, { ok: false, msg: '尝试太频繁，稍后再试' });
+    if (body.code !== undefined && normRid(body.code) !== room.code) return sendJSON(res, 403, { ok: false, msg: '房间码不对', code: 'INVALID' });
+    if ((room.spectators || []).length >= MAX_SPECTATORS) return sendJSON(res, 409, { ok: false, msg: '观战人数已满', code: 'ROOM_FULL' });
+    const name = cleanName(body.name, '观战者');
+    const token = genToken();
+    if (!Array.isArray(room.spectators)) room.spectators = [];
+    const spec = { id: 's' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), name, tokenHash: hashToken(token), joinedAt: Date.now() };
+    room.spectators.push(spec);
+    broadcast(room); saveRoomNow(room);
+    return sendJSON(res, 200, { ok: true, roomId: room.id, code: room.code, token, spectator: true, name, code: room.code });
+  }
+
   // 取主持令牌（问密码；未设密码时凭房间码直接取）
   if (sub === 'host' && req.method === 'POST') {
     const pass = body.pass != null ? String(body.pass) : '';
@@ -807,7 +850,7 @@ async function handleAPI(req, res, url) {
       'X-Accel-Buffering': 'no',
     });
     const connId = crypto.randomBytes(6).toString('hex');
-    const conn = { id: connId, kind: 'sse', role: who.role, pid: who.pid, res };
+    const conn = { id: connId, kind: 'sse', role: who.role, pid: who.pid, sid: who.spectatorId || null, name: who.name || '', res };
     conn.close = () => { try { res.end(); } catch (e) { } };
     room._clients.set(connId, conn);
     sendSSE(res, 'state', viewFor(room, conn));
@@ -828,6 +871,14 @@ async function handleAPI(req, res, url) {
 
   if (sub === 'leave' && req.method === 'POST') {
     if (who.role === 'host') return sendJSON(res, 400, { ok: false, msg: '主持人请在大厅点「关闭房间」', code: 'INVALID' });
+    if (who.role === 'spectator') {
+      room.spectators = (room.spectators || []).filter(s => s.id !== who.spectatorId);
+      for (const c of Array.from(room._clients.values())) {
+        if (c.role === 'spectator' && c.sid === who.spectatorId) { try { c.close && c.close(); } catch (e) { } room._clients.delete(c.id); }
+      }
+      broadcast(room); saveRoomNow(room);
+      return sendJSON(res, 200, { ok: true });
+    }
     const seat = room.seats[who.pid];
     if (!seat) return sendJSON(res, 200, { ok: true });
     if (!room.game) {
