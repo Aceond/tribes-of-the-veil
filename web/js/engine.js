@@ -887,13 +887,20 @@ window.Engine = (function () {
   }
 
   // ───────── 阶段三：决斗 ─────────
-  function buildFields(g) {
+  // keepF：这局之前有 F 中央战场（3/4 人局）——人数收缩到 2 人时 F 不能删，按 1v1 结算
+  function buildFields(g, keepF) {
     const ps = g.players.filter(p => p.alive).map(p => p.id);
     const fields = [];
     const n = ps.length;
     if (n === 2) {
-      const lanes = g.cfg.twoPlayerThreeLanes ? 3 : 1;
-      for (let i = 0; i < lanes; i++) fields.push({ id: 'ABCDEFG'[i], players: ps.slice(), melee: false });
+      if (keepF) {
+        // 3/4 人局有人出局后只剩 2 人：F 中央战场保留，由剩下的两人按 1v1 持续混战结算
+        fields.push({ id: 'A', players: ps.slice(), melee: false });
+        fields.push({ id: 'F', players: ps.slice(), melee: true, cycle: true });
+      } else {
+        const lanes = g.cfg.twoPlayerThreeLanes ? 3 : 1;
+        for (let i = 0; i < lanes; i++) fields.push({ id: 'ABCDEFG'[i], players: ps.slice(), melee: false });
+      }
     } else if (n === 3) {
       // 三人局：A/B/C 两两互打 + F 中央战场（全员混战，持续打到只剩一人或全灭）
       fields.push({ id: 'A', players: [ps[0], ps[1]], melee: false });
@@ -926,17 +933,18 @@ window.Engine = (function () {
     const cur = new Set();
     d.fields.forEach(f => f.players.forEach(pid => cur.add(pid)));
     if (cur.size === ps.length && ps.every(pid => cur.has(pid))) return false;
-    d.fields = buildFields(g);
+    const hadF = d.fields.some(f => f.id === 'F');
+    d.fields = buildFields(g, hadF);
     d.picks = {};
     for (const f of d.fields) d.picks[f.id] = {};
-    log(g, `<b>战场重新编组</b>：剩余 ${ps.length} 人，共 ${d.fields.length} 个战场`);
+    log(g, `<b>战场重新编组</b>：剩余 ${ps.length} 人，共 ${d.fields.length} 个战场${hadF ? '（保留 F 中央战场）' : ''}`);
     return true;
   }
 
   function startDuel(g) {
     g.players.forEach(p => { if (p.alive) topUpMinions(g, p.id); });
     g.phase = 'duel';
-    g.duel = { round: 1, sub: 1, fields: buildFields(g), picks: {}, revealed: false, results: null, history: [] };
+    g.duel = { round: 1, sub: 1, fields: buildFields(g, false), picks: {}, revealed: false, results: null, history: [] };
     g.duel.picks = {};
     for (const f of g.duel.fields) g.duel.picks[f.id] = {};
     startRound(g);

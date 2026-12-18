@@ -268,8 +268,8 @@ console.log('· F 持续混战：全灭与复活');
   ok(f2 && f2.winner === 0, 'F 复活：站起来的甲应获胜，实际 ' + (f2 && f2.winner));
 }
 
-// 三人 F 里有人出局 → 立即收缩为两人两两对打
-console.log('· F 里出局后下一小回合收缩');
+// 三人 F 里有人出局 → 收缩为 2 人，但 F 中央战场保留，按 1v1 结算
+console.log('· F 里出局后下一小回合收缩（保留 F）');
 {
   const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true, twoPlayerThreeLanes: false });
   for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
@@ -294,8 +294,23 @@ console.log('· F 里出局后下一小回合收缩');
   ok(!p2.alive, 'F 结算中丙基地应被打到 0 出局');
   ok(G.duel.results.map(r => r.field).join('') === 'ABCF', '本小回合仍按 A/B/C/F 结算完');
   E.nextSub(G);
-  ok(G.duel.fields.length === 1, '剩 2 人应收缩为 1 个战场（关闭三线），实际 ' + G.duel.fields.length);
+  ok(G.duel.fields.map(f => f.id).join('') === 'AF', '剩 2 人应保留 A + F 两个战场（F 不删除），实际 ' + G.duel.fields.map(f => f.id).join('/'));
+  const fF = G.duel.fields.find(f => f.id === 'F');
+  ok(fF && fF.melee && fF.cycle && fF.players.length === 2 && fF.players.includes(0) && fF.players.includes(1), '2 人时 F 应由剩下的两人按 1v1 持续混战结算');
   ok(G.duel.fields.every(f => !f.players.includes(2)), '出局者不应再出现在战场');
+  // 2 人 F 按 1v1 结算：两人在 F 一直互打到只剩一人，胜者照常打对方基地
+  const m1 = p1.minions[0];
+  m0.atk = 2; m0.hp = m0.maxHp = 99;
+  m1.atk = 1; m1.hp = m1.maxHp = 3;
+  const p1HpBefore = p1.hp;
+  G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid } };
+  G.duel.picks.A = {};
+  E.revealAndResolve(G);
+  const rF2 = G.duel.results.find(r => r.field === 'F');
+  ok(rF2 && rF2.units[1] && rF2.units[1].dead, '2 人 F 1v1：应持续打到乙的随从阵亡（3 血被 2 攻两轮打死），实际 ' + JSON.stringify(rF2 && rF2.units[1]));
+  ok(rF2 && rF2.units[0] && rF2.units[0].hp === 97, '2 人 F 1v1：甲连吃两轮各 1 点（99 → 97），实际 ' + (rF2 && rF2.units[0] && rF2.units[0].hp));
+  ok(rF2 && rF2.winner === 0, '2 人 F 1v1：活到最后的甲应获胜，实际 ' + (rF2 && rF2.winner));
+  ok(p1.hp === p1HpBefore - 2, '2 人 F 1v1：甲胜后应对乙基地造成 2 点伤害，实际 ' + p1.hp + ' (before ' + p1HpBefore + ')');
 }
 
 // 四人 F 里有人出局 → 立即收缩为三人结构（A/B/C + F）
