@@ -25,6 +25,13 @@
     return `<span class="hidden-bonus">🎁 隐藏奖励：${esc(give)}${h.pendingDraw ? '（卡牌备战时抽取）' : ''}${cost}${why}</span>`;
   }
 
+  // 是否已暗置选择：脱敏视图只有 a.chosen 布尔表；全量视图（离线 / 主持台全可见）直接看 a.choices
+  function hasChosen(a, pl) {
+    if (!a) return false;
+    if (a.chosen) return !!a.chosen[pl.id];
+    return !!(a.choices && a.choices[pl.id] !== undefined);
+  }
+
   function historyHTML() {
     const a = G && G.adventure;
     const hist = (a && Array.isArray(a.history)) ? a.history : [];
@@ -393,8 +400,8 @@
   <h2>🔒 ${esc(p.name)} 的选择仅本人可见</h2>
   <p class="dim">房主不能查看其他玩家的手牌与暗置选择。请在左侧切回自己的席位操作，或等待该玩家选择后由主持台「揭晓结算」。</p>
   <div class="row end"><button class="btn" id="btnHist">📜 跑团历史（已揭晓 ${((a.history || []).length)} 个）</button>
-    ${a.revealed ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>` : `<button class="btn primary big" id="btnReveal" ${G.players.filter(pl => pl.alive).every(pl => a.chosen && a.chosen[pl.id]) ? '' : 'disabled'}>揭晓结算</button>`}</div>
-  <div class="picktable">${G.players.map(pl => `<div class="pickrow"><b>${esc(pl.name)}</b><span>${a.revealed ? '已揭晓（见跑团历史）' : (a.chosen && a.chosen[pl.id] ? '✔ 已选择' : '未选择')}</span></div>`).join('')}</div>
+    ${a.revealed ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>` : `<button class="btn primary big" id="btnReveal" ${G.players.filter(pl => pl.alive).every(pl => hasChosen(a, pl)) ? '' : 'disabled'}>揭晓结算</button>`}</div>
+  <div class="picktable">${G.players.map(pl => `<div class="pickrow"><b>${esc(pl.name)}</b><span>${a.revealed ? '已揭晓（见跑团历史）' : (hasChosen(a, pl) ? '✔ 已选择' : '未选择')}</span></div>`).join('')}</div>
 </div>`;
       const hb0 = $('#btnHist'); if (hb0) hb0.onclick = openHistory;
       const rv0 = $('#btnReveal'); if (rv0) rv0.onclick = () => act('revealEvent', {});
@@ -433,7 +440,7 @@
     <button class="btn" id="btnHist">📜 跑团历史（已揭晓 ${((a.history || []).length)} 个）</button>
     ${a.revealed
       ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>`
-      : `<button class="btn primary big" id="btnReveal" ${(REMOTE ? G.players.filter(pl => pl.alive).every(pl => a.chosen && a.chosen[pl.id]) : E.allChosen(G)) ? '' : 'disabled'}>揭晓结算</button>`}
+      : `<button class="btn primary big" id="btnReveal" ${(REMOTE ? G.players.filter(pl => pl.alive).every(pl => hasChosen(a, pl)) : E.allChosen(G)) ? '' : 'disabled'}>揭晓结算</button>`}
   </div>
 </div>`;
 
