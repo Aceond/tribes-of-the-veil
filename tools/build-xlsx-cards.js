@@ -61,7 +61,7 @@ function parseEffects(text, type) {
   const grant = (op, n, extra) => addFx(Object.assign({ trigger: 'cast', op, n }, extra || {}));
   eat(/防御\s*=\s*(\d+)/g, m => { if (isMinionOrEquip) { out.flags.defense = Math.max(out.flags.defense || 0, +m[1]); addKw('defense'); } else grant('grantDefense', +m[1], { dur: 'battle' }); });
   eat(/闪避前两次攻击/g, () => { if (isMinionOrEquip) { out.flags.dodge = 2; addKw('dodge'); } else grant('grantDodge', 2); });
-  eat(/闪避第一次攻击|闪避一次攻击|闪避一次|获得闪避一次/g, () => { if (isMinionOrEquip) { out.flags.dodge = Math.max(out.flags.dodge || 0, 1); addKw('dodge'); } else grant('grantDodge', 1); });
+  eat(/闪避第一次攻击|闪避一次攻击|闪避一次/g, () => { if (isMinionOrEquip) { out.flags.dodge = Math.max(out.flags.dodge || 0, 1); addKw('dodge'); } else grant('grantDodge', 1); });
   eat(/(\d+)%概率闪避(?:攻击)?/g, m => { if (isMinionOrEquip) { out.flags.dodgeP = Math.max(out.flags.dodgeP || 0, +m[1] / 100); addKw('dodge'); } else grant('grantDodgeP', +m[1] / 100); });
   eat(/先手攻击/g, () => { if (isMinionOrEquip) { out.flags.firstStrike = true; addKw('firstStrike'); } else grant('grantFirstStrike', 1); });
   eat(/双重攻击/g, () => { if (isMinionOrEquip) { out.flags.doubleAttack = true; addKw('doubleAttack'); } else grant('grantDoubleAttack', 1); });
@@ -78,7 +78,7 @@ function parseEffects(text, type) {
   eat(/可以携带任意数量的装备/g, () => { out.flags.extraEquipSlots = 99; addKw('extraEquip'); });
   eat(/该随从可以装备三件装备|可装备三件装备/g, () => { out.flags.extraEquipSlots = Math.max(out.flags.extraEquipSlots || 0, 2); addKw('extraEquip'); });
   eat(/敌方随从卡牌效果无效|敌方随从\/法术效果无效|敌方随从效果无效|敌方随从效果失效/g, () => { out.flags.silenceEnemy = true; addKw('silence'); });
-  eat(/敌方法术卡牌效果无效|敌方法术效果失效|敌方法术效果无效|使敌方法术无效/g, () => { out.flags.nullifySpell = true; addKw('nullify'); });
+  eat(/敌方法术卡牌效果无效|敌方法术效果失效|敌方法术效果无效|使敌方法术无效/g, () => { if (type === 'spell') addFx({ trigger: 'cast', op: 'nullify', n: 1 }); else out.flags.nullifySpell = true; addKw('nullify'); });
   eat(/敌方装备效果失效|敌方装备效果无效|敌方装备无效/g, () => { out.flags.disarmEnemy = true; addKw('disarm'); });
   eat(/敌我双方法术效果无效/g, () => { out.flags.nullifyAllSpell = true; addKw('nullify'); });
 
@@ -99,6 +99,8 @@ function parseEffects(text, type) {
     sent = sent.replace(/^\d+[\.、]\s*/, '').trim();
     if (!sent) continue;
     if (/^(科技带来生产力|只剩一[只手腿]了|一瓶似乎没什么用|与[该这]随从战斗)/.test(sent)) { out.tags.push(sent.slice(0, 8)); continue; }
+    // 已被前面关键字规则消费掉的句式残片（如「使一个随从获得」后只剩连接词）不再记为未解析
+    if (/^使?(一个|一名)?(友方)?(随从)?(获得)?$/.test(sent.replace(/[\s,]/g, ''))) continue;
     // 多选一 / 抉择（只认明确的"选择一项/两项/三次/以下N项/抉择/1. 2."结构）
     if (/以下[两三]项|选择(?:一项|两项|三次|两项|一项发动)|抉择/.test(sent) || /(?:^|\s)[1-3][\.、]/.test(sent)) {
       out.tags.push('多选效果'); addKw('choice');
@@ -198,7 +200,7 @@ function parseSimpleOp(s0raw, type, trig, cond, out, prob) {
   // 伤害 / 削弱
   if ((m = s0.match(/对(?:一个分路的)?(?:该战场的?)?(?:敌方|敌人)(?:随从)?造成\s*(\d+)\s*点?伤害|敌方随从受到\s*(\d+)\s*点?伤害|对一个敌方随从造成\s*(\d+)/))) { push('dmg', +(m[1] || m[2] || m[3])); }
   if ((m = s0.match(/敌方随从-\s*(\d+)\s*血|敌人-\s*(\d+)\s*血|-\s*(\d+)\s*生命值|使一个战场敌人-\s*(\d+)\s*生命/))) { push('enemyHp', +(m[1] || m[2] || m[3] || m[4])); }
-  if ((m = s0.match(/敌方随从(?:攻击)?(?:永久)?-\s*(\d+)|敌方攻击-\s*(\d+)|你的敌人-\s*(\d+)\s*攻|敌人-\s*(\d+)\s*攻|敌方攻击力(?:永久)?-\s*(\d+)|敌方第一回合攻击-\s*(\d+)/))) { push('weak', +(m[1] || m[2] || m[3] || m[4] || m[5] || m[6]), /永久/.test(s0) ? { dur: 'perm' } : {}); }
+  if ((m = s0.match(/(?:使)?敌方(?:随从)?(?:攻击力?)?(?:永久)?\s*-\s*(\d+)|敌方攻击力?-\s*(\d+)|你的敌人-\s*(\d+)\s*攻|敌人-\s*(\d+)\s*攻|敌方(?:随从)?攻击力?(?:永久)?-\s*(\d+)|敌方第一回合攻击-\s*(\d+)/))) { push('weak', +(m[1] || m[2] || m[3] || m[4] || m[5] || m[6]), /永久/.test(s0) ? { dur: 'perm' } : {}); }
 
   // 属性增减（自身/友方；带有 敌方/敌人 字样且不是明确指自己时不当作自身增益）
   const enemyWord = /敌方|敌人|对方|对手/.test(s0) && !/自己|自身|该随从|我方随从|你的随从|友方随从|所有战场友军/.test(s0);
@@ -220,7 +222,9 @@ function parseSimpleOp(s0raw, type, trig, cond, out, prob) {
       return true;
     }
   }
-  if ((m = s0.match(/(?:获得|使)?\s*(?:自己|该随从|自身)?\s*\+?\s*(\d+)\s*点?防御/))) { push(type === 'spell' ? 'grantDefense' : 'defense', +m[1], { dur: (type === 'spell' && /本轮|临时|本回合/.test(s0)) ? 'battle' : 'perm' }); }
+  if ((m = s0.match(/(?:使)?(?:一个|一名)?(?:友方)?(?:随从)?(?:获得)?\s*(\d+)\s*点?防御|防御\s*\+\s*(\d+)/))) { push(type === 'spell' ? 'grantDefense' : 'defense', +(m[1] || m[2]), { dur: (type === 'spell' && /本轮|临时|本回合/.test(s0)) ? 'battle' : 'perm' }); return true; }
+  if (/先手攻击/.test(s0) && /(获得|使)/.test(s0)) { push('grantFirstStrike', 1); return true; }
+  if (/双重攻击/.test(s0) && /(获得|使)/.test(s0)) { push('grantDoubleAttack', 1); return true; }
 
   // 抽牌 / 弃牌
   if ((m = s0.match(/(?:抽取?|抽)\s*([一二两三四五\d])?\s*张?\s*(随从|法术|装备|任意种族法术)?\s*卡?/)) && /抽/.test(s0)) {
