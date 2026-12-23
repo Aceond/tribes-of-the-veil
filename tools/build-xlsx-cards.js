@@ -7,6 +7,9 @@ const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'data', 'src', 'cards-xlsx.psv');
 const WEB = path.join(ROOT, 'web', 'data');
 
+// 原表 505 张中「需裁定」卡的完整效果覆盖表（见 data/src/card-overrides.js）
+let OVERRIDES = {};
+try { OVERRIDES = require(path.join(ROOT, 'data', 'src', 'card-overrides.js')); } catch (e) { console.warn('未找到 card-overrides.js：' + e.message); }
 const RACE_MAP = { '人族': 'human', '精灵': 'elf', '矮人': 'dwarf', '兽族': 'orc', '亡灵': 'undead', '恶魔': 'demon', '龙族': 'dragon', '元素': 'elemental', '中立': 'neutral', '通用': 'neutral', '娜迦': 'naga', '巨魔': 'troll' };
 const TYPE_MAP = { '随从': 'minion', '法术': 'spell', '装备': 'equip' };
 const RAR_MAP = { '普通': 'common', '稀有': 'rare', '史诗': 'epic', '传说': 'legend', '神话': 'mythic', '防御塔': 'epic' };
@@ -363,6 +366,22 @@ function compileRow(line, idx, isToken, tokenIdx) {
   card.fx = parsed.fx;
   Object.assign(card, parsed.flags);
   if (parsed.tags.length) card.tags = [...new Set([...(card.tags || []), ...parsed.tags])];
+  // 覆盖表：为原表「需裁定」卡补齐完整效果（fx / flags / choices / 关键词）
+  const ov = !isToken && OVERRIDES[id];
+  if (ov) {
+    if (ov.kw) card.kw = [...new Set(ov.kw)];
+    if (ov.fx) card.fx = ov.fx.map(f => Object.assign({}, f));
+    if (ov.flags) Object.assign(card, ov.flags);
+    if (ov.choices) {
+      card.choices = ov.choices.map(c => ({ label: c.label, when: c.when || null, fx: (c.fx || []).map(f => Object.assign({}, f)) }));
+      card.choiceCount = ov.choiceCount || 1;
+      if (ov.choiceRepeat) card.choiceRepeat = true;
+    }
+    if (ov.atk != null) card.atk = ov.atk;
+    if (ov.hp != null) card.hp = ov.hp;
+    if (ov.tags) card.tags = [...new Set([...(card.tags || []), ...ov.tags])];
+    card.overridden = true;
+  }
   if (isToken) { card.token = true; }
   if (idx >= baseLines.length && !isToken) card.generated = true;
   if (type === 'spell') {
@@ -373,10 +392,10 @@ function compileRow(line, idx, isToken, tokenIdx) {
   }
   const an = analyze(card, parsed, rawEff);
   card.analysis = { triggers: an.triggers, target: an.target };
-  card.needsAdjudication = parsed.manual.length > 0 || parsed.fx.some(f => f.trigger === 'choice') || card.kw.includes('choice');
+  card.needsAdjudication = ov ? false : (parsed.manual.length > 0 || parsed.fx.some(f => f.trigger === 'choice') || card.kw.includes('choice'));
   if (card.needsAdjudication) stat.manual++; else stat.auto++;
   cards.push(card);
-  analysisRows.push({ row: isToken ? ('T' + (tokenIdx + 1)) : (idx + 2), id, name, type, race: RACE_CN[race], rarity: RARITY_CN[rarity], atk: card.atk, hp: card.hp, raw: rawEff, triggers: an.triggers.join(' / '), target: an.target, resolution: an.resolution, removal: an.removal, status: isToken ? '召唤物/衍生卡' : (idx >= baseLines.length ? '自动结算（补齐生成）' : (card.needsAdjudication ? '部分自动 / 需裁定' : '自动结算')) });
+  analysisRows.push({ row: isToken ? ('T' + (tokenIdx + 1)) : (idx + 2), id, name, type, race: RACE_CN[race], rarity: RARITY_CN[rarity], atk: card.atk, hp: card.hp, raw: rawEff, triggers: an.triggers.join(' / '), target: an.target, resolution: an.resolution, removal: an.removal, status: isToken ? '召唤物/衍生卡' : (idx >= baseLines.length ? '自动结算（补齐生成）' : (card.needsAdjudication ? '部分自动 / 需裁定' : (card.overridden ? '自动结算（补齐覆盖）' : '自动结算'))) });
 }
 lines.forEach((line, idx) => compileRow(line, idx, false, 0));
 tokenLines.forEach((line, idx) => compileRow(line, idx, true, idx));
@@ -394,6 +413,8 @@ cards.forEach(c => {
 });
 const collect = cards.filter(c => !c.token);
 if (collect.length !== 1760) errs.push(`收集卡应为 1760，实际 ${collect.length}`);
+const stillAdj = collect.filter(c => c.needsAdjudication);
+if (stillAdj.length) errs.push(`仍有 ${stillAdj.length} 张未补齐效果：${stillAdj.slice(0, 12).map(c => c.id + '「' + c.name + '」').join('、')}`);
 const dupNames = {}; collect.forEach(c => { dupNames[c.name] = (dupNames[c.name] || 0) + 1; });
 const dups = Object.keys(dupNames).filter(n => dupNames[n] > 1);
 

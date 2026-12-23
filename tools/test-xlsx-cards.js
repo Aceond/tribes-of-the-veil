@@ -26,10 +26,10 @@ console.log('· 新卡池字段映射与完整性');
 {
   const collect = CARDS.filter(c => !c.token);
   const toks = CARDS.filter(c => c.token);
-  ok(CARDS.length === 1764 && collect.length === 1760 && toks.length === 4, '卡池应为 1760 张收集卡 + 4 张召唤物，实际 ' + CARDS.length + '/' + collect.length + '/' + toks.length);
+  ok(CARDS.length === 1765 && collect.length === 1760 && toks.length === 5, '卡池应为 1760 张收集卡 + 5 张召唤物，实际 ' + CARDS.length + '/' + collect.length + '/' + toks.length);
   ok(collect.filter(c => c.type === 'minion').length === 1088 && collect.filter(c => c.type === 'spell').length === 326 && collect.filter(c => c.type === 'equip').length === 346, '类型数量应为 随从1088/法术326/装备346');
-  ok(new Set(CARDS.map(c => c.id)).size === 1764 && collect[0].id === 'x001' && collect[1759].id === 'x1760', '收集卡 ID 应唯一为 x001~x1760');
-  ok(toks.some(c => c.name === '小骷髅') && toks.some(c => c.name === '绿龙') && toks.some(c => c.name === '食人魔'), '应补齐缺失的召唤物/衍生卡（小骷髅/绿龙/食人魔）');
+  ok(new Set(CARDS.map(c => c.id)).size === 1765 && collect[0].id === 'x001' && collect[1759].id === 'x1760', '收集卡 ID 应唯一为 x001~x1760');
+  ok(toks.some(c => c.name === '小骷髅') && toks.some(c => c.name === '绿龙') && toks.some(c => c.name === '食人魔') && toks.some(c => c.name === '矮人合体坦克'), '应补齐缺失的召唤物/衍生卡（小骷髅/绿龙/食人魔/矮人合体坦克）');
   const races = new Set(collect.map(c => c.race));
   ['human', 'elf', 'dwarf', 'orc', 'undead', 'demon', 'dragon', 'elemental', 'neutral', 'naga', 'troll'].forEach(r => ok(races.has(r), `应存在种族 ${r}`));
   for (const r of ['human', 'elf', 'dwarf', 'orc', 'undead', 'demon', 'dragon', 'elemental', 'neutral', 'naga', 'troll']) {
@@ -39,6 +39,8 @@ console.log('· 新卡池字段映射与完整性');
   }
   ok(collect.filter(c => c.generated).length === 1255, '应生成 1255 张补齐卡（505 → 1760）');
   ok(!collect.some(c => c.token), '召唤物不应混入收集卡池');
+  ok(collect.every(c => !c.needsAdjudication), '1760 张收集卡应全部自动结算（0 张需裁定）');
+  ok(collect.filter(c => c.overridden).length >= 185, '原表需裁定卡应已全部由覆盖表补齐，实际 ' + collect.filter(c => c.overridden).length);
   ok(idx('凤凰', 0).hp === 9 && idx('凤凰', 1).hp === 10, '凤凰两版本血量应为 9 与 10（"10" 也能解析）');
   ok(byName('兽王').atk === 4 && byName('兽王').hp === 9, '兽王 2*2 攻应解析为 4 攻 9 血');
   ok(byName('森林虎').hp === 5 || idx('森林虎', 1).hp === 5, '森林虎 3+2 血应解析为 5 血');
@@ -71,7 +73,7 @@ console.log('· 旧卡池备份与恢复');
   const restored = JSON.parse(fs.readFileSync(path.join(tmp, 'cards.json'), 'utf8'));
   ok(restored.length === 1760 && restored.some(c => c.name === '兽人投矛手') && restored.some(c => c.id === 'orc_m005'), '恢复后的 cards.json 应还原 1760 张旧卡');
   const cur = JSON.parse(fs.readFileSync(path.join(ROOT, 'web', 'data', 'cards.json'), 'utf8'));
-  ok(cur.length === 1764 && cur[0].id === 'x001' && cur.some(c => c.name === '娜迦海卫士') === false, '恢复测试不应改动当前新卡池');
+  ok(cur.length === 1765 && cur[0].id === 'x001' && cur.some(c => c.name === '娜迦海卫士') === false, '恢复测试不应改动当前新卡池');
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
