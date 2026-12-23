@@ -14,7 +14,10 @@
   const SHELLS = ['gate', 'shellHost', 'shellPlay'];
   const PREFIX = 'wowtribes.room.';
 
-  function show(id) { SHELLS.forEach(k => { const el = $('#' + k); if (el) el.hidden = k !== id; }); }
+  function show(id) {
+    if (id === 'gate' && window.FactionTheme) window.FactionTheme.apply('neutral');
+    SHELLS.forEach(k => { const el = $('#' + k); if (el) el.hidden = k !== id; });
+  }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -28,7 +31,10 @@
   function loadCSS(href) {
     const l = document.createElement('link');
     l.rel = 'stylesheet'; l.href = href;
-    document.head.appendChild(l);
+    // 主题样式必须排在页面级样式之后，避免 play.css 覆盖阵营组件样式
+    const theme = document.querySelector('link[href="css/theme.css"]');
+    if (theme && theme.parentNode) theme.parentNode.insertBefore(l, theme);
+    else document.head.appendChild(l);
   }
 
   function roomMeta(rid) {

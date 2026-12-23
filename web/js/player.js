@@ -184,16 +184,16 @@
   </div>
   ${WATCH ? `<div class="dim">你正在观战（${esc((S.you || {}).name || '观战者')}）：不占座位、不能操作、看不到玩家手牌，开局后自动同步进度。</div>` : `<div class="dim">你是 <b>${esc(me.name || '')}</b>，选一个种族：</div>
   <div class="racegrid big">
-    ${races.map(r => `<button class="racebtn ${me.race === r.id ? 'on' : ''}" data-race="${r.id}" style="--rc:${r.color}">${esc(r.name)}</button>`).join('')}
+    ${races.map(r => `<button class="racebtn f-${r.id} ${me.race === r.id ? 'on' : ''}" data-race="${r.id}" style="--rc:${r.color}">${esc(r.name)}</button>`).join('')}
   </div>
   ${me.race ? `<p class="raceDesc">${esc((allRaces.find(r => r.id === me.race) || {}).desc || '')}</p>` : ''}`}
   <h3>座位</h3>
   <div class="seatlist">
     ${S.seats.map(s => {
       const race = allRaces.find(r => r.id === s.race);
-      return `<div class="seatrow ${s.pid === ME ? 'me' : ''}">
+      return `<div class="seatrow f-${s.race || 'neutral'} ${s.pid === ME ? 'me' : ''}">
         <span class="sname">${esc(s.name)}${s.pid === ME ? '（你）' : ''}</span>
-        <span class="prace" style="background:${race ? race.color : '#444'}">${race ? esc(race.name) : '未选族'}</span>
+        <span class="prace f-${s.race || 'neutral'}" style="--rc:${race ? race.color : '#666'}">${race ? esc(race.name) : '未选族'}</span>
         <span class="snet ${s.online ? 'on' : 'off'}">${s.online ? '在线' : '离线'}</span>
       </div>`;
     }).join('')}
@@ -718,7 +718,18 @@
     $('#pLog').innerHTML = G ? G.log.slice(-60).reverse().map(l => `<div class="lline">${l}</div>`).join('') : '';
   }
 
+  function currentFaction() {
+    if (WATCH) return null;
+    if (G && G.players && G.players[ME]) return G.players[ME].race;
+    if (S && S.seats) {
+      const seat = S.seats.find(x => x.pid === ME);
+      if (seat && seat.race) return seat.race;
+    }
+    return null;
+  }
+
   function render() {
+    if (window.FactionTheme) window.FactionTheme.apply(currentFaction());
     renderTop();
     renderLog();
     const m = $('#pMain');

@@ -38,14 +38,14 @@ window.CardView = (function () {
       : '';
     const eq = inst && inst.equips && inst.equips.length
       ? `<div class="eq">${inst.equips.map(e => `<span title="${esc(e.text)}">${esc(e.name)}</span>`).join('')}</div>` : '';
-    return `<div class="card r-${c.rarity} t-${c.type || 'minion'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}">
+    return `<div class="card r-${c.rarity} t-${c.type || 'minion'} f-${c.race || 'neutral'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}" data-faction="${c.race || 'neutral'}">
   <div class="art"><img loading="lazy" src="${Art.url(c)}" onerror="this.onerror=null;this.src=Art.placeholder(window.CARD_BY_ID['${c.id}'])"></div>
   <div class="gem"></div>
   ${isMinion ? `<div class="stats"><span class="atk">${atk}</span><span class="hp ${inst && inst.hp < maxHp ? 'hurt' : ''}">${hp}</span></div>` : ''}
   <div class="cname">${esc(inst ? inst.name : c.name)}</div>
   <div class="ctext">${esc(inst ? inst.text : c.text || '')}${kwBadges}${eq}</div>
   <div class="cmeta">
-    <span class="tag" style="background:${race ? race.color : '#555'}">${race ? race.name : ''}</span>
+    <span class="tag">${race ? race.name : ''}</span>
     <span class="rar">${E.RARITY_CN[c.rarity] || ''}</span>
     ${speedBadge}
     ${stars ? `<span class="stars">${stars}</span>` : ''}

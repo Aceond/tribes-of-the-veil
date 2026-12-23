@@ -182,8 +182,8 @@
       if (REMOTE && ROOM) {
         $('#players').innerHTML = ROOM.seats.map(s => {
           const race = (window.RACES || []).find(r => r.id === s.race);
-          return `<div class="pcard">
-  <div class="phead"><b>${esc(s.name)}</b><span class="prace" style="background:${race ? race.color : '#444'}">${race ? race.name : '未选族'}</span></div>
+          return `<div class="pcard f-${s.race || 'neutral'}">
+  <div class="phead"><b>${esc(s.name)}</b><span class="prace f-${s.race || 'neutral'}" style="--rc:${race ? race.color : '#666'}">${race ? race.name : '未选族'}</span></div>
   <div class="pstats"><span>${s.controller === 'server' ? '🤖 服务端玩家（自动）' : s.controller === 'host' ? '🎮 无设备（主持台代操作）' : (s.online ? '● 在线' : '○ 离线')}</span></div>
 </div>`;
         }).join('') || '<div class="dim">还没有人加入</div>';
@@ -197,8 +197,8 @@
       const seat = REMOTE && ROOM ? ROOM.seats.find(s => s.pid === p.id) : null;
       const net = seat ? `<span class="netdot ${seat.online ? 'on' : 'off'}" title="${seat.online ? '在线' : '离线'}"></span>` : '';
       const ready = G.phase === 'prep' && p.ready ? '<span class="ready">✔ 备战完毕</span>' : '';
-      return `<div class="pcard ${sel.player === p.id ? 'active' : ''} ${p.alive ? '' : 'dead'}" data-pid="${p.id}">
-  <div class="phead"><b>${net}${esc(p.name)}</b><span class="prace" style="background:${race ? race.color : '#444'}">${race ? race.name : '未选族'}</span></div>
+      return `<div class="pcard f-${p.race || 'neutral'} ${sel.player === p.id ? 'active' : ''} ${p.alive ? '' : 'dead'}" data-pid="${p.id}">
+  <div class="phead"><b>${net}${esc(p.name)}</b><span class="prace f-${p.race || 'neutral'}" style="--rc:${race ? race.color : '#666'}">${race ? race.name : '未选族'}</span></div>
   <div class="pstats">
     <span title="金币">🪙 ${p.gold}</span>
     <span title="基地生命">🏰 ${p.hp}</span>
@@ -298,7 +298,7 @@
   <div class="seats">
     ${seats.map(s => `<div class="seatrow">
       <span class="sname">${s.controller === 'server' ? '🤖 ' : s.controller === 'host' ? '🎮 ' : ''}${esc(s.name)}<i class="${s.controller === 'server' ? 'on' : s.online ? 'on' : s.claimed ? 'off' : 'ghost'}">${s.controller === 'server' ? '服务端玩家' : s.online ? '在线' : s.claimed ? '离线' : '无设备'}</i></span>
-      <span class="srace">${races.map(r => `<button class="racebtn sm ${s.race === r.id ? 'on' : ''}" data-seat-race="${s.pid}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}</span>
+      <span class="srace">${races.map(r => `<button class="racebtn sm f-${r.id} ${s.race === r.id ? 'on' : ''}" data-seat-race="${s.pid}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}</span>
       <button class="btn sm danger" data-seat-del="${s.pid}">移除</button>
     </div>`).join('') || '<div class="dim">还没有人加入</div>'}
   </div>
@@ -364,7 +364,7 @@
       <div class="raceslot">
         <div class="slotname">玩家${i + 1}</div>
         <div class="racegrid">
-          ${races.map(r => `<button class="racebtn ${setup.races[i] === r.id ? 'on' : ''}" data-pid="${i}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}
+          ${races.map(r => `<button class="racebtn f-${r.id} ${setup.races[i] === r.id ? 'on' : ''}" data-pid="${i}" data-race="${r.id}" style="--rc:${r.color}">${r.name}</button>`).join('')}
         </div>
       </div>`).join('')}
   </div>
@@ -1040,7 +1040,7 @@
     return `${note}${warns}
       <div class="imp-ok">✓ 编译通过 · 事件组 ID <code>${esc2(g.id)}</code> · ${g.events.length} 个事件 · ${totalOpts} 个选项 · ${g.hiddenCount} 个隐藏奖励</div>
       <div class="imp-card">
-        <h3>${esc2(g.name)} ${g.focus ? `<span class="prace" style="background:${race ? race.color : '#555'}">${esc2(race ? race.name : g.focus)}</span>` : ''}</h3>
+        <h3>${esc2(g.name)} ${g.focus ? `<span class="prace f-${g.focus}" style="--rc:${race ? race.color : '#666'}">${esc2(race ? race.name : g.focus)}</span>` : ''}</h3>
         <p class="imp-sum">${esc2(g.summary)}</p>
         <div class="imp-chain">主线：${esc2(g.chain)}</div>
         ${eventsHTML}
@@ -1435,6 +1435,9 @@
   let MASK = false; // 联机主持台的「遮蔽他方信息」：按当前选中玩家的视角渲染
 
   function render() {
+    // 主持台整体主题跟随当前选中席位的种族；大厅 / 未选族时用中性主题
+    const themeRace = G && G.players && G.players[sel.player] ? G.players[sel.player].race : null;
+    if (window.FactionTheme) window.FactionTheme.apply(themeRace);
     // 联机主持台由服务端直接下发脱敏视图（房主也看不到其他玩家手牌），遮蔽开关只用于离线单机
     let restore = null;
     if (!REMOTE && MASK && G && G.phase !== 'over') {
