@@ -10,6 +10,7 @@ global.window = {
   EVENT_GROUPS: require(path.join(WEB, 'data/groups.json')),
 };
 global.localStorage = { getItem: () => null, setItem: () => { } };
+require('./_test-legacy-pool.js')();   // 旧规则用例：合并旧卡池备份用于按旧卡名验证引擎规则
 require(path.join(WEB, 'js/engine.js'));
 const E = window.Engine;
 // 确定性用例默认关闭 F 战场奇遇随机奖励；专项用例显式传 fReward:true

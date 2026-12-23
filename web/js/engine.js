@@ -24,6 +24,19 @@ window.Engine = (function () {
   const KW_CN = {
     battlecry: '战吼', deathrattle: '亡语', enrage: '激怒', grow: '成长', evo: '进化', synth: '合成',
     tech: '科技', ctrl: '控场', revive: '复活', elem: '元素材料', combo: '组合',
+    defense: '防御', dodge: '闪避', firstStrike: '先手攻击', doubleAttack: '双重攻击', immune: '免疫',
+    reflect: '反弹', pierce: '无视防御', silence: '沉默', nullify: '否决', disarm: '缴械',
+    extraEquip: '额外装备', elemMat: '元素材料', choice: '抉择',
+  };
+  // 新卡池通用衍生标记（天赋/召唤物默认数值）
+  const SUMMON_TOKENS = {
+    '水元素': { atk: 4, hp: 3 }, '火元素': { atk: 2, hp: 1 }, '电元素': { atk: 1, hp: 1 },
+    '民兵': { atk: 1, hp: 2 }, '骷髅兵': { atk: 1, hp: 2 }, '小骷髅': { atk: 1, hp: 1 },
+    '大胡子': { atk: 2, hp: 2 }, '黑龙崽': { atk: 4, hp: 1 }, '绿龙': { atk: 3, hp: 3 },
+    '巨龙': { atk: 5, hp: 5 }, '鼠人': { atk: 2, hp: 2 }, '小蜘蛛': { atk: 2, hp: 3 },
+    '小蛇妖': { atk: 1, hp: 2 }, '小海龟': { atk: 1, hp: 5 }, '树人': { atk: 2, hp: 2 },
+    '食人魔': { atk: 3, hp: 3 }, '三头蛇': { atk: 3, hp: 4 }, '地狱火': { atk: 5, hp: 10 },
+    'token': { atk: 2, hp: 2 },
   };
   // 人族科技阈值与全族加成（每突破一档，已达成档位累计生效）
   const TECH_TIERS = [
@@ -75,6 +88,14 @@ window.Engine = (function () {
       ctrl: card.ctrl || 0,       // 精灵 · 控场：本小回合压制其他战场的敌方随从
       revive: !!card.revive,      // 亡灵 · 复活：首次阵亡时以 1 点生命复活
       revived: false,             // 是否已用掉这次复活（整局一次）
+      // 新卡池通用战斗属性（默认 0/false，不影响旧卡）
+      defense: card.defense || 0, dodge: card.dodge || 0, dodgeP: card.dodgeP || 0,
+      firstStrike: !!card.firstStrike, doubleAttack: !!card.doubleAttack,
+      immuneHits: card.immuneHits || 0, immuneLethal: !!card.immuneLethal, immuneLethalP: card.immuneLethalP || 0,
+      reflect: card.reflect || 0, reflectN: card.reflectN || 0, pierce: !!card.pierce,
+      reviveP: card.reviveP || 0,
+      silenceEnemy: !!card.silenceEnemy, nullifySpell: !!card.nullifySpell, disarmEnemy: !!card.disarmEnemy,
+      extraEquipSlots: card.extraEquipSlots || 0, tags: (card.tags || []).slice(),
     };
   }
   function makeSpell(card) {
@@ -261,14 +282,25 @@ window.Engine = (function () {
     return g;
   }
 
+  // 找不到本族卡时的兜底（新卡池里没有娜迦 / 巨魔等种族，或某族没有普通法术）
+  function cardsOfWithFallback(race, type) {
+    let list = cardsOf(race, type);
+    if (!list.length) list = cardsOf('neutral', type);
+    if (!list.length) list = (window.CARDS || []).filter(c => c.type === type);
+    return list;
+  }
   function setRace(g, pid, race) {
     const p = g.players[pid];
     p.race = race;
-    // 起始牌：3 张本族普通随从 + 1 张本族普通法术
-    const commons = cardsOf(race, 'minion').filter(c => c.rarity === 'common');
+    // 起始牌：3 张本族普通随从 + 1 张本族普通法术（无本族卡时回退到中立 / 全池，保证任何种族可开局）
+    let commons = cardsOf(race, 'minion').filter(c => c.rarity === 'common');
+    if (!commons.length) commons = cardsOfWithFallback(race, 'minion').filter(c => c.rarity === 'common');
+    if (!commons.length) commons = cardsOfWithFallback(race, 'minion');
     shuffle(commons).slice(0, 3).forEach(c => p.minions.push(makeMinion(c)));
-    const sp = cardsOf(race, 'spell').filter(c => c.rarity === 'common');
-    p.spells.push(makeSpell(pick(sp)));
+    let sp = cardsOf(race, 'spell').filter(c => c.rarity === 'common');
+    if (!sp.length) sp = cardsOfWithFallback(race, 'spell').filter(c => c.rarity === 'common');
+    if (!sp.length) sp = cardsOfWithFallback(race, 'spell');
+    if (sp.length) p.spells.push(makeSpell(pick(sp)));
   }
 
   function escText(sTxt) { return String(sTxt == null ? '' : sTxt).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
@@ -485,7 +517,8 @@ window.Engine = (function () {
           // 例外：事件直接给的装备 / 法术（含指定名字的特殊装备，如【沉重铠甲】）当场到手，不延后随机抽；
           // 其余随机卡牌奖励先记在待抽卡账上，进入备战阶段再统一随机抽取；
           // 抽出来的随从即使超过 10 格也不折金币，由玩家自己挑多余的丢弃。
-          const direct = !!f.name || f.pool === 'equip' || f.pool === 'spell';
+          const nameFound = !f.name || (window.CARDS || []).some(x => x.name === f.name);
+          const direct = (!!f.name && nameFound) || f.pool === 'equip' || f.pool === 'spell';
           if (g.phase === 'adventure' && !direct) {
             const n = f.n || 1;
             if (!Array.isArray(p.pendingCards)) p.pendingCards = [];
@@ -497,10 +530,16 @@ window.Engine = (function () {
           }
           for (let i = 0; i < (f.n || 1); i++) {
             let c;
-            if (f.name) c = (window.CARDS || []).find(x => x.name === f.name);
-            else {
-              const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[f.rarity] || f.rarity;
-              c = f.race ? pick((window.CARDS || []).filter(x => x.race === f.race)) : rollCard(g, p, f.pool, rarity);
+            const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[f.rarity] || f.rarity;
+            if (f.name) {
+              c = (window.CARDS || []).find(x => x.name === f.name);
+              // 旧事件点名的卡不在新卡池时：回退为随机同类型 / 任意卡，避免奖励丢失
+              if (!c) c = rollCard(g, p, f.pool || 'any', rarity || null);
+            } else if (f.race) {
+              const pool = (window.CARDS || []).filter(x => x.race === f.race && (!f.pool || x.type === f.pool));
+              c = pool.length ? pick(pool) : rollCard(g, p, f.pool || 'any', rarity || null);
+            } else {
+              c = rollCard(g, p, f.pool, rarity);
             }
             if (!c) continue;
             pushCard(p, c); out.push(`获得「${c.name}」`);
@@ -546,7 +585,15 @@ window.Engine = (function () {
     else if (pool === 'spell') cands = cands.filter(c => c.race === p.race && c.type === 'spell');
     else if (pool === 'equip') cands = cands.filter(c => (c.race === p.race || c.race === 'neutral') && c.type === 'equip');
     else cands = cands.filter(c => c.race === p.race || c.race === 'neutral');
-    if (rarity) cands = cands.filter(c => c.rarity === rarity);
+    // 新卡池里某些种族（娜迦/巨魔）没有卡：按类型回退到中立 / 全池
+    if (!cands.length && pool && pool !== 'any' && pool !== 'neutral') {
+      const tp = pool === 'minion' ? 'minion' : pool === 'spell' ? 'spell' : pool === 'equip' ? 'equip' : null;
+      cands = (window.CARDS || []).filter(c => !tp || c.type === tp);
+    }
+    if (rarity) {
+      const sub = cands.filter(c => c.rarity === rarity);
+      if (sub.length) cands = sub;
+    }
     if (!cands.length) return null;
     const want = rarity || rollRarity(p.pity);
     let pool2 = cands.filter(c => c.rarity === want);
@@ -555,8 +602,14 @@ window.Engine = (function () {
   }
 
   function insertInstance(p, inst, type) {
-    if (type === 'minion') { p.minions.push(inst); applyTechMods(p, inst); }
-    else if (type === 'spell') p.spells.push(inst);
+    if (type === 'minion') {
+      p.minions.push(inst); applyTechMods(p, inst);
+      // 新卡「你的下一张卡牌 +N攻/+N血」：加在本张获得的随从上
+      if (p.nextCardBuff && (p.nextCardBuff.a || p.nextCardBuff.h)) {
+        const b = p.nextCardBuff; p.nextCardBuff = null;
+        addStatMod(inst, { tag: 'perm', atk: b.a || 0, hp: b.h || 0, source: 'nextBuff' });
+      }
+    } else if (type === 'spell') p.spells.push(inst);
     else p.equips.push(inst);
     return inst;
   }
@@ -579,10 +632,15 @@ window.Engine = (function () {
     const draws = [];
     for (const spec of list) {
       let c = null;
-      if (spec.name) c = (window.CARDS || []).find(x => x.name === spec.name);
-      else {
-        const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[spec.rarity] || spec.rarity;
-        c = spec.race ? pick((window.CARDS || []).filter(x => x.race === spec.race)) : rollCard(g, p, spec.pool, rarity);
+      const rarity = ({ c: 'common', r: 'rare', e: 'epic', l: 'legend', m: 'mythic' })[spec.rarity] || spec.rarity;
+      if (spec.name) {
+        c = (window.CARDS || []).find(x => x.name === spec.name);
+        if (!c) c = rollCard(g, p, spec.pool || 'any', rarity || null);
+      } else if (spec.race) {
+        const pool = (window.CARDS || []).filter(x => x.race === spec.race && (!spec.pool || x.type === spec.pool));
+        c = pool.length ? pick(pool) : rollCard(g, p, spec.pool || 'any', rarity || null);
+      } else {
+        c = rollCard(g, p, spec.pool, rarity);
       }
       if (!c) continue;
       const inst = pushCard(p, c);
@@ -847,7 +905,11 @@ window.Engine = (function () {
   }
   function equipSlotsOf(m) {
     let cap = 1 + (m.extraEquipSlots || 0);
-    for (const e of m.equips || []) for (const f of e.fx || []) if (f.op === 'slot') cap += f.n;
+    for (const e of m.equips || []) {
+      for (const f of e.fx || []) if (f.op === 'slot') cap += f.n;
+      const ec = cardDefOf(e.cardId);
+      if (ec && ec.extraEquipSlots) cap += ec.extraEquipSlots;
+    }
     return cap;
   }
   // 装备的临时（本大回合）效果：每大回合开始时判定概率并生效，到下一大回合自动失效
@@ -992,7 +1054,9 @@ window.Engine = (function () {
     const target = Math.max(1, Math.min(g.cfg.minMinions || 10, MINION_CAP));
     const need = target - minionSlotCount(p.minions);
     if (need <= 0) return 0;
-    const commons = cardsOf(p.race, 'minion').filter(c => c.rarity === 'common');
+    let commons = cardsOf(p.race, 'minion').filter(c => c.rarity === 'common');
+    if (!commons.length) commons = cardsOfWithFallback(p.race, 'minion').filter(c => c.rarity === 'common');
+    if (!commons.length) commons = cardsOfWithFallback(p.race, 'minion');
     let added = 0;
     while (minionSlotCount(p.minions) < target && added < 80) {
       const inst = makeMinion(pick(commons));
@@ -1201,49 +1265,102 @@ window.Engine = (function () {
 
   function healBase(p, n) { if (!p.alive) return; p.hp += n; }
 
-  // 单次打击
+  // 卡牌定义查询（新卡池的静态属性都存于 cards.json）
+  function cardDefOf(id) {
+    if (window.CARD_BY_ID && window.CARD_BY_ID[id]) return window.CARD_BY_ID[id];
+    return (window.CARDS || []).find(c => c.id === id) || {};
+  }
+  // 条件判断（新卡池：对手种族 / 基地血量 / 敌方金币 / 敌方史诗）
+  function fxCondMet(g, ctx, m, owner, f) {
+    if (!f || !f.cond) return true;
+    const c = f.cond;
+    const oppUnits = () => (ctx.fieldPlayers || []).filter(x => x !== owner.id).map(t => ctx.units[t]).filter(u => u && u.hp > 0);
+    if (c.startsWith('enemyRace:')) {
+      const r = c.split(':')[1];
+      return oppUnits().some(u => { const cd = cardDefOf(u.cardId); return cd && (cd.race === r || (r === 'dragon' && cd.tribe && cd.tribe.includes('龙族'))); });
+    }
+    if (c === 'enemyRarity:epic') return oppUnits().some(u => ['epic', 'legend', 'mythic'].includes(u.rarity));
+    if (c.startsWith('ownHp>=')) return owner.hp >= +c.split('>=')[1];
+    if (c.startsWith('ownHp<=')) return owner.hp <= +c.split('<=')[1];
+    if (c === 'enemyGold>') return (ctx.fieldPlayers || []).some(t => t !== owner.id && g.players[t].gold > 0);
+    return true;
+  }
+
+  // 单次打击（含新卡池：闪避 / 免疫 / 防御 / 无视防御 / 反弹 / 双重攻击）
   function strike(g, attacker, defender) {
-    const dmg = attacker._atkNow;
-    if (dmg <= 0) return;
-    defender.hp -= dmg;
-    if (defender._enrageNow > 0) { defender._atkNow += defender._enrageNow; }
-    const fp = attacker._owner, tp = defender._owner;
-    noteDamage(g, { fp, fn: attacker.name, tp, tn: defender.name, kind: 'unit', n: dmg });
-    const from = fp != null && g.players[fp] ? `${g.players[fp].name}「${attacker.name}」` : `「${attacker.name}」`;
-    const to = tp != null && g.players[tp] ? `${g.players[tp].name}「${defender.name}」` : `「${defender.name}」`;
-    log(g, `${from} 对 ${to} 造成 ${dmg} 点伤害`);
+    const times = attacker._double ? 2 : 1;
+    for (let t = 0; t < times; t++) {
+      let dmg = attacker._atkNow;
+      if (dmg <= 0) continue;
+      const fp = attacker._owner, tp = defender._owner;
+      const from = fp != null && g.players[fp] ? `${g.players[fp].name}「${attacker.name}」` : `「${attacker.name}」`;
+      const to = tp != null && g.players[tp] ? `${g.players[tp].name}「${defender.name}」` : `「${defender.name}」`;
+      // 闪避：次数型优先，其次概率型
+      if (defender._dodgeLeft > 0) {
+        defender._dodgeLeft--;
+        log(g, `${from} 的攻击被 ${to} 闪避了（剩余闪避 ${defender._dodgeLeft} 次）`);
+        continue;
+      }
+      if (defender._dodgeP > 0 && R() < defender._dodgeP) {
+        log(g, `${from} 的攻击被 ${to} ${Math.round(defender._dodgeP * 100)}% 概率闪避`);
+        continue;
+      }
+      // 免疫整次伤害
+      if (defender._immuneHits > 0) {
+        defender._immuneHits--;
+        log(g, `${to} 免疫了这次伤害（免疫剩余 ${defender._immuneHits} 次）`);
+        continue;
+      }
+      // 防御减伤（无视防御则跳过）
+      if (defender._defense > 0 && !attacker._pierce) {
+        const before = dmg;
+        dmg = Math.max(0, dmg - defender._defense);
+        log(g, `${to} 的防御 ${defender._defense} 减免了 ${before - dmg} 点伤害`);
+        if (dmg <= 0) continue;
+      }
+      // 免疫第一次致死伤害（static / 概率）
+      if (defender.hp - dmg <= 0 && defender._immuneLethal) {
+        defender._immuneLethal = false;
+        dmg = Math.max(0, defender.hp - 1);
+        log(g, `${to} 免疫了致命伤害，保留 1 点生命`);
+        if (dmg <= 0) continue;
+      } else if (defender.hp - dmg <= 0 && defender._immuneLethalP > 0 && R() < defender._immuneLethalP) {
+        dmg = Math.max(0, defender.hp - 1);
+        log(g, `${to} ${Math.round(defender._immuneLethalP * 100)}% 概率免疫致命伤害，保留 1 点生命`);
+        if (dmg <= 0) continue;
+      }
+      defender.hp -= dmg;
+      if (defender._enrageNow > 0) { defender._atkNow += defender._enrageNow; }
+      noteDamage(g, { fp, fn: attacker.name, tp, tn: defender.name, kind: 'unit', n: dmg });
+      log(g, `${from} 对 ${to} 造成 ${dmg} 点伤害`);
+      // 反弹（按实际伤害的百分比 / 固定点数，对攻击方随从）
+      let rf = 0;
+      if (defender._reflect > 0) rf += Math.floor(dmg * defender._reflect);
+      if (defender._reflectN > 0) rf += defender._reflectN;
+      if (rf > 0 && attacker.hp > 0) {
+        attacker.hp -= rf;
+        noteDamage(g, { fp: tp, fn: defender.name + '（反弹）', tp: fp, tn: attacker.name, kind: 'unit', n: rf });
+        log(g, `${to} 反弹 ${rf} 点伤害给 ${from}`);
+      }
+    }
   }
 
   function checkDeath(g, m, owner, ctx) {
     if (m.hp > 0) return false;
-    // 亡灵 · 复活：首次阵亡时以 1 点生命站起来（每名随从整局一次，不触发亡语）
-    if (m.revive && !m.revived) {
+    // 复活：首次阵亡时以 1 点生命站起来（每名随从整局一次，不触发亡语）
+    const canRevive = (m.revive && !m.revived) || (m._reviveP > 0 && !m.revived && R() < m._reviveP);
+    if (canRevive && !m._silenced) {
       m.revived = true; m.hp = 1;
       log(g, `复活：「${m.name}」倒下了又站起来（1 点生命）`);
       return false;
     }
-    // 亡语
-    for (const f of m.fx) {
-      if (f.trigger !== 'deathrattle') continue;
-      if (f.op === 'siege') {
-        // owner 是玩家对象，这里要按 player id 排除自己，否则亡语灼烧会误伤己方基地
-        const others = ctx.fieldPlayers.filter(x => x !== owner.id);
-        others.forEach(tid => {
-          const note = [];
-          damageBase(g, g.players[tid], f.n, owner, note, 0, `${m.name}（亡语）`);
-        });
-      } else if (f.op === 'heal') healBase(owner, f.n);
-      else if (f.op === 'gold') owner.gold += f.n;
-      else if (f.op === 'dmg') {
-        const others = ctx.fieldPlayers.filter(x => x !== owner.id);
-        others.forEach(tid => {
-          const om = ctx.units[tid];
-          if (om && om.hp > 0) {
-            om.hp -= f.n;
-            noteDamage(g, { fp: owner.id, fn: `${m.name}（亡语）`, tp: tid, tn: om.name, kind: 'unit', n: f.n });
-            log(g, `${owner.name}「${m.name}」亡语 对 ${g.players[tid].name}「${om.name}」造成 ${f.n} 点伤害`);
-          }
-        });
+    // 亡语（被沉默则跳过）
+    if (!m._silenced) {
+      for (const f of m.fx) {
+        if (f.trigger !== 'deathrattle') continue;
+        if (f.p != null && f.p < 1 && R() >= f.p) { log(g, `「${m.name}」亡语 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+        if (!fxCondMet(g, ctx, m, owner, f)) continue;
+        applyUnitFx(g, m, owner, f, ctx, true);
       }
     }
     log(g, `「${m.name}」阵亡`);
@@ -1260,46 +1377,280 @@ window.Engine = (function () {
     if (ctrl) m._atkNow = Math.max(0, m._atkNow - ctrl);
     if (m._atkNow < 0) m._atkNow = 0;
     // 决胜期：到指定大回合后，所有随从攻击力每回合递增。
-    // 加在「战斗攻击力」上（而不是只加基地伤害），否则在「必须击杀才算胜」的规则下
-    // 残局双方都打不死对方，决胜期等于没生效。
     if (g.duel.round >= g.cfg.suddenFrom) {
       m._atkNow += (g.duel.round - g.cfg.suddenFrom + 1) * g.cfg.suddenStep;
     }
   }
 
+  // 战斗准备：合并随从自身与装备提供的新卡池属性；先判定「沉默敌方效果」「敌方法术失效」
+  function armFieldUnits(g, ctx) {
+    Object.values(ctx.units).forEach(m => { if (m) { m._silenced = false; m._token = false; m._reviveP = 0; } });
+    // 1) 沉默：敌方随从卡牌效果无效
+    Object.keys(ctx.units).forEach(k => {
+      const m = ctx.units[k]; if (!m) return;
+      const pid = +k;
+      let sil = !!cardDefOf(m.cardId).silenceEnemy;
+      for (const e of m.equips || []) if (cardDefOf(e.cardId).silenceEnemy) sil = true;
+      if (sil) ctx.fieldPlayers.filter(x => x !== pid).forEach(t => { if (ctx.units[t]) ctx.units[t]._silenced = true; });
+      let dis = !!cardDefOf(m.cardId).disarmEnemy;
+      for (const e of m.equips || []) if (cardDefOf(e.cardId).disarmEnemy) dis = true;
+      if (dis) { ctx.disarmEnemy = true; }
+    });
+    // 2) 法术封锁：敌方法术效果无效（战斗开始时生效）
+    ctx.spellBlock = new Set();
+    Object.keys(ctx.units).forEach(k => {
+      const m = ctx.units[k]; if (!m) return;
+      const pid = +k;
+      let nsp = !!cardDefOf(m.cardId).nullifySpell, allsp = !!cardDefOf(m.cardId).nullifyAllSpell;
+      for (const e of m.equips || []) { const ec = cardDefOf(e.cardId); nsp = nsp || !!ec.nullifySpell; allsp = allsp || !!ec.nullifyAllSpell; }
+      if (allsp) ctx.fieldPlayers.forEach(t => ctx.spellBlock.add(t));
+      if (nsp) ctx.fieldPlayers.filter(t => t !== pid).forEach(t => ctx.spellBlock.add(t));
+    });
+    // 3) 运行时标记
+    Object.values(ctx.units).forEach(m => { if (m) armUnit(g, m, ctx); });
+  }
+  function armUnit(g, m, ctx) {
+    const cd = cardDefOf(m.cardId);
+    const flags = {
+      defense: m.defense || 0, dodge: m.dodge || 0, dodgeP: m.dodgeP || 0,
+      firstStrike: !!m.firstStrike, doubleAttack: !!m.doubleAttack,
+      immuneHits: m.immuneHits || 0, immuneLethal: !!m.immuneLethal, immuneLethalP: m.immuneLethalP || 0,
+      reflect: m.reflect || 0, reflectN: m.reflectN || 0, pierce: !!m.pierce, reviveP: m.reviveP || 0,
+    };
+    if (!cd.silenceEnemy) { /* 无特别 */ }
+    for (const e of m.equips || []) {
+      if (ctx.disarmEnemy) continue; // 敌方装备效果失效（简化：不叠加敌方装备的额外关键字）
+      const ec = cardDefOf(e.cardId);
+      flags.defense += (ec.defense || 0);
+      for (const f of e.fx || []) if (f.op === 'defense') flags.defense += (f.n || 0);
+      flags.dodge += ec.dodge || 0; flags.dodgeP = Math.max(flags.dodgeP, ec.dodgeP || 0);
+      if (ec.firstStrike) flags.firstStrike = true; if (ec.doubleAttack) flags.doubleAttack = true;
+      flags.immuneHits += ec.immuneHits || 0; if (ec.immuneLethal) flags.immuneLethal = true; if (ec.immuneLethalP) flags.immuneLethalP = Math.max(flags.immuneLethalP, ec.immuneLethalP);
+      flags.reflect = Math.max(flags.reflect, ec.reflect || 0); flags.reflectN = Math.max(flags.reflectN, ec.reflectN || 0);
+      if (ec.pierce) flags.pierce = true;
+      if (ec.revive) m.revive = true;
+      if (ec.reviveP) flags.reviveP = Math.max(flags.reviveP, ec.reviveP);
+    }
+    if (m._silenced) {
+      flags.defense = 0; flags.dodge = 0; flags.dodgeP = 0; flags.firstStrike = false; flags.doubleAttack = false;
+      flags.immuneHits = 0; flags.immuneLethal = false; flags.immuneLethalP = 0; flags.reflect = 0; flags.reflectN = 0; flags.pierce = false;
+    }
+    m._defense = flags.defense || 0; m._dodgeLeft = flags.dodge || 0; m._dodgeP = flags.dodgeP || 0;
+    m._firstStrike = !!flags.firstStrike; m._double = !!flags.doubleAttack;
+    m._immuneHits = flags.immuneHits || 0; m._immuneLethal = !!flags.immuneLethal; m._immuneLethalP = flags.immuneLethalP || 0;
+    m._reflect = flags.reflect || 0; m._reflectN = flags.reflectN || 0; m._pierce = !!flags.pierce;
+    if (flags.reviveP) m._reviveP = Math.max(m._reviveP || 0, flags.reviveP);
+  }
+
   function runBattlecry(g, m, owner, ctx) {
+    if (m._silenced) return;
     for (const f of m.fx) {
       if (f.trigger !== 'battlecry') continue;
+      if (f.p != null && f.p < 1 && R() >= f.p) { log(g, `「${m.name}」战吼 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+      if (!fxCondMet(g, ctx, m, owner, f)) continue;
       applyUnitFx(g, m, owner, f, ctx);
+    }
+    // 装备附带的战斗前触发效果（金币/回血/召唤/偷取等非数值型 aura）
+    for (const e of m.equips || []) {
+      for (const f of e.fx || []) {
+        if (f.trigger !== 'aura') continue;
+        if (['atk', 'hp', 'decay', 'slot', 'defense'].includes(f.op)) continue;
+        if (f.p != null && f.p < 1 && R() >= f.p) continue;
+        applyUnitFx(g, m, owner, f, ctx, true);
+      }
     }
   }
 
-  function applyUnitFx(g, m, owner, f, ctx) {
-    if (f.op === 'dmg') {
-      ctx.fieldPlayers.filter(x => x !== owner.id).forEach(tid => {
-        const om = ctx.units[tid];
-        if (om && om.hp > 0) {
+  function summonToken(g, owner, tokenName, ctx, tokenDef) {
+    let def = tokenDef || SUMMON_TOKENS[tokenName];
+    const cd = (window.CARDS || []).find(x => x.name === tokenName && x.type === 'minion');
+    if (cd && !tokenDef) def = { atk: cd.atk, hp: cd.hp, defense: cd.defense || 0 };
+    if (!def) def = SUMMON_TOKENS['token'];
+    const tmp = {
+      name: tokenName || '召唤物', cardId: (cd && cd.id) || '__token__', rarity: (cd && cd.rarity) || 'common',
+      _atkNow: def.atk || 0, hp: def.hp || 1, _owner: owner.id, _token: true,
+      _defense: def.defense || 0, _dodgeLeft: 0, _dodgeP: 0, _immuneHits: 0, _immuneLethal: false, _immuneLethalP: 0,
+      _reflect: 0, _reflectN: 0, _pierce: true, _enrageNow: 0, _firstStrike: true, _double: false,
+    };
+    log(g, `${owner.name} 召唤「${tmp.name}」率先发起攻击`);
+    /* global noteDamage */
+    (ctx.fieldPlayers || []).filter(x => x !== owner.id).forEach(tid => {
+      const om = ctx.units[tid];
+      if (om && om.hp > 0) strike(g, tmp, om);
+    });
+  }
+
+  function drawByKind(g, owner, n, kind) {
+    const poolMap = { '随从': 'minion', '法术': 'spell', '装备': 'equip' };
+    const pool = poolMap[kind] || null;
+    for (let i = 0; i < n; i++) {
+      const c = rollCard(g, owner, pool || 'any', null);
+      if (c) {
+        const inst = insertInstance(owner, makeInstance(c), c.type);
+        log(g, `${owner.name} 抽取「${c.name}」（${RARITY_CN[c.rarity]}${TYPE_CN[c.type]}）`, owner.id);
+      }
+    }
+  }
+  function stripOpponentEquips(g, owner, ctx) {
+    (ctx.fieldPlayers || []).filter(x => x !== owner.id).forEach(tid => {
+      const om = ctx.units[tid]; if (!om) return;
+      const op = g.players[tid];
+      for (const e of (om.equips || []).slice()) {
+        om.mods = (om.mods || []).filter(md => md.source !== e.uid && !String(md.id || '').startsWith('eq:') && !String(md.id || '').startsWith('eqr:') && !String(md.id || '').startsWith('eqn:'));
+      }
+      if (om.equips && om.equips.length) {
+        log(g, `${owner.name} 弃置了 ${op.name}「${om.name}」的装备：${om.equips.map(e => '「' + e.name + '」').join('、')}`);
+        om.equips = [];
+      }
+    });
+  }
+  function grantToOwnUnit(g, owner, ctx, op, n, dur) {
+    const t = ctx.units[owner.id];
+    if (!t) return;
+    if (op === 'grantDefense') { t._defense = (t._defense || 0) + n; if (dur === 'perm') t.defense = (t.defense || 0) + n; log(g, `「${t.name}」获得 ${n} 点防御（${dur === 'perm' ? '永久' : '本场'}）`); }
+    else if (op === 'grantDodge') { t._dodgeLeft = (t._dodgeLeft || 0) + n; log(g, `「${t.name}」获得闪避 ${n} 次`); }
+    else if (op === 'grantDodgeP') { t._dodgeP = Math.max(t._dodgeP || 0, n); log(g, `「${t.name}」获得 ${Math.round(n * 100)}% 闪避`); }
+    else if (op === 'grantFirstStrike') { t._firstStrike = true; log(g, `「${t.name}」获得先手攻击`); }
+    else if (op === 'grantDoubleAttack') { t._double = true; log(g, `「${t.name}」获得双重攻击`); }
+    else if (op === 'grantImmune') { t._immuneHits = (t._immuneHits || 0) + n; log(g, `「${t.name}」免疫下一次伤害`); }
+    else if (op === 'grantImmuneLethal') { t._immuneLethal = true; log(g, `「${t.name}」免疫下一次致死伤害`); }
+    else if (op === 'grantReflect') { t._reflect = Math.max(t._reflect || 0, n); log(g, `「${t.name}」获得 ${Math.round(n * 100)}% 反伤`); }
+    else if (op === 'grantReflectN') { t._reflectN = (t._reflectN || 0) + n; log(g, `「${t.name}」获得反弹 ${n} 点伤害`); }
+    else if (op === 'grantPierce') { t._pierce = true; log(g, `「${t.name}」获得无视防御`); }
+  }
+
+  // 执行一条效果（战吼 / 亡语 / 结束触发 / 法术通用）
+  // asSpell=true 时：己方随从 = ctx.units[owner.id]，目标随从为战场上的双方单位（由 op 决定）
+  function applyUnitFx(g, m, owner, f, ctx, fromDeath) {
+    if (f.cond && !fxCondMet(g, ctx, m, owner, f)) return;
+    const opps = (ctx.fieldPlayers || []).filter(x => x !== owner.id);
+    const oppUnits = () => opps.map(t => ({ tid: t, om: ctx.units[t] })).filter(o => o.om && o.om.hp > 0);
+    const label = fromDeath ? '亡语' : '效果';
+    const fxName = fromDeath ? m.name + '（亡语）' : m.name;
+    switch (f.op) {
+      case 'dmg': {
+        oppUnits().forEach(({ tid, om }) => {
           om.hp -= f.n;
-          noteDamage(g, { fp: owner.id, fn: m.name, tp: tid, tn: om.name, kind: 'unit', n: f.n });
-          log(g, `${owner.name}「${m.name}」战吼 对 ${g.players[tid].name}「${om.name}」造成 ${f.n} 点伤害`);
+          noteDamage(g, { fp: owner.id, fn: fxName, tp: tid, tn: om.name, kind: 'unit', n: f.n });
+          log(g, `${owner.name}「${m.name}」${label} 对 ${g.players[tid].name}「${om.name}」造成 ${f.n} 点伤害`);
+        });
+        return;
+      }
+      case 'siege':
+        opps.forEach(tid => damageBase(g, g.players[tid], f.n, owner, [], 0, fxName));
+        return;
+      case 'heal': healBase(owner, f.n); log(g, `「${m.name}」使己方基地 +${f.n}`); return;
+      case 'enemyHeal': opps.forEach(tid => { healBase(g.players[tid], f.n); }); log(g, `「${m.name}」使敌方基地回复 ${f.n} 点生命`); return;
+      case 'gold': owner.gold += f.n; log(g, `${owner.name}「${m.name}」获得 ${f.n} 金币`); return;
+      case 'bothGold': (ctx.fieldPlayers || []).forEach(tid => { if (g.players[tid].alive) g.players[tid].gold += f.n; }); return;
+      case 'enemyGold': opps.forEach(tid => { g.players[tid].gold += f.n; }); return;
+      case 'stealGold': opps.forEach(tid => { const tp = g.players[tid]; const take = Math.min(tp.gold, f.n); tp.gold -= take; owner.gold += take; log(g, `${owner.name} 偷取 ${tp.name} ${take} 金币`); }); return;
+      case 'stealBase': opps.forEach(tid => { const tp = g.players[tid]; if (!tp.alive) return; const take = Math.min(tp.hp, f.n); tp.hp -= take; healBase(owner, take); log(g, `${owner.name} 偷取 ${tp.name} 基地 ${take} 点生命`); }); return;
+      case 'damageSelfBase': damageBase(g, owner, f.n, null, [], 0, m.name); return;
+      case 'healByAtk': { const n = m._atkNow != null ? m._atkNow : (m.atk || 0); if (n > 0) { healBase(owner, n); log(g, `「${m.name}」为己方基地回复 ${n} 点生命`); } return; }
+      case 'tech': {
+        if (f.n >= 0) addTech(g, owner, f.n);
+        else { owner.tech = Math.max(0, (owner.tech || 0) + f.n); log(g, `${owner.name} 科技 ${f.n}`); }
+        return;
+      }
+      case 'draw': drawByKind(g, owner, f.n || 1, f.kind); return;
+      case 'nextBuff': owner.nextCardBuff = { a: (owner.nextCardBuff?.a || 0) + (f.a || 0), h: (owner.nextCardBuff?.h || 0) + (f.h || 0) }; log(g, `${owner.name} 下一张随从卡获得 ${f.a >= 0 ? '+' : ''}${f.a || 0}/${f.h >= 0 ? '+' : ''}${f.h || 0}（备战待抽的下一张随从）`); return;
+      case 'nextLifesteal': owner.nextLifesteal = true; return;
+      case 'weak':
+        oppUnits().forEach(({ om }) => {
+          if (f.dur === 'perm') { addStatMod(om, { tag: 'perm', atk: -f.n, hp: 0, source: 'weak' }); }
+          else if (f.dur === 'round' || f.dur === 'next') { addStatMod(om, { tag: f.dur === 'next' ? 'round' : 'round', atk: -f.n, hp: 0, source: 'weak' }); }
+          else { om._atkNow = Math.max(0, (om._atkNow || om.atk) - f.n); }
+        });
+        log(g, `「${m.name}」使敌方随从攻击力 -${f.n}${f.dur === 'perm' ? '（永久）' : ''}`);
+        return;
+      case 'enemyHp':
+        oppUnits().forEach(({ tid, om }) => {
+          const n = Math.min(om.hp, f.n);
+          om.hp -= n;
+          noteDamage(g, { fp: owner.id, fn: fxName, tp: tid, tn: om.name, kind: 'unit', n });
+          log(g, `${owner.name}「${m.name}」使 ${g.players[tid].name}「${om.name}」生命 -${n}`);
+        });
+        return;
+      case 'freeze': oppUnits().forEach(({ om }) => { om._atkNow = 0; }); log(g, `「${m.name}」冻结了敌方随从（本场无法攻击）`); return;
+      case 'nullify':
+        opps.forEach(tid => { const ep = g.players[tid]; const pk = g.duel && g.duel.picks && g.duel.picks[ctx.field.id] ? g.duel.picks[ctx.field.id][tid] : null; if (pk && pk.spell) { pk.spell = null; delete pk.spellMode; log(g, `「${m.name}」无效化了 ${ep.name} 的法术`); } });
+        return;
+      case 'execute': {
+        const p = f.p == null ? 1 : f.p;
+        oppUnits().forEach(({ tid, om }) => {
+          if (R() < p) {
+            const n = om.hp;
+            om.hp = 0;
+            noteDamage(g, { fp: owner.id, fn: m.name + '（秒杀）', tp: tid, tn: om.name, kind: 'unit', n });
+            log(g, `${owner.name}「${m.name}」${Math.round(p * 100)}% 概率秒杀了 ${g.players[tid].name}「${om.name}」`);
+          }
+        });
+        return;
+      }
+      case 'summon': summonToken(g, owner, f.token || 'token', ctx, f.atk ? { atk: f.atk, hp: f.hp || f.atk } : null); return;
+      case 'stripEquip': stripOpponentEquips(g, owner, ctx); return;
+      case 'discardEnemySpell':
+        opps.forEach(tid => { const tp = g.players[tid]; if (tp.spells && tp.spells.length) { const i = Math.floor(R() * tp.spells.length); const [sp] = tp.spells.splice(i, 1); log(g, `${tp.name} 丢弃了法术「${sp.name}」`); } });
+        return;
+      case 'clearField':
+        Object.values(ctx.units).forEach(u => { if (u) { u._silenced = true; } });
+        log(g, `「${m.name}」使本场双方随从效果无效`);
+        return;
+      case 'grantDefense': case 'grantDodge': case 'grantDodgeP': case 'grantFirstStrike': case 'grantDoubleAttack': case 'grantImmune': case 'grantImmuneLethal': case 'grantReflect': case 'grantReflectN': case 'grantPierce':
+        grantToOwnUnit(g, owner, ctx, f.op, f.n || 1, f.dur); return;
+      case 'atk': case 'hp': {
+        const dur = f.dur || 'battle';
+        const atk = f.op === 'atk' ? f.n : 0, hp = f.op === 'hp' ? f.n : 0;
+        // 法术只作用于己方出战随从；随从战吼/亡语作用于自身
+        const target = ctx._spellMode ? ctx.units[owner.id] : m;
+        if (!target) return;
+        if (dur === 'next') {
+          scheduleNextMod(target, { atk, hp, source: m.uid }, (g.duel ? g.duel.round : 1) + 1);
+          log(g, `「${target.name}」的下一回合效果已挂起`);
+        } else if (dur === 'round' || dur === 'perm') {
+          addStatMod(target, { tag: dur, atk, hp, source: m.uid });
+          if (atk && target._atkNow !== undefined) target._atkNow = Math.max(0, target._atkNow + atk);
+        } else {
+          if (atk && target._atkNow !== undefined) target._atkNow = Math.max(0, target._atkNow + atk);
+          else if (atk) target.atk = Math.max(0, target.atk + atk);
+          if (hp) target.hp = Math.max(1, target.hp + hp);
         }
-      });
-    } else if (f.op === 'siege') {
-      ctx.fieldPlayers.filter(x => x !== owner.id).forEach(tid => damageBase(g, g.players[tid], f.n, owner, [], 0, m.name));
-    } else if (f.op === 'heal') { healBase(owner, f.n); log(g, `「${m.name}」为基地 +${f.n}`); }
-    else if (f.op === 'gold') { owner.gold += f.n; }
-    else if (f.op === 'atk' || f.op === 'hp') {
-      const dur = f.dur || 'battle';
-      const atk = f.op === 'atk' ? f.n : 0, hp = f.op === 'hp' ? f.n : 0;
-      if (dur === 'next') {
-        scheduleNextMod(m, { atk, hp, source: m.uid }, (g.duel ? g.duel.round : 1) + 1);
-        log(g, `「${m.name}」的下一回合效果已挂起`);
-      } else if (dur === 'round' || dur === 'perm') {
-        addStatMod(m, { tag: dur, atk, hp, source: m.uid });
-        if (atk && m._atkNow !== undefined) m._atkNow = Math.max(0, m._atkNow + atk);
-      } else {
-        if (atk) m._atkNow = Math.max(0, m._atkNow + atk);
-        if (hp) m.hp = Math.max(1, m.hp + hp);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  // 战斗结束触发：获胜者触发 onWin；其他人触发 onLose（平局时代替触发 onLose/onDraw）；所有人触发 onEnd
+  function runFieldEndTriggers(g, ctx, winner) {
+    for (const pid of ctx.fieldPlayers) {
+      const m = ctx.units[pid];
+      if (!m) continue;
+      const owner = g.players[pid];
+      if (!owner || !owner.alive) continue;
+      const trigs = ['onEnd'];
+      if (winner === pid) trigs.push('onWin');
+      else if (winner === null) { trigs.push('onLose'); trigs.push('onDraw'); }
+      else trigs.push('onLose');
+      if (!m._silenced) {
+        for (const trig of trigs) {
+          for (const f of m.fx) {
+            if (f.trigger !== trig) continue;
+            if (f.p != null && f.p < 1 && R() >= f.p) { log(g, `「${m.name}」${trig === 'onWin' ? '获胜' : trig === 'onEnd' ? '战后' : '战败'}效果 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+            if (!fxCondMet(g, ctx, m, owner, f)) continue;
+            applyUnitFx(g, m, owner, f, ctx);
+          }
+        }
+      }
+      // 装备的战后 / 获胜触发
+      for (const e of m.equips || []) {
+        for (const f of e.fx || []) {
+          if (!trigs.includes(f.trigger)) continue;
+          if (['atk', 'hp', 'decay', 'slot', 'defense'].includes(f.op)) continue;
+          applyUnitFx(g, m, owner, f, ctx, true);
+        }
       }
     }
   }
@@ -1402,7 +1753,7 @@ window.Engine = (function () {
           // 同时否决每个对手一个生效中的永久法术（被否决后需要重新释放）
           enemies.forEach(tid => { const ep = g.players[tid]; if ((ep.activeSpells || []).length) dispelActiveSpell(g, ep); });
           break;
-        default: if (mine) applyUnitFx(g, mine, owner, f, ctx);
+        default: applyUnitFx(g, mine || { name: sp.name, cardId: sp.cardId, uid: sp.uid, atk: 0, _atkNow: 0 }, owner, f, ctx);
       }
     }
     if (permTargets.length && fxList.some(f => f.dur === 'perm')) {
@@ -1483,6 +1834,8 @@ window.Engine = (function () {
           m._owner = pid;
         }
       }
+      // 新卡池：合并随从 / 装备属性，判定沉默与法术封锁
+      armFieldUnits(g, ctx);
       // 法术：同战场按速度从低到高依次结算。同速双方一起结算，
       // 所以「无效化」这类先手牌必须速度更低，才真的抢在对手前面。
       const casters = ctx.fieldPlayers.map(pid => {
@@ -1498,8 +1851,15 @@ window.Engine = (function () {
           const p = g.players[c.pid];
           // 同速对手可能已把这张牌无效化掉（nullify 会把 picks 里的 spell 清空）
           if (((d.picks[f.id] || {})[c.pid] || {}).spell !== c.sp.uid) continue;
+          if (ctx.spellBlock && ctx.spellBlock.has(c.pid)) {
+            log(g, `${p.name} 的法术「${c.sp.name}」被敌方效果无效`);
+            c.sp.cdRound = d.round;
+            continue;
+          }
           log(g, `${p.name} 施放「${c.sp.name}」${c.sp.modes && c.sp.modes.length > 1 ? `（抉择 ${c.mode + 1}）` : ''}（速度 ${c.sp.speed}）`);
+          ctx._spellMode = true;
           runSpell(g, c.sp, p, ctx, c.mode);
+          ctx._spellMode = false;
           c.sp.cdRound = d.round;   // 不消耗：本大回合锁定，下个大回合刷新
         }
         i = j;
@@ -1523,9 +1883,23 @@ window.Engine = (function () {
             rounds++;
             const snap = cur.slice();
             const hpBefore = snap.map(pid => ctx.units[pid].hp);
-            for (const aPid of snap) for (const bPid of snap) {
-              if (aPid === bPid) continue;
-              strike(g, ctx.units[aPid], ctx.units[bPid]);
+            const firsts = snap.filter(p => ctx.units[p]._firstStrike);
+            if (firsts.length) {
+              // 有先手攻击：先手方先打；被先手击杀的随从本轮不再出手
+              for (const aPid of firsts) for (const bPid of snap) {
+                if (aPid === bPid || ctx.units[bPid].hp <= 0) continue;
+                strike(g, ctx.units[aPid], ctx.units[bPid]);
+              }
+              const rest = snap.filter(p => !ctx.units[p]._firstStrike && ctx.units[p].hp > 0);
+              for (const aPid of rest) for (const bPid of snap) {
+                if (aPid === bPid || ctx.units[bPid].hp <= 0) continue;
+                strike(g, ctx.units[aPid], ctx.units[bPid]);
+              }
+            } else {
+              for (const aPid of snap) for (const bPid of snap) {
+                if (aPid === bPid) continue;
+                strike(g, ctx.units[aPid], ctx.units[bPid]);
+              }
             }
             // 统一判死亡：循环到没有新的阵亡为止（亡语伤害可能继续击倒本轮已出手过的随从；复活只触发一次）
             let again = true;
@@ -1546,11 +1920,19 @@ window.Engine = (function () {
           }
           if (rounds > 1) log(g, `战场 ${f.id}：混战共进行 ${rounds} 轮，打到${cur.length ? '只剩 ' + g.players[cur[0]].name + ' 存活' : '全员阵亡'}`);
         } else {
-          // 两人对打：同时出手，双方都打完后统一判定死亡
+          // 两人对打：同时出手（先手攻击：先手方先打，击杀后对方无法还手）
           const [p1, p2] = alive;
           const A = ctx.units[p1], B = ctx.units[p2];
-          strike(g, A, B);
-          strike(g, B, A);
+          if (A._firstStrike && !B._firstStrike) {
+            strike(g, A, B);
+            if (B.hp > 0) strike(g, B, A);
+          } else if (B._firstStrike && !A._firstStrike) {
+            strike(g, B, A);
+            if (A.hp > 0) strike(g, A, B);
+          } else {
+            strike(g, A, B);
+            strike(g, B, A);
+          }
           checkDeath(g, A, g.players[p1], ctx);
           checkDeath(g, B, g.players[p2], ctx);
         }
@@ -1573,7 +1955,7 @@ window.Engine = (function () {
       if (winner !== null) {
         const wm = ctx.units[winner];
         const wp = g.players[winner];
-        const dmg = wm._atkNow;
+        const dmg = wm._double ? wm._atkNow * 2 : wm._atkNow;
         // 决胜期加成已在 prepareUnit 里加到随从攻击力上，这里不再重复
         const targets = ctx.fieldPlayers.filter(pid => pid !== winner);
         // res.hits 记录每个对手基地实际受到的伤害（混战胜者会同时打其余所有人）；
@@ -1601,6 +1983,8 @@ window.Engine = (function () {
           log(g, `战场 ${f.id}：平局，无人攻击基地`);
         }
       }
+      // 战斗结束触发（获胜 / 战败 / 平局 / 战后效果）
+      runFieldEndTriggers(g, ctx, winner);
       // 冷却
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];

@@ -131,7 +131,9 @@ console.log('· 编译报错与边界校验');
   ok(!bad12.ok && bad12.errors.some(e => /进化目标「不存在的卡」不存在/.test(e)), '进化目标不存在应报错');
   const bad12b = CardDSL.compile(`卡牌: 进化成法术\n类型: 随从\n种族: orc\n稀有度: common\n攻击: 1\n生命: 1\n效果: evo2:${window.CARDS.find(c => c.type === 'spell').name}\n`, { cards: window.CARDS });
   ok(!bad12b.ok && bad12b.errors.some(e => /进化目标.*必须是随从/.test(e)), '进化目标必须是随从');
-  const bad12c = CardDSL.compile('卡牌: 合成类型冲突\n类型: 随从\n种族: orc\n稀有度: common\n攻击: 1\n生命: 1\n效果: syn:战歌图腾:4:血吼大酋长\n', { cards: window.CARDS });
+  // 新卡池没有旧合成类型：用一张合成样本卡模拟「已有同类型合成卡」的冲突校验
+  const synthSample = { id: 'test_syn', name: '旧合成样本', custom: true, type: 'minion', race: 'orc', rarity: 'common', atk: 1, hp: 1, kw: ['synth'], fx: [], synth: { type: '战歌图腾', need: 3, to: '血吼大酋长', kind: 'syn' }, text: '', art: '' };
+  const bad12c = CardDSL.compile('卡牌: 合成类型冲突\n类型: 随从\n种族: orc\n稀有度: common\n攻击: 1\n生命: 1\n效果: syn:战歌图腾:4:血吼大酋长\n', { cards: window.CARDS.concat([synthSample]) });
   ok(!bad12c.ok && bad12c.errors.some(e => /合成类型「战歌图腾」描述不一致/.test(e)), '合成类型与已有卡不一致应报错');
 
   const warn1 = CardDSL.compile('卡牌: 超模卡\n类型: 随从\n种族: orc\n稀有度: common\n攻击: 2\n生命: 8\n效果: revive\n', { cards: window.CARDS });

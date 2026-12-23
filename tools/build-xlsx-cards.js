@@ -1,0 +1,409 @@
+// tools/build-xlsx-cards.js —— 把《卡牌.xlsx》转录的 data/src/cards-xlsx.psv 编译成游戏卡池
+// 产出：web/data/cards.json / cards.js、web/data/races.json（如缺失）、docs/卡牌表分析.md
+// 用法：node tools/build-xlsx-cards.js
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.join(__dirname, '..');
+const SRC = path.join(ROOT, 'data', 'src', 'cards-xlsx.psv');
+const WEB = path.join(ROOT, 'web', 'data');
+
+const RACE_MAP = { '人族': 'human', '精灵': 'elf', '矮人': 'dwarf', '兽族': 'orc', '亡灵': 'undead', '恶魔': 'demon', '龙族': 'dragon', '元素': 'elemental', '中立': 'neutral', '通用': 'neutral' };
+const TYPE_MAP = { '随从': 'minion', '法术': 'spell', '装备': 'equip' };
+const RAR_MAP = { '普通': 'common', '稀有': 'rare', '史诗': 'epic', '传说': 'legend', '神话': 'mythic', '防御塔': 'epic' };
+const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
+const TYPE_CN = { minion: '随从', spell: '法术', equip: '装备' };
+const RACE_CN = { human: '人族', elf: '精灵', dwarf: '矮人', orc: '兽族', undead: '亡灵', demon: '恶魔', dragon: '龙族', elemental: '元素', neutral: '中立' };
+
+function clean(s) { return String(s == null ? '' : s).replace(/\u3000/g, ' ').trim(); }
+function normText(s) {
+  return clean(s)
+    .replace(/，/g, ',').replace(/；/g, ';')
+    .replace(/＝/g, '=').replace(/＋/g, '+').replace(/－/g, '-')
+    .replace(/,。/g, '。').replace(/。(?:,|;)+/g, '。')
+    .replace(/(\d+)\s*概率/g, '$1%概率').replace(/(\d+)\s*几率/g, '$1%概率')
+    .replace(/(\d+)\s*%\s*概率?/g, '$1%概率').replace(/%概率概率/g, '%概率').replace(/%概率%概率/g, '%概率')
+    .replace(/\s+/g, ' ').trim();
+}
+function parseStat(raw, kind) {
+  let s = clean(raw).replace(/[攻击血]/g, '').replace(/\s+/g, '');
+  if (!s || s === '∅') return 0;
+  s = s.replace(/？|\?/g, '0').replace(/[+＋]0$/, '').replace(/x|X|×/g, '*');
+  if (/^\d+\*\d+$/.test(s)) return s.split('*').reduce((a, b) => a * b, 1);
+  const m = s.match(/^(\d+)(?:\+(\d+))?/);
+  const n = m ? (+m[1] + (m[2] ? +m[2] : 0)) : 0;
+  if (kind === 'hp') return Math.max(1, n || 1);
+  return Math.max(0, n || 0);
+}
+function isBlankEffect(s) { const t = clean(s); return !t || t === '∅'; }
+
+// 稀有度：装备行原表留空，按描述强度做确定性补档
+function equipRarityHeuristic(text) {
+  if (/任意数量|复活|法术伤害\+2|防御\+3|防御\+2|攻击\+3|攻\+3|攻\+2.*先手|20%概率加5|抽5|任意种族|免费|敌方.*永久|免疫/.test(text)) return 'rare';
+  if (/法术伤害\+1|攻击\+3|攻\+3|防御\+2|每次战斗胜利|双重攻击|先手攻击|血\+3|攻\+2|防御\+1/.test(text)) return 'common';
+  return 'common';
+}
+
+// ───────── 效果解析 ─────────
+// 输出：{ kw, fx, flags, tags, manual[], triggers[] }
+function parseEffects(text, type) {
+  const raw = clean(text);
+  const t = normText(raw);
+  const out = { kw: [], fx: [], flags: {}, tags: [], manual: [], triggers: [] };
+  if (isBlankEffect(raw)) return out;
+  const addKw = k => { if (!out.kw.includes(k)) out.kw.push(k); };
+  const addFx = f => { out.fx.push(f); if (f.trigger && !out.triggers.includes(f.trigger)) out.triggers.push(f.trigger); };
+  const baseTrig = type === 'spell' ? 'cast' : type === 'equip' ? 'aura' : 'battlecry';
+  const isMinionOrEquip = type !== 'spell';
+
+  let rest = t;
+  // 静态关键字（数值）：随从/装备作为持续属性；法术转成「对目标随从生效」的 grant 效果
+  const eat = (re, fn) => { rest = rest.replace(re, (...m) => { try { fn(m); } catch (e) { } return ' '; }); };
+  const grant = (op, n, extra) => addFx(Object.assign({ trigger: 'cast', op, n }, extra || {}));
+  eat(/防御\s*=\s*(\d+)/g, m => { if (isMinionOrEquip) { out.flags.defense = Math.max(out.flags.defense || 0, +m[1]); addKw('defense'); } else grant('grantDefense', +m[1], { dur: 'battle' }); });
+  eat(/闪避前两次攻击/g, () => { if (isMinionOrEquip) { out.flags.dodge = 2; addKw('dodge'); } else grant('grantDodge', 2); });
+  eat(/闪避第一次攻击|闪避一次攻击|闪避一次|获得闪避一次/g, () => { if (isMinionOrEquip) { out.flags.dodge = Math.max(out.flags.dodge || 0, 1); addKw('dodge'); } else grant('grantDodge', 1); });
+  eat(/(\d+)%概率闪避(?:攻击)?/g, m => { if (isMinionOrEquip) { out.flags.dodgeP = Math.max(out.flags.dodgeP || 0, +m[1] / 100); addKw('dodge'); } else grant('grantDodgeP', +m[1] / 100); });
+  eat(/先手攻击/g, () => { if (isMinionOrEquip) { out.flags.firstStrike = true; addKw('firstStrike'); } else grant('grantFirstStrike', 1); });
+  eat(/双重攻击/g, () => { if (isMinionOrEquip) { out.flags.doubleAttack = true; addKw('doubleAttack'); } else grant('grantDoubleAttack', 1); });
+  eat(/免疫第一次伤害|免疫第一次攻击/g, () => { if (isMinionOrEquip) { out.flags.immuneHits = Math.max(out.flags.immuneHits || 0, 1); addKw('immune'); } else grant('grantImmune', 1); });
+  eat(/免疫第一次致死伤害/g, () => { if (isMinionOrEquip) { out.flags.immuneLethal = true; addKw('immune'); } else grant('grantImmuneLethal', 1); });
+  eat(/(\d+)%概率免疫致命伤害(?:一次)?/g, m => { if (isMinionOrEquip) { out.flags.immuneLethalP = Math.max(out.flags.immuneLethalP || 0, +m[1] / 100); addKw('immune'); } else grant('grantImmuneLethal', 1); });
+  eat(/反弹攻击者伤害一半|反弹二分之一伤害|每次受到伤害反弹(?:攻击者)?二分之一伤害|反弹(?:攻击者)?伤害的?二分之一/g, () => { if (isMinionOrEquip) { out.flags.reflect = 0.5; addKw('reflect'); } else grant('grantReflect', 0.5); });
+  eat(/反弹(?:敌方随从)?(\d+)点?(?:无视护甲)?伤害|反弹1伤害/g, m => { if (isMinionOrEquip) { out.flags.reflectN = Math.max(out.flags.reflectN || 0, +(m[1] || 1)); addKw('reflect'); } else grant('grantReflectN', +(m[1] || 1)); });
+  eat(/无视敌方防御/g, () => { if (isMinionOrEquip) { out.flags.pierce = true; addKw('pierce'); } else grant('grantPierce', 1); });
+  eat(/复活/g, () => { if (isMinionOrEquip) { out.flags.revive = true; addKw('revive'); } });
+  eat(/元素材料/g, () => { out.tags.push('元素材料'); addKw('elemMat'); });
+  eat(/成长/g, () => { out.flags.grow = { a: 1, h: 1 }; addKw('grow'); if (!out.triggers.includes('onWin')) out.triggers.push('onWin'); });
+  eat(/(?:该随从)?可装备两件物品|可装备2(?:可|件)物品|可装备2可物品/g, () => { out.flags.extraEquipSlots = Math.max(out.flags.extraEquipSlots || 0, 1); addKw('extraEquip'); });
+  eat(/可以携带任意数量的装备/g, () => { out.flags.extraEquipSlots = 99; addKw('extraEquip'); });
+  eat(/该随从可以装备三件装备|可装备三件装备/g, () => { out.flags.extraEquipSlots = Math.max(out.flags.extraEquipSlots || 0, 2); addKw('extraEquip'); });
+  eat(/敌方随从卡牌效果无效|敌方随从\/法术效果无效|敌方随从效果无效|敌方随从效果失效/g, () => { out.flags.silenceEnemy = true; addKw('silence'); });
+  eat(/敌方法术卡牌效果无效|敌方法术效果失效|敌方法术效果无效|使敌方法术无效/g, () => { out.flags.nullifySpell = true; addKw('nullify'); });
+  eat(/敌方装备效果失效|敌方装备效果无效|敌方装备无效/g, () => { out.flags.disarmEnemy = true; addKw('disarm'); });
+  eat(/敌我双方法术效果无效/g, () => { out.flags.nullifyAllSpell = true; addKw('nullify'); });
+
+  // 装备的数值型：攻±N / 血±N / 防+N → aura 永久（除非注明每次使用/战斗结束）
+  if (type === 'equip') {
+    const eqDur = /每次战斗胜利/.test(rest) ? 'perm' : 'perm';
+    rest = rest.replace(/(攻击|攻)\s*([+-])\s*(\d+)/g, (m, k, sg, n) => { addFx({ trigger: 'aura', op: 'atk', n: (sg === '-' ? -1 : 1) * +n, dur: 'perm' }); return ' '; });
+    rest = rest.replace(/(血量|生命|血)\s*([+-])\s*(\d+)/g, (m, k, sg, n) => { addFx({ trigger: 'aura', op: 'hp', n: (sg === '-' ? -1 : 1) * +n, dur: 'perm' }); return ' '; });
+    rest = rest.replace(/防(?:御)?\s*[+＋]\s*(\d+)/g, (m, n) => { addFx({ trigger: 'aura', op: 'defense', n: +n, dur: 'perm' }); addKw('defense'); return ' '; });
+    rest = rest.replace(/每次使用(?:防御)?-\s*(\d+)/g, (m, n) => { addFx({ trigger: 'aura', op: 'decay', n: +n }); return ' '; });
+  } else if (type === 'minion') {
+    // 随从：生命/攻击 +/-N 作为自身永久调整（无触发词时按战吼/常驻；带条件由下方句子处理）
+  }
+
+  // 剩余部分按句/分号/逗号合并处理：先按句号/分号切，再在句内识别触发词与效果
+  const sentences = rest.split(/[。;]+/).map(s => s.trim()).filter(Boolean);
+  for (let sent of sentences) {
+    sent = sent.replace(/^\d+[\.、]\s*/, '').trim();
+    if (!sent) continue;
+    if (/^(科技带来生产力|只剩一[只手腿]了|一瓶似乎没什么用|与[该这]随从战斗)/.test(sent)) { out.tags.push(sent.slice(0, 8)); continue; }
+    // 多选一 / 抉择（只认明确的"选择一项/两项/三次/以下N项/抉择/1. 2."结构）
+    if (/以下[两三]项|选择(?:一项|两项|三次|两项|一项发动)|抉择/.test(sent) || /(?:^|\s)[1-3][\.、]/.test(sent)) {
+      out.tags.push('多选效果'); addKw('choice');
+      const healM = sent.match(/(?:为基地回复|使基地回复)\s*(\d+)\s*血/);
+      if (healM) addFx({ trigger: 'choice', op: 'heal', n: +healM[1] });
+      const atkM = sent.match(/使自己(?:永久)?\+(\d+)(?:攻击|攻)/); if (atkM) addFx({ trigger: 'choice', op: 'atk', n: +atkM[1], dur: /永久/.test(sent) ? 'perm' : 'battle' });
+      out.manual.push('多选/抉择：' + sent);
+      continue;
+    }
+    let trig = baseTrig;
+    if (/死亡后|死亡时|阵亡|如果该随从死亡|如果死亡|死亡后还/.test(sent)) trig = 'deathrattle';
+    else if (/如果[^。]{0,14}(?:获胜|胜利)|战斗获胜后|每次战斗胜利|如果该随从战胜|如果战斗胜利|战斗胜利后/.test(sent)) trig = 'onWin';
+    else if (/战败|战斗失败|打平/.test(sent)) trig = 'onLose';
+    else if (/战斗结束后|战斗结束时|战斗完后|回合结束时|出场一次|每出场|每次出场|进场1次|每次攻击/.test(sent)) trig = 'onEnd';
+    else if (/受伤时|受到(?:不至死)?伤害/.test(sent)) trig = 'onDamaged';
+    else if (/登场时|进场时|进场触发|进场后|开战前|战斗开始前|战斗开始时|派遣结束|派遣后|进场判定|率先|初始/.test(sent)) trig = 'battlecry';
+    let cond = null;
+    if (/对手是亡灵/.test(sent)) cond = 'enemyRace:undead';
+    else if (/对手是精灵|敌人是精灵/.test(sent)) cond = 'enemyRace:elf';
+    else if (/对方是人类/.test(sent)) cond = 'enemyRace:human';
+    else if (/(?:如果)?(?:你的)?基地生命(?:值)?(?:大于等于|>=)\s*(\d+)/.test(sent)) cond = 'ownHp>=' + sent.match(/(?:大于等于|>=)\s*(\d+)/)[1];
+    else if (/(?:如果)?(?:你的)?基地生命(?:值)?(?:小于等于|<=)\s*(\d+)/.test(sent)) cond = 'ownHp<=' + sent.match(/(?:小于等于|<=)\s*(\d+)/)[1];
+    else if (/敌方有金币|敌人有金币/.test(sent)) cond = 'enemyGold>';
+    else if (/敌人是史诗|敌方是史诗/.test(sent)) cond = 'enemyRarity:epic';
+
+    // 句内含多个概率片段（判定 N 次 / 50%…50%…）：逐段解析
+    const segments = [];
+    if (/(\d+)%/.test(sent) && (sent.match(/(\d+)%/g) || []).length >= 1 && /判定|次|概率|%/.test(sent)) {
+      const parts = sent.split(/(?=(?<!\d)\d+%)/).map(x => x.trim()).filter(Boolean);
+      if (parts.length >= 2 || parts[0].match(/^\d+%/)) {
+        for (const pt of parts) {
+          const m = pt.match(/^(\d+)%\s*(?:概率)?\s*(.*)$/);
+          segments.push({ p: m ? +m[1] / 100 : null, body: m ? m[2] : pt });
+        }
+      }
+    }
+    if (!segments.length) {
+      // 单句带条件触发："如果…则…" 或 "……则…"
+      let mProb = sent.match(/^(\d+)%\s*(?:概率)?\s*(.*)$/);
+      const body = mProb ? mProb[2] : sent.replace(/^(?:开战前触发[:：]?|进场触发[.。]?|战斗开始时[,]?|战斗开始前[,]?)\s*/, '');
+      const prob = mProb ? +mProb[1] / 100 : null;
+      if (!parseSimpleOp(body, type, trig, cond, out, prob) && !parseSimpleOp(sent, type, trig, cond, out, prob)) out.manual.push('未自动结算：' + sent.slice(0, 60));
+    } else {
+      let any = false;
+      for (const seg of segments) {
+        if (seg.body.replace(/^\s*(?:判定\s*\d+\s*次)?\s*/, '').trim() === '') continue;
+        if (parseSimpleOp(seg.body, type, trig, cond, out, seg.p)) any = true;
+      }
+      if (!any) out.manual.push('未自动结算：' + sent.slice(0, 60));
+    }
+  }
+  out.manual.push(...[]);
+  return out;
+}
+
+// 抽取单句中的效果；命中返回 true
+function parseSimpleOp(s0raw, type, trig, cond, out, prob) {
+  const s0 = String(s0raw || '').trim();
+  if (!s0) return false;
+  const baseTrig = type === 'spell' ? 'cast' : type === 'equip' ? 'aura' : 'battlecry';
+  const tg = (trig === undefined || trig === null) ? baseTrig : trig;
+  let hit = false;
+  const push = (op, n, extra) => {
+    const f = Object.assign({ trigger: tg, op, n: n == null ? 1 : n }, cond ? { cond } : {}, extra || {});
+    if (prob != null && prob < 1) f.p = prob;
+    out.fx.push(f);
+    if (tg && !out.triggers.includes(tg)) out.triggers.push(tg);
+    hit = true;
+  };
+  const numCn = w => ({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 }[w] || +w || 1);
+  let m;
+
+  // 你的下一张卡牌增益
+  if ((m = s0.match(/你的下一张卡牌[^。]{0,20}?([+-]?\d+)\s*攻(?:击)?(?:[，,]?\s*([+-]?\d+)\s*血)?/))) { push('nextBuff', 1, { a: +m[1], h: m[2] ? +m[2] : 0 }); return true; }
+  if ((m = s0.match(/你的下一张卡牌[^。]{0,12}?([+-]?\d+)\s*血/))) { push('nextBuff', 1, { a: 0, h: +m[1] }); return true; }
+  if (/你的下一张卡牌造成的首次伤害会回复/.test(s0)) { push('nextLifesteal', 1); return true; }
+
+  // 金币类
+  if ((m = s0.match(/(?:偷取|抢夺)敌方\s*(\d+)\s*金币/))) { push('stealGold', +m[1]); }
+  if ((m = s0.match(/(?:获得|得到|额外获得|金币)\s*\+?\s*(\d+)\s*金币|金币\s*\+\s*(\d+)|\+\s*(\d+)\s*金币/))) { push('gold', +(m[1] || m[2] || m[3])); }
+  if (/敌方[、,，]?我方金币\+1|敌方、我方金币\+1/.test(s0)) { push('bothGold', 1); }
+  if (/敌方金币\+1/.test(s0)) { push('enemyGold', 1); }
+  if (/科技带来生产力/.test(s0)) { /* tag only */ }
+  if ((m = s0.match(/科技\s*([+-])\s*(\d+)/))) { push('tech', (m[1] === '-' ? -1 : 1) * +m[2]); }
+
+  // 基地生命
+  if ((m = s0.match(/敌方基地回复\s*(\d+)/))) { push('enemyHeal', +m[1]); }
+  if ((m = s0.match(/对(?:自己|你的|我方)基地造成\s*(\d+)|自己基地\s*-\s*(\d+)/))) { push('damageSelfBase', +(m[1] || m[2])); }
+  if ((m = s0.match(/对(?:每个)?敌方基地造成\s*(\d+)|敌方基地(?:生命)?\s*-\s*(\d+)|敌人基地生命\s*-\s*(\d+)/))) { push('siege', +(m[1] || m[2] || m[3])); }
+  if ((m = s0.match(/偷取敌方基地\s*(\d+)\s*点?生命/))) { push('stealBase', +m[1]); }
+  if ((m = s0.match(/(?:你的)?基地(?:生命)?(?:回复|增加|恢复)\s*(\d+)|为基地回复\s*(\d+)\s*点?生命?|回复\s*(\d+)\s*点?生命|基地生命\s*\+\s*(\d+)|（永久）|基地生命恢复\s*(\d+)/))) {
+    const n = +(m[1] || m[2] || m[3] || m[4] || m[5]);
+    if (n) push('heal', n);
+  }
+  if (/回复该战场友方随从攻击力的生命|回复随从攻击力的生命|给自己基地回复攻击力的生命/.test(s0)) { push('healByAtk', 1); }
+
+  // 伤害 / 削弱
+  if ((m = s0.match(/对(?:一个分路的)?(?:该战场的?)?(?:敌方|敌人)(?:随从)?造成\s*(\d+)\s*点?伤害|敌方随从受到\s*(\d+)\s*点?伤害|对一个敌方随从造成\s*(\d+)/))) { push('dmg', +(m[1] || m[2] || m[3])); }
+  if ((m = s0.match(/敌方随从-\s*(\d+)\s*血|敌人-\s*(\d+)\s*血|-\s*(\d+)\s*生命值|使一个战场敌人-\s*(\d+)\s*生命/))) { push('enemyHp', +(m[1] || m[2] || m[3] || m[4])); }
+  if ((m = s0.match(/敌方随从(?:攻击)?(?:永久)?-\s*(\d+)|敌方攻击-\s*(\d+)|你的敌人-\s*(\d+)\s*攻|敌人-\s*(\d+)\s*攻|敌方攻击力(?:永久)?-\s*(\d+)|敌方第一回合攻击-\s*(\d+)/))) { push('weak', +(m[1] || m[2] || m[3] || m[4] || m[5] || m[6]), /永久/.test(s0) ? { dur: 'perm' } : {}); }
+
+  // 属性增减（自身/友方；带有 敌方/敌人 字样且不是明确指自己时不当作自身增益）
+  const enemyWord = /敌方|敌人|对方|对手/.test(s0) && !/自己|自身|该随从|我方随从|你的随从|友方随从|所有战场友军/.test(s0);
+  if (!enemyWord) {
+    const spellPerm = type === 'spell' && !/本轮|临时|本场|本回合/.test(s0);
+    if ((m = s0.match(/(?:永久)?\s*([+-])\s*(\d+)\s*攻(?:击)?\s*(?:[,，、]\s*([+-])\s*(\d+)\s*(?:血|生命))?/))) {
+      const dur = /永久|成长/.test(s0) || tg === 'onWin' || spellPerm ? 'perm' : 'battle';
+      push('atk', (m[1] === '-' ? -1 : 1) * +m[2], { dur });
+      if (m[3]) push('hp', (m[3] === '-' ? -1 : 1) * +m[4], { dur });
+      return true;
+    }
+    if ((m = s0.match(/\+?\s*(\d+)\s*\/\s*\+?\s*(\d+)/))) {
+      const dur = /永久|成长/.test(s0) || tg === 'onWin' || spellPerm ? 'perm' : 'battle';
+      push('atk', +m[1], { dur }); push('hp', +m[2], { dur });
+      return true;
+    }
+    if ((m = s0.match(/(?:永久)?\s*([+-])\s*(\d+)\s*(?:血|生命)/))) {
+      push('hp', (m[1] === '-' ? -1 : 1) * +m[2], { dur: /永久/.test(s0) || tg === 'onWin' || spellPerm ? 'perm' : 'battle' });
+      return true;
+    }
+  }
+  if ((m = s0.match(/(?:获得|使)?\s*(?:自己|该随从|自身)?\s*\+?\s*(\d+)\s*点?防御/))) { push(type === 'spell' ? 'grantDefense' : 'defense', +m[1], { dur: (type === 'spell' && /本轮|临时|本回合/.test(s0)) ? 'battle' : 'perm' }); }
+
+  // 抽牌 / 弃牌
+  if ((m = s0.match(/(?:抽取?|抽)\s*([一二两三四五\d])?\s*张?\s*(随从|法术|装备|任意种族法术)?\s*卡?/)) && /抽/.test(s0)) {
+    const n = numCn(m[1] || '一');
+    const sub = m[2] || '';
+    push('draw', n, { kind: sub });
+  }
+  if (/丢弃一张法术牌/.test(s0)) { push('discardEnemySpell', 1); }
+
+  // 法术/效果无效
+  if (/使敌方法术无效|敌方法术失效|敌方法术效果无效/.test(s0)) { push('nullify', 1); }
+  if (/解除.*效果|使双方.*无效/.test(s0)) { push('clearField', 1); }
+
+  // 秒杀 / 冻结
+  if (/秒杀/.test(s0)) { push('execute', 1); }
+  if (/冻结/.test(s0)) { push('freeze', 1, { dur: 'battle' }); }
+
+  // 召唤（率先发起攻击）
+  if (/召唤/.test(s0) && /攻击/.test(s0)) {
+    let token = 'token';
+    const tm = s0.match(/召唤(?:一个|一只|1个|1只)?\s*(?:3-3)?\s*([\u4e00-\u9fa5]{2,6}?)(?:发起攻击|率先|战斗)/);
+    if (tm) token = tm[1];
+    push('summon', 1, { token });
+    if ((m = s0.match(/([+-]?\d+)\s*金币|\+(\d+)\s*金币/))) push('gold', +(m[1] || m[2]));
+  } else if (/召唤/.test(s0)) { push('summon', 1, { token: (s0.match(/召唤(?:一个|一只|1个)?\s*([\u4e00-\u9fa5]{2,6}?)(?:发起攻击|$|[。，,])/) || [])[1] || 'token' }); }
+
+  // 装备移除
+  if (/弃置.*装备|摧毁.*装备|卸下.*装备|拆卸.*装备|装备弃置/.test(s0)) { push('stripEquip', 1); }
+
+  // 治疗/回复无效等 → 标注
+  if (/回复效果无效|回复无效|禁疗/.test(s0)) { out.tags.push('禁疗'); out.manual.push('回复无效：' + s0); return true; }
+  if (/获得感染|控制他|复制|返回手牌|回到手牌|重新派遣|重新分配|弃置.*卡池|清空|退化|置换|吞噬|查看|观察|预测/.test(s0)) { out.tags.push('特殊'); out.manual.push(s0.slice(0, 60)); return true; }
+  return hit;
+}
+
+// 从原文推导分析字段（触发/目标/结算/移除）
+const TRIG_CN = { battlecry: '登场/开战前（战吼）', deathrattle: '阵亡时（亡语）', onWin: '该场获胜后', onLose: '该场战败/打平时', onEnd: '战斗结束后', onDamaged: '受伤时', cast: '施放时（法术）', aura: '装备/持续光环', choice: '开战时多选一' };
+function analyze(card, parsed, rawText) {
+  const trigs = [...new Set([...parsed.triggers, ...(card.kw.includes('choice') ? ['choice'] : [])])].map(t => TRIG_CN[t] || t);
+  if (!trigs.length) trigs.push(card.type === 'minion' ? '常驻/无触发（白板）' : card.type === 'spell' ? '施放时（法术）' : '装备后持续');
+  const targets = new Set();
+  const res = [];
+  for (const f of parsed.fx) {
+    switch (f.op) {
+      case 'dmg': targets.add('敌方随从（本战场）'); res.push(`对敌方随从造成 ${f.n} 点伤害`); break;
+      case 'siege': targets.add('敌方基地'); res.push(`对敌方基地造成 ${f.n} 点伤害`); break;
+      case 'heal': targets.add('己方基地'); res.push(`己方基地回复 ${f.n} 点生命`); break;
+      case 'enemyHeal': targets.add('敌方基地'); res.push(`敌方基地回复 ${f.n} 点生命`); break;
+      case 'gold': targets.add('己方'); res.push(`获得 ${f.n} 金币`); break;
+      case 'stealGold': targets.add('敌方'); res.push(`偷取敌方 ${f.n} 金币`); break;
+      case 'tech': targets.add('己方'); res.push(`科技 ${f.n >= 0 ? '+' : ''}${f.n}`); break;
+      case 'draw': targets.add('己方牌库'); res.push(`抽 ${f.n} 张牌`); break;
+      case 'atk': targets.add('自身/友方随从'); res.push(`攻击力 +${f.n}`); break;
+      case 'hp': targets.add('自身/友方随从'); res.push(`生命 +${f.n}`); break;
+      case 'weak': targets.add('敌方随从'); res.push(`敌方随从攻击力 -${f.n}`); break;
+      case 'enemyHp': targets.add('敌方随从'); res.push(`敌方随从生命 -${f.n}`); break;
+      case 'freeze': targets.add('敌方随从'); res.push('冻结敌方随从'); break;
+      case 'nullify': targets.add('敌方法术'); res.push('无效化敌方本场法术'); break;
+      case 'execute': targets.add('敌方随从'); res.push(`概率 ${f.p ? Math.round(f.p * 100) + '% ' : ''}秒杀敌方随从`); break;
+      case 'damageSelfBase': targets.add('己方基地'); res.push(`对己方基地造成 ${f.n} 点伤害`); break;
+      case 'summon': targets.add('召唤物'); res.push('召唤援军率先发起攻击'); break;
+      case 'stripEquip': targets.add('敌方装备'); res.push('弃置/摧毁敌方随从装备'); break;
+      case 'discardEnemySpell': targets.add('敌方'); res.push('敌方丢弃一张法术牌'); break;
+      default: res.push(f.op + (f.n != null ? ' ' + f.n : '')); break;
+    }
+  }
+  const chips = [];
+  if (parsed.flags.defense) chips.push(`防御 ${parsed.flags.defense}`);
+  if (parsed.flags.dodge) chips.push(`闪避 ${parsed.flags.dodge} 次`);
+  if (parsed.flags.dodgeP) chips.push(`${Math.round(parsed.flags.dodgeP * 100)}% 闪避`);
+  if (parsed.flags.firstStrike) chips.push('先手攻击');
+  if (parsed.flags.doubleAttack) chips.push('双重攻击');
+  if (parsed.flags.immuneHits) chips.push(`免疫 ${parsed.flags.immuneHits} 次伤害`);
+  if (parsed.flags.immuneLethal) chips.push('免疫一次致死伤害');
+  if (parsed.flags.immuneLethalP) chips.push(`${Math.round(parsed.flags.immuneLethalP * 100)}% 免疫致死`);
+  if (parsed.flags.reflect) chips.push(`反弹 ${Math.round(parsed.flags.reflect * 100)}% 伤害`);
+  if (parsed.flags.reflectN) chips.push(`受击反弹 ${parsed.flags.reflectN} 点`);
+  if (parsed.flags.pierce) chips.push('无视防御');
+  if (parsed.flags.revive) chips.push('复活（首次阵亡以 1 血站起）');
+  if (parsed.flags.silenceEnemy) chips.push('沉默敌方随从效果');
+  if (parsed.flags.nullifySpell) chips.push('使敌方法术失效');
+  if (parsed.flags.disarmEnemy) chips.push('使敌方装备失效');
+  if (parsed.tags.includes('元素材料')) chips.push('元素材料');
+  if (parsed.flags.extraEquipSlots) chips.push(`可装备 ${parsed.flags.extraEquipSlots > 90 ? '任意数量' : 1 + parsed.flags.extraEquipSlots} 件`);
+  if (chips.length) { targets.add('自身/持有者'); res.unshift(...chips); }
+  if (!res.length) res.push(card.type === 'minion' ? '无特殊效果（白板随从）' : rawText);
+  if (parsed.manual.length) res.push('⚠ 需裁定：' + parsed.manual.map(s => s.replace(/^未自动结算：/, '')).join('；'));
+  targets.add('—');
+  let removal;
+  if (card.type === 'equip') removal = '装备装上后永久绑定、不可脱下；随从阵亡不丢失装备（战后回满冷却）；带“耐久/每次使用”类效果按描述消耗';
+  else if (card.type === 'spell') removal = '施放后进入本大回合冷却（下个大回合刷新）；一次性法术结算后进弃牌/冷却；持续型按描述持续';
+  else removal = '随从每场战斗后回满生命并进入本回合冷却（下一大回合可再次派遣）；阵亡只影响本场战斗，不永久移除；带“复活”者首次可 1 血站起';
+  return { triggers: trigs, target: [...targets].filter(x => x !== '—').join('；') || '—', resolution: res.join('；'), removal };
+}
+
+// ───────── 读取数据并编译 ─────────
+const lines = fs.readFileSync(SRC, 'utf8').replace(/\r/g, '').split('\n').filter(l => l.trim());
+if (lines.length !== 505) { console.error(`✗ 原始数据应为 505 行，实际 ${lines.length}`); process.exit(1); }
+const cards = [];
+const analysisRows = [];
+const stat = { auto: 0, manual: 0 };
+
+lines.forEach((line, idx) => {
+  const a = line.split('|');
+  if (a.length !== 7) { console.error(`第 ${idx + 2} 行字段数 ${a.length} ≠ 7：${line}`); process.exit(1); }
+  const [nameR, typeR, raceR, atkR, hpR, rarR, effR] = a.map(x => x.trim());
+  const name = nameR.replace(/\s+/g, ' ').trim();
+  const type = TYPE_MAP[typeR];
+  const raceRaw = raceR;
+  const race = RACE_MAP[raceRaw] || (raceRaw === '龙族/恶魔' ? 'dragon' : null);
+  const id = 'x' + String(idx + 1).padStart(3, '0');
+  if (!name || !type || !race) { console.error(`第 ${idx + 2} 行无法映射：name=${name} type=${typeR} race=${raceR}`); process.exit(1); }
+  let rarity = RAR_MAP[rarR];
+  const rawEff = isBlankEffect(effR) ? '' : effR;
+  if (!rarity) rarity = type === 'equip' ? equipRarityHeuristic(normText(rawEff)) : 'common';
+  const card = {
+    id, name, race, type, rarity,
+    atk: type === 'minion' ? parseStat(atkR, 'atk') : 0,
+    hp: type === 'minion' ? parseStat(hpR, 'hp') : 0,
+    cost: 0,
+    text: rawEff,
+    art: `assets/cards/${id}.svg`,
+    row: idx + 2,
+  };
+  if (raceRaw === '龙族/恶魔') card.tribe = '龙族/恶魔';
+  if (rarR === '防御塔') card.tags = ['防御塔'];
+  // 空攻击/生命兜底
+  if (type === 'minion') { if (!card.atk && /[0-9]/.test(atkR) === false) card.atk = 0; if (!card.hp) card.hp = 1; }
+  const parsed = parseEffects(rawEff, type);
+  card.kw = [...new Set(parsed.kw)];
+  card.fx = parsed.fx;
+  Object.assign(card, parsed.flags);
+  if (parsed.tags.length) card.tags = [...new Set([...(card.tags || []), ...parsed.tags])];
+  if (type === 'spell') {
+    // 法术速度：按已解析效果估算（越小越先结算）；未识别给 50
+    const SPEED_BASE = { nullify: 0, freeze: 10, execute: 15, dmg: 20, weak: 38, atk: 45, hp: 47, heal: 62, siege: 78, gold: 90, draw: 94 };
+    const sp = parsed.fx.map(f => SPEED_BASE[f.op]).filter(x => x != null);
+    card.speed = sp.length ? Math.max(...sp) : 50;
+  }
+  const an = analyze(card, parsed, rawEff);
+  card.analysis = { triggers: an.triggers, target: an.target };
+  card.needsAdjudication = parsed.manual.length > 0 || parsed.fx.some(f => f.trigger === 'choice') || card.kw.includes('choice');
+  if (card.needsAdjudication) stat.manual++; else stat.auto++;
+  cards.push(card);
+  analysisRows.push({ row: idx + 2, id, name, type, race: RACE_CN[race], rarity: RARITY_CN[rarity], atk: card.atk, hp: card.hp, raw: rawEff, triggers: an.triggers.join(' / '), target: an.target, resolution: an.resolution, removal: an.removal, status: card.needsAdjudication ? '部分自动 / 需裁定' : '自动结算' });
+});
+
+fs.mkdirSync(WEB, { recursive: true });
+fs.writeFileSync(path.join(WEB, 'cards.json'), JSON.stringify(cards));
+fs.writeFileSync(path.join(WEB, 'cards.js'), 'window.CARDS=' + JSON.stringify(cards) + ';');
+// 种族元数据（沿用现有 races.json，保证玩家可选 7 族结构不变）
+if (!fs.existsSync(path.join(WEB, 'races.json'))) { console.error('缺少 web/data/races.json'); process.exit(1); }
+// 校验：进化/合成目标等暂无（新表未给明确目标卡名）；仅做字段完整性校验
+const errs = [];
+cards.forEach(c => {
+  if (c.type === 'minion' && (c.atk < 0 || c.hp < 1)) errs.push(`${c.id}「${c.name}」攻血非法 ${c.atk}/${c.hp}`);
+  if (c.type === 'spell' && c.speed < 0) errs.push(`${c.id} 速度非法`);
+});
+
+// 生成分析文档
+const md = [];
+md.push('# 卡牌表（卡牌.xlsx）解析报告\n');
+md.push(`> 由 \`tools/build-xlsx-cards.js\` 从 \`data/src/cards-xlsx.psv\`（505 行原件转录）生成，共 **${cards.length}** 张：随从 ${cards.filter(c => c.type === 'minion').length} / 法术 ${cards.filter(c => c.type === 'spell').length} / 装备 ${cards.filter(c => c.type === 'equip').length}。\n`);
+md.push(`- 自动结算：${stat.auto} 张；含多选/需裁定条款（仍可出牌与显示，未识别部分保留原文）：${stat.manual} 张。\n`);
+md.push('- 字段映射：卡牌种类→type（随从 minion / 法术 spell / 装备 equip）；种族→race（通用→neutral、龙族/恶魔按龙族并保留 tribe 标注）；稀有度→rarity（防御塔并为 epic 并保留 tags；装备空稀有度按描述强度启发式补档）。\n');
+md.push('- 战斗规则统一：攻/血取「N攻/N血」的数值（`3+1` 视为 4、`2*2` 视为 4、`？` 视为 0 并在文本保留）；法术无显式速度时按效果估算；装备无攻血字段。\n');
+md.push('\n## 通用触发 / 目标 / 结算 / 移除规则\n');
+md.push('- **触发**：战吼（登场/进场/开战前）→ 战斗前结算；亡语（死亡后/死亡时）→ 阵亡时结算；获胜/战败/打平时 → 该场结果确定后；战斗结束后 → 每场结束；受伤时 → 受到伤害当次。\n- **目标**：随从/法术没有单独选随从的界面，按「所选战场」结算：打敌方随从=该战场敌方随从；增益己方随从=该战场己方随从；基地/全局效果直接作用于对应玩家。\n- **结算**：随从同时出手（先手攻击者先打，被击杀者当轮照打；持续混战 F 多轮直至只剩一人/全灭）；伤害先过防御、闪避、免疫，再扣血，受伤/反伤在命中后触发。\n- **移除**：随从阵亡只影响本场，战后回满进入冷却；装备永久绑定不随阵亡掉落；法术结算进大回合冷却；持续/光环效果按所在战场或装备存续。\n');
+md.push('\n## 逐卡解析总表\n');
+md.push('| 行 | ID | 卡名 | 类型 | 种族 | 稀有度 | 攻/血 | 原始描述 | 触发时机 | 目标 | 结算规则 | 移除规则 | 状态 |');
+md.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+for (const r of analysisRows) {
+  const esc = s => String(s || '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  md.push(`| ${r.row} | ${r.id} | ${esc(r.name)} | ${TYPE_CN[r.type]} | ${r.race} | ${r.rarity} | ${r.type === 'minion' ? r.atk + '/' + r.hp : '—'} | ${esc(r.raw) || '—'} | ${esc(r.triggers)} | ${esc(r.target)} | ${esc(r.resolution)} | ${esc(r.removal)} | ${r.status} |`);
+}
+fs.mkdirSync(path.join(ROOT, 'docs'), { recursive: true });
+fs.writeFileSync(path.join(ROOT, 'docs', '卡牌表分析.md'), md.join('\n') + '\n');
+
+console.log('—— 构建统计 ——');
+console.log('卡牌总数:', cards.length, '随从', cards.filter(c => c.type === 'minion').length, '法术', cards.filter(c => c.type === 'spell').length, '装备', cards.filter(c => c.type === 'equip').length);
+console.log('自动结算:', stat.auto, '含需裁定条款:', stat.manual);
+const byR = {}; cards.forEach(c => byR[c.rarity] = (byR[c.rarity] || 0) + 1); console.log('稀有度:', JSON.stringify(byR));
+console.log('解析报告 → docs/卡牌表分析.md');
+const kwCount = {}; cards.forEach(c => (c.kw || []).forEach(k => kwCount[k] = (kwCount[k] || 0) + 1)); console.log('关键字分布:', JSON.stringify(kwCount));
+if (errs.length) { console.error('✗ 校验失败：\n' + errs.slice(0, 20).join('\n')); process.exit(1); }
+console.log('✓ 构建成功 → web/data/cards.json / cards.js');

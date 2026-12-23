@@ -13,6 +13,7 @@ global.window = {
   EVENT_GROUPS: JSON.parse(fs.readFileSync(path.join(WEB, 'data/groups.json'), 'utf8')),
 };
 global.localStorage = { getItem: () => null, setItem: () => { } };
+require('./_test-legacy-pool.js')();   // 旧规则用例：合并旧卡池备份用于按旧卡名验证引擎规则
 require(path.join(WEB, 'js/engine.js'));
 require(path.join(WEB, 'js/actions.js'));
 const E = window.Engine;

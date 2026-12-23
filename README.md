@@ -118,3 +118,6 @@ node tools/ui-smoke-card-import.js # 卡牌导入器（打开/预览/报错/导�
 - [事件组全览](docs/事件组全览.md)（自动生成）
 - [公网部署](docs/部署说明.md)
 - [内网穿透](docs/内网穿透.md)
+
+## 卡池说明（2026-12-23 起）
+当前生效卡池为 `卡牌.xlsx` 的 505 张卡（随从 373 / 法术 86 / 装备 46，ID `x001`~`x505`），由 `data/src/cards-xlsx.psv` → `tools/build-xlsx-cards.js` 编译生成；旧 1760 张卡池已备份到 `data/card-backups/20261223-before-xlsx/`，可用 `node tools/card-backup.js restore 20261223-before-xlsx` 恢复。逐卡触发/目标/结算/移除解析见 `docs/卡牌表分析.md`，导入与备份说明见 `docs/卡牌表导入与备份.md`。

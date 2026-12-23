@@ -1,0 +1,29 @@
+{
+  "name": "20261223-before-xlsx",
+  "createdAt": "2026-12-23T12:18:28.555Z",
+  "cardCount": 1760,
+  "sampleIds": [
+    "orc_m001",
+    "orc_m002",
+    "orc_m003"
+  ],
+  "source": "web/data",
+  "files": {
+    "cards.json": {
+      "bytes": 472763,
+      "sha256": "684e24514d5cf8f4c010bab38c9f4886df4c9fb558bd64c27cee06564b1dfd05"
+    },
+    "cards.js": {
+      "bytes": 472777,
+      "sha256": "a419e03e3762364b860fdef0f9e84eb12f9951d51c8be9884dc65403ef936bfd"
+    },
+    "races.json": {
+      "bytes": 5403,
+      "sha256": "ee10ea299ff4a9188288eb198febf66de8807d738d4a4c78c6662ccd68b5b8e1"
+    },
+    "races.js": {
+      "bytes": 4756,
+      "sha256": "ac9fd30016db105928e94dbf87aaa2cad9268b624e3cc4409982596bc2d5a87e"
+    }
+  }
+}
