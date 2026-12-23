@@ -72,7 +72,7 @@ window.Engine = (function () {
   }
 
   function byId(id) { return (window.CARDS || []).find(c => c.id === id); }
-  function cardsOf(race, type) { return (window.CARDS || []).filter(c => c.race === race && c.type === type); }
+  function cardsOf(race, type) { return (window.CARDS || []).filter(c => !c.token && c.race === race && c.type === type); }
 
   // ───────── 卡牌实例 ─────────
   function makeMinion(card) {
@@ -286,7 +286,7 @@ window.Engine = (function () {
   function cardsOfWithFallback(race, type) {
     let list = cardsOf(race, type);
     if (!list.length) list = cardsOf('neutral', type);
-    if (!list.length) list = (window.CARDS || []).filter(c => c.type === type);
+    if (!list.length) list = (window.CARDS || []).filter(c => !c.token && c.type === type);
     return list;
   }
   function setRace(g, pid, race) {
@@ -536,7 +536,7 @@ window.Engine = (function () {
               // 旧事件点名的卡不在新卡池时：回退为随机同类型 / 任意卡，避免奖励丢失
               if (!c) c = rollCard(g, p, f.pool || 'any', rarity || null);
             } else if (f.race) {
-              const pool = (window.CARDS || []).filter(x => x.race === f.race && (!f.pool || x.type === f.pool));
+              const pool = (window.CARDS || []).filter(x => !x.token && x.race === f.race && (!f.pool || x.type === f.pool));
               c = pool.length ? pick(pool) : rollCard(g, p, f.pool || 'any', rarity || null);
             } else {
               c = rollCard(g, p, f.pool, rarity);
@@ -579,7 +579,7 @@ window.Engine = (function () {
   }
 
   function rollCard(g, p, pool, rarity) {
-    let cands = (window.CARDS || []);
+    let cands = (window.CARDS || []).filter(c => !c.token);
     if (pool === 'neutral') cands = cands.filter(c => c.race === 'neutral');
     else if (pool === 'minion') cands = cands.filter(c => c.race === p.race && c.type === 'minion');
     else if (pool === 'spell') cands = cands.filter(c => c.race === p.race && c.type === 'spell');
@@ -588,7 +588,7 @@ window.Engine = (function () {
     // 新卡池里某些种族（娜迦/巨魔）没有卡：按类型回退到中立 / 全池
     if (!cands.length && pool && pool !== 'any' && pool !== 'neutral') {
       const tp = pool === 'minion' ? 'minion' : pool === 'spell' ? 'spell' : pool === 'equip' ? 'equip' : null;
-      cands = (window.CARDS || []).filter(c => !tp || c.type === tp);
+      cands = (window.CARDS || []).filter(c => !c.token && (!tp || c.type === tp));
     }
     if (rarity) {
       const sub = cands.filter(c => c.rarity === rarity);
@@ -637,7 +637,7 @@ window.Engine = (function () {
         c = (window.CARDS || []).find(x => x.name === spec.name);
         if (!c) c = rollCard(g, p, spec.pool || 'any', rarity || null);
       } else if (spec.race) {
-        const pool = (window.CARDS || []).filter(x => x.race === spec.race && (!spec.pool || x.type === spec.pool));
+        const pool = (window.CARDS || []).filter(x => !x.token && x.race === spec.race && (!spec.pool || x.type === spec.pool));
         c = pool.length ? pick(pool) : rollCard(g, p, spec.pool || 'any', rarity || null);
       } else {
         c = rollCard(g, p, spec.pool, rarity);
@@ -1775,7 +1775,7 @@ window.Engine = (function () {
     const p = g.players[pid];
     const race = pick(SUPPORT_RACES);
     const type = pick(['minion', 'spell', 'equip']);
-    const pool = (window.CARDS || []).filter(c => c.race === race && c.type === type && ['epic', 'legend', 'mythic'].includes(c.rarity));
+    const pool = (window.CARDS || []).filter(c => !c.token && c.race === race && c.type === type && ['epic', 'legend', 'mythic'].includes(c.rarity));
     if (!pool.length) return null;
     const card = pick(pool);
     // 提示必须写清：X族 什么级别 什么类型的支援卡

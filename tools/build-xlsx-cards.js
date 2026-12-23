@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'data', 'src', 'cards-xlsx.psv');
 const WEB = path.join(ROOT, 'web', 'data');
 
-const RACE_MAP = { '人族': 'human', '精灵': 'elf', '矮人': 'dwarf', '兽族': 'orc', '亡灵': 'undead', '恶魔': 'demon', '龙族': 'dragon', '元素': 'elemental', '中立': 'neutral', '通用': 'neutral' };
+const RACE_MAP = { '人族': 'human', '精灵': 'elf', '矮人': 'dwarf', '兽族': 'orc', '亡灵': 'undead', '恶魔': 'demon', '龙族': 'dragon', '元素': 'elemental', '中立': 'neutral', '通用': 'neutral', '娜迦': 'naga', '巨魔': 'troll' };
 const TYPE_MAP = { '随从': 'minion', '法术': 'spell', '装备': 'equip' };
 const RAR_MAP = { '普通': 'common', '稀有': 'rare', '史诗': 'epic', '传说': 'legend', '神话': 'mythic', '防御塔': 'epic' };
 const RARITY_CN = { common: '普通', rare: '稀有', epic: '史诗', legend: '传说', mythic: '神话' };
@@ -317,22 +317,27 @@ function analyze(card, parsed, rawText) {
 }
 
 // ───────── 读取数据并编译 ─────────
-const lines = fs.readFileSync(SRC, 'utf8').replace(/\r/g, '').split('\n').filter(l => l.trim());
-if (lines.length !== 505) { console.error(`✗ 原始数据应为 505 行，实际 ${lines.length}`); process.exit(1); }
+const readPSV = f => fs.existsSync(path.join(ROOT, 'data', 'src', f)) ? fs.readFileSync(path.join(ROOT, 'data', 'src', f), 'utf8').replace(/\r/g, '').split('\n').filter(l => l.trim()) : [];
+const baseLines = readPSV('cards-xlsx.psv');
+const genLines = readPSV('cards-generated.psv');
+const tokenLines = readPSV('cards-tokens.psv');
+if (baseLines.length !== 505) { console.error(`✗ 原始表转录应为 505 行，实际 ${baseLines.length}`); process.exit(1); }
+const lines = baseLines.concat(genLines);
+if (lines.length !== 1760) { console.error(`✗ 收集卡总数应为 1760（505 原表 + ${genLines.length} 补卡），实际 ${lines.length}`); process.exit(1); }
 const cards = [];
 const analysisRows = [];
 const stat = { auto: 0, manual: 0 };
 
-lines.forEach((line, idx) => {
+function compileRow(line, idx, isToken, tokenIdx) {
   const a = line.split('|');
-  if (a.length !== 7) { console.error(`第 ${idx + 2} 行字段数 ${a.length} ≠ 7：${line}`); process.exit(1); }
+  if (a.length !== 7) { console.error(`行字段数 ${a.length} ≠ 7：${line}`); process.exit(1); }
   const [nameR, typeR, raceR, atkR, hpR, rarR, effR] = a.map(x => x.trim());
   const name = nameR.replace(/\s+/g, ' ').trim();
   const type = TYPE_MAP[typeR];
   const raceRaw = raceR;
   const race = RACE_MAP[raceRaw] || (raceRaw === '龙族/恶魔' ? 'dragon' : null);
-  const id = 'x' + String(idx + 1).padStart(3, '0');
-  if (!name || !type || !race) { console.error(`第 ${idx + 2} 行无法映射：name=${name} type=${typeR} race=${raceR}`); process.exit(1); }
+  const id = isToken ? ('t' + String(tokenIdx + 1).padStart(3, '0')) : ('x' + String(idx + 1).padStart(3, '0'));
+  if (!name || !type || !race) { console.error(`卡牌无法映射：name=${name} type=${typeR} race=${raceR}`); process.exit(1); }
   let rarity = RAR_MAP[rarR];
   const rawEff = isBlankEffect(effR) ? '' : effR;
   if (!rarity) rarity = type === 'equip' ? equipRarityHeuristic(normText(rawEff)) : 'common';
@@ -354,6 +359,8 @@ lines.forEach((line, idx) => {
   card.fx = parsed.fx;
   Object.assign(card, parsed.flags);
   if (parsed.tags.length) card.tags = [...new Set([...(card.tags || []), ...parsed.tags])];
+  if (isToken) { card.token = true; }
+  if (idx >= baseLines.length && !isToken) card.generated = true;
   if (type === 'spell') {
     // 法术速度：按已解析效果估算（越小越先结算）；未识别给 50
     const SPEED_BASE = { nullify: 0, freeze: 10, execute: 15, dmg: 20, weak: 38, atk: 45, hp: 47, heal: 62, siege: 78, gold: 90, draw: 94 };
@@ -365,8 +372,10 @@ lines.forEach((line, idx) => {
   card.needsAdjudication = parsed.manual.length > 0 || parsed.fx.some(f => f.trigger === 'choice') || card.kw.includes('choice');
   if (card.needsAdjudication) stat.manual++; else stat.auto++;
   cards.push(card);
-  analysisRows.push({ row: idx + 2, id, name, type, race: RACE_CN[race], rarity: RARITY_CN[rarity], atk: card.atk, hp: card.hp, raw: rawEff, triggers: an.triggers.join(' / '), target: an.target, resolution: an.resolution, removal: an.removal, status: card.needsAdjudication ? '部分自动 / 需裁定' : '自动结算' });
-});
+  analysisRows.push({ row: isToken ? ('T' + (tokenIdx + 1)) : (idx + 2), id, name, type, race: RACE_CN[race], rarity: RARITY_CN[rarity], atk: card.atk, hp: card.hp, raw: rawEff, triggers: an.triggers.join(' / '), target: an.target, resolution: an.resolution, removal: an.removal, status: isToken ? '召唤物/衍生卡' : (idx >= baseLines.length ? '自动结算（补齐生成）' : (card.needsAdjudication ? '部分自动 / 需裁定' : '自动结算')) });
+}
+lines.forEach((line, idx) => compileRow(line, idx, false, 0));
+tokenLines.forEach((line, idx) => compileRow(line, idx, true, idx));
 
 fs.mkdirSync(WEB, { recursive: true });
 fs.writeFileSync(path.join(WEB, 'cards.json'), JSON.stringify(cards));
@@ -379,11 +388,15 @@ cards.forEach(c => {
   if (c.type === 'minion' && (c.atk < 0 || c.hp < 1)) errs.push(`${c.id}「${c.name}」攻血非法 ${c.atk}/${c.hp}`);
   if (c.type === 'spell' && c.speed < 0) errs.push(`${c.id} 速度非法`);
 });
+const collect = cards.filter(c => !c.token);
+if (collect.length !== 1760) errs.push(`收集卡应为 1760，实际 ${collect.length}`);
+const dupNames = {}; collect.forEach(c => { dupNames[c.name] = (dupNames[c.name] || 0) + 1; });
+const dups = Object.keys(dupNames).filter(n => dupNames[n] > 1);
 
 // 生成分析文档
 const md = [];
 md.push('# 卡牌表（卡牌.xlsx）解析报告\n');
-md.push(`> 由 \`tools/build-xlsx-cards.js\` 从 \`data/src/cards-xlsx.psv\`（505 行原件转录）生成，共 **${cards.length}** 张：随从 ${cards.filter(c => c.type === 'minion').length} / 法术 ${cards.filter(c => c.type === 'spell').length} / 装备 ${cards.filter(c => c.type === 'equip').length}。\n`);
+md.push(`> 由 \`tools/build-xlsx-cards.js\` 从 \`data/src/cards-xlsx.psv\`（505 行原件转录）+ \`data/src/cards-generated.psv\`（${genLines.length} 张按原表风格补齐，使 11 族 × 160 = 1760 规模）+ \`data/src/cards-tokens.psv\`（${tokenLines.length} 张召唤物/衍生卡，不计入 1760）生成，共 **${collect.length}** 张收集卡（随从 ${collect.filter(c => c.type === 'minion').length} / 法术 ${collect.filter(c => c.type === 'spell').length} / 装备 ${collect.filter(c => c.type === 'equip').length}）+ **${cards.length - collect.length}** 张召唤物/衍生卡，总计 ${cards.length} 条记录。\n`);
 md.push(`- 自动结算：${stat.auto} 张；含多选/需裁定条款（仍可出牌与显示，未识别部分保留原文）：${stat.manual} 张。\n`);
 md.push('- 字段映射：卡牌种类→type（随从 minion / 法术 spell / 装备 equip）；种族→race（通用→neutral、龙族/恶魔按龙族并保留 tribe 标注）；稀有度→rarity（防御塔并为 epic 并保留 tags；装备空稀有度按描述强度启发式补档）。\n');
 md.push('- 战斗规则统一：攻/血取「N攻/N血」的数值（`3+1` 视为 4、`2*2` 视为 4、`？` 视为 0 并在文本保留）；法术无显式速度时按效果估算；装备无攻血字段。\n');
@@ -400,7 +413,8 @@ fs.mkdirSync(path.join(ROOT, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'docs', '卡牌表分析.md'), md.join('\n') + '\n');
 
 console.log('—— 构建统计 ——');
-console.log('卡牌总数:', cards.length, '随从', cards.filter(c => c.type === 'minion').length, '法术', cards.filter(c => c.type === 'spell').length, '装备', cards.filter(c => c.type === 'equip').length);
+console.log('收集卡总数:', collect.length, '随从', collect.filter(c => c.type === 'minion').length, '法术', collect.filter(c => c.type === 'spell').length, '装备', collect.filter(c => c.type === 'equip').length, '｜召唤物/衍生卡:', cards.length - collect.length);
+if (dups.length) console.warn('提示：同名收集卡（多版本/同批重复）共', dups.length, '个：', dups.slice(0, 12).join('、'));
 console.log('自动结算:', stat.auto, '含需裁定条款:', stat.manual);
 const byR = {}; cards.forEach(c => byR[c.rarity] = (byR[c.rarity] || 0) + 1); console.log('稀有度:', JSON.stringify(byR));
 console.log('解析报告 → docs/卡牌表分析.md');
