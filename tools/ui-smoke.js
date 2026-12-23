@@ -30,10 +30,17 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   await page.waitForSelector('.evtitle');
 
   // 跑团 10 个事件
+  let optTops = null;
   for (let i = 0; i < 10; i++) {
     for (let pid = 0; pid < 3; pid++) {
       await page.click(`.pcard[data-pid="${pid}"]`);
       await page.click('.opt >> nth=0');
+    }
+    // 固定选项位置：不同事件正文长短不同，但四个选项的落点必须一致
+    const tops = await page.$$eval('#hMain .opt', els => els.map(e => Math.round(e.getBoundingClientRect().top)));
+    if (optTops === null) optTops = tops;
+    else if (tops.length !== optTops.length || tops.some((v, k) => Math.abs(v - optTops[k]) > 1)) {
+      errors.push(`事件 ${i + 1} 选项位置漂移：${JSON.stringify(tops)} vs ${JSON.stringify(optTops)}`);
     }
     if (i === 0) await page.screenshot({ path: path.join(OUT, 'smoke-2-adventure.png') });
     await page.click('#btnReveal');

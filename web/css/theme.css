@@ -8,6 +8,7 @@
 /* ───────── 1. 阵营 Token ───────── */
 /* 中性 / 入口 / 未选族：星界黑曜 + 古金 + 寒光青（设计系统基准） */
 :root, :root[data-faction="neutral"], .f-neutral {
+  --f-bg-img:url("../assets/races/race-neutral.webp");
   --f-primary:#e6b85c; --f-primary-2:#7f9cf5; --f-primary-3:#9fe8ff; --f-ink:#1a1307;
   --f-bg:#0b0f16; --f-bg-2:#101622; --f-panel:#141c2b; --f-panel-2:#1a2437;
   --f-line:#28354b; --f-line-strong:#3a4c68;
@@ -26,6 +27,7 @@
 
 /* 兽族 · 血怒战鼓（赤红余烬 / 锻炉琥珀 / 极重黑体 / 切角） */
 :root[data-faction="orc"], .f-orc {
+  --f-bg-img:url("../assets/races/race-orc.webp");
   --f-primary:#ff5a36; --f-primary-2:#ffb347; --f-primary-3:#ff8f6b; --f-ink:#1c0903;
   --f-bg:#110b0a; --f-bg-2:#1a100d; --f-panel:#231512; --f-panel-2:#2e1b16;
   --f-line:#4a2b22; --f-line-strong:#6e3c2d;
@@ -43,6 +45,7 @@
 }
 /* 人族 · 圣光与钢（圣金 / 钢蓝 / 典雅衬线 / 圣堂光束） */
 :root[data-faction="human"], .f-human {
+  --f-bg-img:url("../assets/races/race-human.webp");
   --f-primary:#efcf84; --f-primary-2:#5c9be6; --f-primary-3:#cfe4ff; --f-ink:#1c1504;
   --f-bg:#0a1220; --f-bg-2:#101a2c; --f-panel:#142138; --f-panel-2:#1b2d4a;
   --f-line:#2c4161; --f-line-strong:#466590;
@@ -60,6 +63,7 @@
 }
 /* 亡灵 · 天灾瘟疫（瘟疫酸绿 / 幽魂紫 / 仿宋等宽 / 缝线虚线） */
 :root[data-faction="undead"], .f-undead {
+  --f-bg-img:url("../assets/races/race-undead.webp");
   --f-primary:#98e06d; --f-primary-2:#b7a4ff; --f-primary-3:#dad5c0; --f-ink:#0a1308;
   --f-bg:#080d0a; --f-bg-2:#0d1410; --f-panel:#121b14; --f-panel-2:#18261c;
   --f-line:#273a2b; --f-line-strong:#3d5642;
@@ -77,6 +81,7 @@
 }
 /* 精灵 · 月井密林（月玉翠 / 月银蓝 / 楷体 / 叶形圆角） */
 :root[data-faction="elf"], .f-elf {
+  --f-bg-img:url("../assets/races/race-elf.webp");
   --f-primary:#7ce8b4; --f-primary-2:#bdd6ff; --f-primary-3:#f6e9c4; --f-ink:#07160e;
   --f-bg:#06110d; --f-bg-2:#0a1a14; --f-panel:#0e2119; --f-panel-2:#142c22;
   --f-line:#204033; --f-line-strong:#33634e;
@@ -94,6 +99,7 @@
 }
 /* 娜迦 · 深海潮汐（海渊青 / 深海靛 / 几何圆体 / 流体胶囊） */
 :root[data-faction="naga"], .f-naga {
+  --f-bg-img:url("../assets/races/race-naga.webp");
   --f-primary:#4fe6dc; --f-primary-2:#6e8cff; --f-primary-3:#c5f8ff; --f-ink:#03161a;
   --f-bg:#051018; --f-bg-2:#081b25; --f-panel:#0a2531; --f-panel-2:#0e303f;
   --f-line:#164556; --f-line-strong:#276679;
@@ -111,6 +117,7 @@
 }
 /* 巨龙 · 熔金龙巢（熔火橙 / 帝王金 / 古籍衬线 / 龙鳞纹） */
 :root[data-faction="dragon"], .f-dragon {
+  --f-bg-img:url("../assets/races/race-dragon.webp");
   --f-primary:#ff8a3a; --f-primary-2:#f5c451; --f-primary-3:#ffd9a0; --f-ink:#1e0b03;
   --f-bg:#100a08; --f-bg-2:#19100c; --f-panel:#22150e; --f-panel-2:#2d1c12;
   --f-line:#4a2e1c; --f-line-strong:#744724;
@@ -128,6 +135,7 @@
 }
 /* 恶魔 · 燃烧军团（邪能紫 / 恶魔法术绿 / 窄黑体 / 霓虹锐角） */
 :root[data-faction="demon"], .f-demon {
+  --f-bg-img:url("../assets/races/race-demon.webp");
   --f-primary:#ec62ff; --f-primary-2:#a6ff57; --f-primary-3:#ff6f91; --f-ink:#150418;
   --f-bg:#0b0710; --f-bg-2:#130c1a; --f-panel:#1a1025; --f-panel-2:#241632;
   --f-line:#3b2452; --f-line-strong:#5c3a7c;
@@ -145,6 +153,7 @@
 }
 /* 巨魔 · 丛林巫毒（提基琥珀 / 巫毒青绿 / 圆润图腾 / 织纹） */
 :root[data-faction="troll"], .f-troll {
+  --f-bg-img:url("../assets/races/race-troll.webp");
   --f-primary:#ffa84a; --f-primary-2:#38d8c1; --f-primary-3:#ffe38f; --f-ink:#1c1103;
   --f-bg:#0f120a; --f-bg-2:#161b10; --f-panel:#1f2415; --f-panel-2:#29301b;
   --f-line:#454c2b; --f-line-strong:#687245;
@@ -162,6 +171,7 @@
 }
 /* 矮人 · 铁炉堡锻炉（锻铜 / 秘银钢蓝 / 粗衬线 / 铆钉斜面） */
 :root[data-faction="dwarf"], .f-dwarf {
+  --f-bg-img:url("../assets/races/race-dwarf.webp");
   --f-primary:#e39a50; --f-primary-2:#9dbcd8; --f-primary-3:#ffd796; --f-ink:#1d1106;
   --f-bg:#0f0d0b; --f-bg-2:#171411; --f-panel:#211b16; --f-panel-2:#2c241c;
   --f-line:#463a2d; --f-line-strong:#6c5841;
@@ -179,6 +189,7 @@
 }
 /* 元素 · 原初乱流（冰电青 / 熔火橙 / 风暴紫 / 细几何体 / 棱光玻璃） */
 :root[data-faction="elemental"], .f-elemental {
+  --f-bg-img:url("../assets/races/race-elemental.webp");
   --f-primary:#84e9ff; --f-primary-2:#ff9257; --f-primary-3:#b996ff; --f-ink:#05131f;
   --f-bg:#07101d; --f-bg-2:#0b1729; --f-panel:#10203a; --f-panel-2:#162a48;
   --f-line:#274261; --f-line-strong:#3f668f;
@@ -1343,6 +1354,84 @@ body.play{background:var(--f-bg)}
 }
 body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ease, border-color .2s ease, box-shadow .2s ease}
 
+/* ───────── 18b. 左侧玩家框：阵营原画缩略图（右实左隐） ───────── */
+.pcard{
+  position:relative; overflow:hidden; isolation:isolate;
+  margin-bottom:10px; padding:11px 12px 11px 14px;
+  border-radius:var(--f-radius-panel);
+  background:linear-gradient(135deg, color-mix(in srgb, var(--f-primary) 9%, var(--f-panel-2)), var(--f-panel) 58%);
+  border:1px solid var(--f-line);
+  box-shadow:0 6px 18px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05);
+  transition:transform .16s ease, border-color .16s, box-shadow .16s, background .25s;
+}
+.pcard > *{position:relative; z-index:1}
+.pcard::before{
+  content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px;
+  border-radius:0 3px 3px 0; background:linear-gradient(180deg, var(--f-primary), var(--f-primary-2));
+  opacity:.88; z-index:2; pointer-events:none;
+}
+/* 缩略图只在左侧玩家栏显示：右侧原画可见，向左渐隐融入卡片底色 */
+.side .pcard::after{
+  content:""; display:block; position:absolute; top:0; right:0; bottom:0; width:74%;
+  z-index:0; pointer-events:none;
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--f-panel) 94%, transparent) 0%, color-mix(in srgb, var(--f-panel) 48%, transparent) 30%, color-mix(in srgb, var(--f-panel) 6%, transparent) 66%, color-mix(in srgb, var(--f-panel) 20%, transparent) 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--f-panel) 74%, transparent) 0%, transparent 54%),
+    var(--f-bg-img);
+  background-size:cover, cover, cover;
+  background-position:center, center, center right;
+  background-repeat:no-repeat;
+  -webkit-mask-image:linear-gradient(to left, #000 0%, rgba(0,0,0,.94) 26%, rgba(0,0,0,.6) 54%, rgba(0,0,0,.18) 82%, transparent 100%);
+  mask-image:linear-gradient(to left, #000 0%, rgba(0,0,0,.94) 26%, rgba(0,0,0,.6) 54%, rgba(0,0,0,.18) 82%, transparent 100%);
+  filter:saturate(1.06) contrast(1.03);
+}
+.pcard:hover{transform:translateX(2px); border-color:color-mix(in srgb, var(--f-primary) 58%, var(--f-line)); box-shadow:0 10px 24px rgba(0,0,0,.3), 0 0 18px var(--f-glow)}
+.pcard.active{
+  border-color:var(--f-primary);
+  background:linear-gradient(135deg, color-mix(in srgb, var(--f-primary) 15%, var(--f-panel-2)), var(--f-panel) 62%);
+  box-shadow:0 0 0 1px var(--f-primary), 0 10px 26px rgba(0,0,0,.36), 0 0 22px var(--f-glow);
+}
+.pcard .phead{position:relative; margin-bottom:7px}
+.pcard .phead b{font-family:var(--f-head-font); font-weight:var(--f-head-weight); letter-spacing:.03em; color:var(--f-text); text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.pcard .pstats{color:var(--f-text); font-size:12px; gap:7px 10px; text-shadow:0 1px 2px rgba(0,0,0,.75); position:relative; z-index:1}
+.pcard .pstats span{white-space:nowrap}
+.pcard.dead{opacity:.5; filter:grayscale(.85)}
+
+/* ───────── 18c. 跑团事件：正文与四个选项固定占位 ───────── */
+.evtext{display:flex; align-items:center; min-height:calc(1.85em * 3 + 28px)}
+.opts{grid-template-rows:repeat(4, 58px); grid-auto-rows:58px; gap:9px; margin:16px 0 18px}
+.opt{
+  height:58px; min-height:58px; padding:0 16px; overflow:hidden;
+  display:flex; align-items:center; line-height:1.35;
+}
+.opt > b{flex:none}
+@media (max-width:1199px){
+  .evtext{min-height:calc(1.85em * 4 + 28px)}
+}
+
+/* ───────── 18d. 跑团历史入口：右侧栏顶部 / 玩家端事件头右侧 ───────── */
+.logbox .histbtn{
+  width:100%; margin:0 0 12px; display:flex; align-items:center; justify-content:center; gap:7px;
+  padding:9px 10px; font-size:13px;
+  background:linear-gradient(135deg, color-mix(in srgb, var(--f-primary) 16%, var(--f-panel-2)), var(--f-panel));
+  border:1px solid color-mix(in srgb, var(--f-primary) 40%, var(--f-line));
+  color:var(--f-text);
+  border-radius:var(--f-radius-btn);
+  box-shadow:0 6px 16px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.06);
+  text-shadow:none;
+}
+.logbox .histbtn:hover:not(:disabled){
+  border-color:var(--f-primary); color:var(--f-primary); transform:none;
+  box-shadow:0 8px 20px rgba(0,0,0,.26), 0 0 16px var(--f-glow);
+}
+.logbox .histbtn .hist-count{
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:20px; height:20px; padding:0 6px; border-radius:999px;
+  background:linear-gradient(135deg, var(--f-primary), var(--f-primary-2));
+  color:var(--f-ink); font-size:11px; font-weight:800; line-height:1;
+}
+.evhead #pHistBtn{margin-left:auto}
+
 /* ───────── 19. 响应式微调 ───────── */
 @media (max-width:960px){
   .brand .logo,.ptop .logo{width:34px;height:34px}
@@ -1367,4 +1456,7 @@ body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ea
   .modal-body{padding:14px}
   .winner{font-size:28px}
   .roomcode b{font-size:19px}
+  .evtext{min-height:calc(1.85em * 5 + 28px)}
+  .opts{grid-template-rows:repeat(4, 56px); grid-auto-rows:56px}
+  .opt{height:56px; min-height:56px; padding:0 12px; font-size:14.5px}
 }

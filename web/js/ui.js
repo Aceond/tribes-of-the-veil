@@ -216,6 +216,16 @@
   }
 
   function renderLog() {
+    // 跑团历史入口固定在右侧战报栏顶部（不再挤在主区底部）
+    const hb = $('#btnHist');
+    if (hb) {
+      const a = G && G.adventure;
+      const n = (a && Array.isArray(a.history)) ? a.history.length : 0;
+      hb.hidden = !(G && a);
+      hb.innerHTML = `📜 跑团历史 <span class="hist-count">${n}</span>`;
+      hb.title = `已揭晓 ${n} 个事件，点击查看跑团历史`;
+      hb.onclick = openHistory;
+    }
     if (!G) { $('#hLog').innerHTML = ''; return; }
     $('#hLog').innerHTML = G.log.slice(-120).reverse().map(l => `<div class="lline">${l}</div>`).join('');
   }
@@ -399,11 +409,10 @@
   <div class="evhead">事件 ${a.idx + 1} / ${a.deck.length}</div>
   <h2>🔒 ${esc(p.name)} 的选择仅本人可见</h2>
   <p class="dim">房主不能查看其他玩家的手牌与暗置选择。请在左侧切回自己的席位操作，或等待该玩家选择后由主持台「揭晓结算」。</p>
-  <div class="row end"><button class="btn" id="btnHist">📜 跑团历史（已揭晓 ${((a.history || []).length)} 个）</button>
+  <div class="row end">
     ${a.revealed ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>` : `<button class="btn primary big" id="btnReveal" ${G.players.filter(pl => pl.alive).every(pl => hasChosen(a, pl)) ? '' : 'disabled'}>揭晓结算</button>`}</div>
   <div class="picktable">${G.players.map(pl => `<div class="pickrow"><b>${esc(pl.name)}</b><span>${a.revealed ? '已揭晓（见跑团历史）' : (hasChosen(a, pl) ? '✔ 已选择' : '未选择')}</span></div>`).join('')}</div>
 </div>`;
-      const hb0 = $('#btnHist'); if (hb0) hb0.onclick = openHistory;
       const rv0 = $('#btnReveal'); if (rv0) rv0.onclick = () => act('revealEvent', {});
       if (a.revealed) { const nx0 = $('#btnNext'); if (nx0) nx0.onclick = () => act('nextEvent', {}); }
       return;
@@ -437,14 +446,12 @@
     }).join('')}
   </div>
   <div class="row end">
-    <button class="btn" id="btnHist">📜 跑团历史（已揭晓 ${((a.history || []).length)} 个）</button>
     ${a.revealed
       ? `<button class="btn primary big" id="btnNext">${a.idx + 1 >= a.deck.length ? '进入备战阶段 →' : '下一个事件 →'}</button>`
       : `<button class="btn primary big" id="btnReveal" ${(REMOTE ? G.players.filter(pl => pl.alive).every(pl => hasChosen(a, pl)) : E.allChosen(G)) ? '' : 'disabled'}>揭晓结算</button>`}
   </div>
 </div>`;
 
-    const hbn = $('#btnHist'); if (hbn) hbn.onclick = openHistory;
     m.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       act('choose', { pid: sel.player, optIdx: +b.dataset.i });
     });
@@ -461,9 +468,7 @@
       m.innerHTML = `<div class="panel">
   <h2>🔒 ${esc(p.name)} 的手牌仅本人可见</h2>
   <p class="dim">房主不能查看其他玩家的手牌（随从 / 法术 / 装备）。请在左侧切回自己的席位操作。</p>
-  <div class="row end"><button class="btn" id="btnHistPrep">📜 跑团历史（已揭晓 ${((G.adventure && G.adventure.history) || []).length} 个）</button></div>
 </div>`;
-      const hbp = $('#btnHistPrep'); if (hbp) hbp.onclick = openHistory;
       return;
     }
     const cost = E.drawCost(G, p);
@@ -527,10 +532,9 @@
         <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
-  <div class="row end"><button class="btn" id="btnHistPrep">📜 跑团历史</button><button class="btn primary big" id="btnToDuel" ${locked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
+  <div class="row end"><button class="btn primary big" id="btnToDuel" ${locked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
 </div>`;
 
-    const hbp = $('#btnHistPrep'); if (hbp) hbp.onclick = openHistory;
     m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('sellPending', { pid: p.id }); });
     m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('discardPending', { pid: p.id }); });
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
