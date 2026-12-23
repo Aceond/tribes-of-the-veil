@@ -152,10 +152,12 @@
       const name = ($('#gateHostName').value || '').trim();
       if (!name) return setMsg('先填你的名字');
       setMsg('创建中…');
+      const hostSeeAll = !!($('#gateHostSee') && $('#gateHostSee').checked);
+      setMsg('创建中…');
       try {
         const r = await fetch('/api/rooms', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ hostName: name, joinAsPlayer: true }),
+          body: JSON.stringify({ hostName: name, joinAsPlayer: true, hostSeeAll }),
         }).then(x => x.json());
         if (!r.ok) return setMsg(r.msg || '创建失败');
         const rid = r.roomId;

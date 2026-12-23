@@ -108,6 +108,28 @@ async function waitUp() {
     const hostProxy = await act(B.roomId, B.hostToken, 'choose', { pid: 0, optIdx: 0 });
     ok(!hostProxy.ok, '房主不应能替正在游戏的玩家操作');
 
+    // ── 开房选项：主持台可查看所有玩家事件与手牌（hostSeeAll: true） ──
+    const H = await req('POST', '/api/rooms', { hostName: '房主H', joinAsPlayer: true, hostSeeAll: true });
+    ok(H.ok && H.roomId, '创建房间 H（hostSeeAll）应成功');
+    const hp = await req('POST', '/api/rooms/' + H.roomId + '/join', { name: '乙', code: H.roomId });
+    ok(hp.ok && hp.pid === 1, 'H 房间应能加入玩家乙');
+    await act(H.roomId, hp.token, 'setSeat', { race: 'orc' });
+    await act(H.roomId, H.hostToken, 'setSeat', { pid: 0, race: 'human' });
+    const stH0 = await state(H.roomId, H.hostToken);
+    ok(stH0.hostSeeAll === true, '房间选项 hostSeeAll 应随房间视图下发');
+    const startH = await act(H.roomId, H.hostToken, 'startGame', {});
+    ok(startH.ok, 'H 房间应能开局：' + (startH.msg || ''));
+    const hv = await state(H.roomId, H.hostToken);
+    ok(hv.game.players[1].minions.length > 0 && hv.game.players[1].handHidden !== true, 'hostSeeAll：主持台应能看到玩家乙的手牌');
+    ok(hv.game.adventure.choices[1] === undefined, 'hostSeeAll：开局时玩家尚未选择');
+    const hChoose = await act(H.roomId, H.hostToken, 'choose', { pid: 1, optIdx: 0 });
+    ok(hChoose.ok, 'hostSeeAll：主持台应能替玩家乙选择事件');
+    const hv2 = await state(H.roomId, H.hostToken);
+    ok(hv2.game.adventure.choices[1] === 0, 'hostSeeAll：主持台应能看到玩家乙的事件选择（choices[1]=0）');
+    // 默认房间（未勾选 hostSeeAll）仍不可看
+    const hAfterDefault = await state(B.roomId, B.hostToken);
+    ok(hAfterDefault.hostSeeAll === false, '默认房间 hostSeeAll 应为 false（保护隐私）');
+
     // ── 观战系统：可随时加入、只读、看不到任何手牌；离开后令牌失效 ──
     const w1 = await req('POST', '/api/rooms/' + B.roomId + '/watch', { name: '观众甲', code: B.roomId });
     ok(w1.ok && w1.token && w1.spectator === true, '对局中应允许加入观战');
@@ -157,7 +179,7 @@ async function waitUp() {
     ok(closeC.ok, '主持台应能关闭房间');
     const afterClose = await state(C.roomId, C.hostToken);
     ok(!afterClose.you, '关闭房间后令牌应失效');
-    ok((await req('GET', '/api/meta')).rooms === 2, '关闭房间后房间数应减少（A、B 仍在）');
+    ok((await req('GET', '/api/meta')).rooms === 3, '关闭房间后房间数应减少（A、B、H 仍在）');
 
     // ── 服务端玩家：自动选事件 / 自动备战 ──
     const D = await req('POST', '/api/rooms', { hostName: '房主D', joinAsPlayer: false });
@@ -221,6 +243,8 @@ async function waitUp() {
     ok(aAfter.you && aAfter.you.role === 'host' && aAfter.code === A.roomId, '重启后主持令牌仍可续上房间 A');
     const dAfter = await state(ridD, hostD);
     ok(dAfter.game && (dAfter.game.phase === 'prep' || dAfter.game.phase === 'duel' || dAfter.game.phase === 'over'), '重启后对局状态应恢复');
+    const hAfter = await state(H.roomId, H.hostToken);
+    ok(hAfter.hostSeeAll === true && hAfter.game && hAfter.game.players[1].minions.length > 0, '重启后 hostSeeAll 选项与完整视图应保留');
 
     console.log(fails ? `\n✗ ${fails} 项失败` : '\n✓ 全部通过');
     if (fails) console.log('服务器输出：\n' + (srvLog + srv.log).slice(-2000));

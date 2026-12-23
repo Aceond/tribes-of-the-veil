@@ -136,6 +136,7 @@ function roomSaveShape(room) {
     host: room.host,
     spectators: (room.spectators || []).map(s => ({ id: s.id, name: s.name, tokenHash: s.tokenHash, joinedAt: s.joinedAt })),
     cfg: room.cfg,
+    opts: { hostSeeAll: !!(room.opts && room.opts.hostSeeAll) },
     seats: room.seats.map(s => ({
       pid: s.pid, name: s.name, race: s.race, tokenHash: s.tokenHash,
       controller: s.controller, agent: s.agent, isServer: !!s.isServer,
@@ -184,13 +185,16 @@ function blankSeat(pid, name, opts) {
 }
 function stripPlain(seat) { delete seat._plainToken; return seat; }
 
-function blankRoom(id, cfg) {
+function blankRoom(id, cfg, opts) {
   const now = Date.now();
+  opts = opts || {};
   return {
     schema: 2, id, code: id,
     createdAt: now, updatedAt: now, lastActive: now,
     host: { name: '主持人', tokenHash: '', passSalt: null, passHash: null, seatPid: null },
     cfg: cleanCfg(DEFAULT_CFG, cfg || {}),
+    // 房间选项：hostSeeAll = 主持台可查看所有玩家的事件选择与手牌（默认 false，保护隐私）
+    opts: { hostSeeAll: !!opts.hostSeeAll },
     seats: [], spectators: [], custom: { groups: [], cards: [] },
     game: null, rev: 0,
     _clients: new Map(),   // connId -> { id, kind, role, pid, res, send, close }
@@ -200,7 +204,8 @@ function blankRoom(id, cfg) {
 
 function hydrateRoom(raw) {
   if (!raw || !raw.id) return null;
-  const room = blankRoom(normRid(raw.id), raw.cfg || {});
+  const room = blankRoom(normRid(raw.id), raw.cfg || {}, raw.opts || {});
+  room.opts.hostSeeAll = !!(raw.opts && raw.opts.hostSeeAll);
   room.code = normRid(raw.code || raw.id);
   room.createdAt = raw.createdAt || Date.now();
   room.updatedAt = raw.updatedAt || Date.now();
@@ -315,6 +320,7 @@ function viewFor(room, client) {
       alive: room.game && room.game.players[s.pid] ? !!room.game.players[s.pid].alive : true,
     })),
     cfg: room.cfg, races: RACES,
+    hostSeeAll: !!(room.opts && room.opts.hostSeeAll),
     customGroups: room.custom.groups || [],
     customCards: room.custom.cards || [],
     inLobby: !room.game,
@@ -332,8 +338,13 @@ function viewFor(room, client) {
   }
   if (room.game) {
     if (client.role === 'host') {
-      const hv = room.host.seatPid === null || room.host.seatPid === undefined ? -1 : room.host.seatPid;
-      base.game = Actions.mask(room.game, hv, hostVisibleExtraPids(room));
+      if (room.opts && room.opts.hostSeeAll) {
+        // 房间开启「主持台可查看玩家事件与手牌」：主持台拿到完整视图
+        base.game = Actions.mask(room.game, null);
+      } else {
+        const hv = room.host.seatPid === null || room.host.seatPid === undefined ? -1 : room.host.seatPid;
+        base.game = Actions.mask(room.game, hv, hostVisibleExtraPids(room));
+      }
     } else if (client.role === 'spectator') {
       base.game = Actions.mask(room.game, -1);
     } else {
@@ -577,7 +588,7 @@ function dispatch(room, actor, type, args) {
     pid = args.pid !== undefined && args.pid !== null ? (args.pid | 0) : room.host.seatPid;
     if (pid === null || pid === undefined) return { ok: false, msg: '请选择玩家', code: 'INVALID' };
     // 房主不能看其他玩家的手牌，因此也不能替正在游戏中的其他玩家操作（无设备 / 已离开托管席位除外）
-    if (pid !== room.host.seatPid) {
+    if (pid !== room.host.seatPid && !(room.opts && room.opts.hostSeeAll)) {
       const ps = room.seats[pid];
       const canProxy = ps && !ps.isServer && (ps.controller === 'host' || !!ps.leftAt);
       if (!canProxy) return { ok: false, msg: '房主不能查看/操作其他玩家的手牌，请让该玩家在自己的设备上操作（无设备或已离开的席位除外）', code: 'FORBIDDEN' };
@@ -754,7 +765,7 @@ async function handleAPI(req, res, url) {
     if (rooms.size >= MAX_ROOMS) return sendJSON(res, 503, { ok: false, msg: '服务器房间已满，请稍后再试' });
     const id = genRoomId();
     if (!id) return sendJSON(res, 503, { ok: false, msg: '房间码分配失败，请重试' });
-    const room = blankRoom(id, body.cfg || {});
+    const room = blankRoom(id, body.cfg || {}, { hostSeeAll: !!body.hostSeeAll });
     const hostName = cleanName(body.hostName, '主持人');
     const hostToken = genToken();
     const pass = body.hostPass ? String(body.hostPass) : (PASS_ARG || (PUBLIC ? crypto.randomBytes(4).toString('hex') : ''));

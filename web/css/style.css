@@ -573,3 +573,6 @@ html.duel-lock .d2-minions,html.duel-lock .d2-equips,html.duel-lock .d2-spells,h
   html.duel-lock .duel2{padding:6px 8px 0}
   html.duel-lock .pmain-wide .duel2{height:calc(100dvh - 50px)}
 }
+/* 创建房间选项（复选框） */
+.gateopt{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.5;color:#c6cbda;cursor:pointer;padding:2px 0}
+.gateopt input{flex:none;margin-top:2px;accent-color:var(--gold)}

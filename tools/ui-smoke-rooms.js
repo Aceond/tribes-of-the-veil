@@ -55,6 +55,8 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await host.screenshot({ path: path.join(OUT, 'rooms-1-gate.png') });
 
     // 创建房间（创建者同时占一个席位）
+    ok(await host.$('#gateHostSee') !== null, '创建房间卡片应提供「主持台可查看玩家事件与手牌」选项');
+    ok(await host.$eval('#gateHostSee', el => el.checked === false), '该选项默认不勾选（联机默认保护玩家隐私）');
     await host.fill('#gateHostName', '房主甲');
     await host.click('#gateCreate');
     await host.waitForSelector('.lobbyhead', { timeout: 8000 });

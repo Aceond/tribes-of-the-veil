@@ -284,7 +284,7 @@
   <div class="howto">
     ${lans.map(u => urlRow('局域网', u + path)).join('')}
     ${pubUrl ? urlRow(pubUrl.indexOf('trycloudflare') >= 0 ? '公网穿透' : '公网地址', pubUrl) : '<div class="dim">公网穿透未开启（需要时在主机上用 <code>start-tunnel.bat</code> 启动，或部署到公网服务器）。</div>'}
-    <div class="dim">玩家用手机 / 电脑浏览器打开上面任一地址，填名字和<b>房间码</b>加入；其他人也可在首页选「观战」输入房间码只读观看（不占座位、看不到任何人手牌）。没设备的玩家可以由主持台「加一个座位」，开局后在左侧点选该玩家代为操作。房主不能查看/操作其他正在游戏的玩家手牌。</div>
+    <div class="dim">玩家用手机 / 电脑浏览器打开上面任一地址，填名字和<b>房间码</b>加入；其他人也可在首页选「观战」输入房间码只读观看（不占座位、看不到任何人手牌）。没设备的玩家可以由主持台「加一个座位」，开局后在左侧点选该玩家代为操作。${ROOM && ROOM.hostSeeAll ? '<b>本房间已开启「主持台可查看玩家事件与手牌」</b>：主持台可在左侧点选任意玩家查看其手牌、事件选择并代为操作。' : '房主不能查看/操作其他正在游戏的玩家手牌（创建房间时勾选「主持台可查看玩家事件与手牌」可开启）。'}（离线游玩默认可看全部。）</div>
   </div>
   ${((ROOM && ROOM.spectators) || []).length ? `<div class="dim">👁 观战 ${ROOM.spectators.length} 人：${ROOM.spectators.map(s => esc(s.name)).join('、')}</div>` : ''}
   <h3>座位（${seats.length}/4）</h3>
