@@ -621,6 +621,38 @@ function scheduleAgents(room) {
   });
 }
 
+// 电脑玩家的装备选择：把待装装备装到格子够用、属性最高的随从
+function botEquipAction(pg, pid) {
+  const p = pg.players && pg.players[pid];
+  if (!p) return null;
+  const eqs = p.equips || [];
+  const mins = (p.minions || []).filter(m => m && (m.hp === undefined || m.hp > 0));
+  if (!eqs.length || !mins.length) return null;
+  for (const e of eqs) {
+    const extra = (e.fx || []).filter(f => f.op === 'slot').reduce((n, f) => n + (f.n || 0), 0);
+    const targets = mins.filter(m => ((m.equips || []).length) < E.equipSlotsOf(m) + extra);
+    if (!targets.length) continue;
+    targets.sort((a, b) => ((b.atk || 0) + (b.maxHp || 0)) - ((a.atk || 0) + (a.maxHp || 0)));
+    return { equipUid: e.uid, minionUid: targets[0].uid };
+  }
+  return null;
+}
+
+// 电脑玩家的法术选择：给还没派法术的参战战场各派一张可用法术
+function botCastAction(pg, pid) {
+  const d = pg.duel, p = pg.players && pg.players[pid];
+  if (!d || !p || !p.alive) return null;
+  const used = new Set();
+  Object.values(d.picks || {}).forEach(o => { if (o && o[pid] && o[pid].spell) used.add(o[pid].spell); });
+  const avail = (p.spells || []).filter(sp => sp && !sp.active && sp.cdRound !== d.round && !used.has(sp.uid));
+  if (!avail.length) return null;
+  const f = (d.fields || []).find(f => f.players.includes(pid) && !(((d.picks || {})[f.id] || {})[pid] || {}).spell);
+  if (!f) return null;
+  const sp = avail[0];
+  const mode = sp.modes && sp.modes.length > 1 ? Math.floor(Math.random() * sp.modes.length) : undefined;
+  return { fieldId: f.id, spellUid: sp.uid, mode };
+}
+
 function runAgents(room) {
   if (!rooms.has(room.id) || !room.game) return;
   for (const seat of room.seats) {
@@ -658,8 +690,11 @@ function runAgents(room) {
         }
         type = 'replace'; args = { uid: target.uid };
       } else if (!p.ready) {
+        const eqAct = botEquipAction(pg, pid);
         const cost = E.drawCost(pg, p);
-        if (p.gold >= cost) {
+        if (eqAct) {
+          type = 'equip'; args = eqAct;
+        } else if (p.gold >= cost) {
           const pools = ['minion', 'equip', 'spell', 'neutral'];
           const pool = pools[(seat.agent._drawN = (seat.agent._drawN || 0) + 1) % pools.length];
           type = 'draw'; args = { pool };
@@ -673,14 +708,23 @@ function runAgents(room) {
     } else if (pg.phase === 'duel') {
       const d = pg.duel;
       if (d && !d.revealed && pg.players[pid].alive) {
-        const used = new Set();
-        Object.values(d.picks || {}).forEach(o => { if (o && o[pid] && o[pid].minion) used.add(o[pid].minion); });
-        for (const f of d.fields || []) {
-          if (!f.players.includes(pid)) continue;
-          const pk = (d.picks[f.id] || {})[pid];
-          if (pk && pk.minion) continue;
-          const m = (pg.players[pid].minions || []).find(x => !used.has(x.uid) && E.minionUsable(pg, pid, x));
-          if (m) { type = 'assign'; args = { fieldId: f.id, minionUid: m.uid }; break; }
+        const eqAct = botEquipAction(pg, pid);
+        if (eqAct) {
+          type = 'equip'; args = eqAct;
+        } else {
+          const used = new Set();
+          Object.values(d.picks || {}).forEach(o => { if (o && o[pid] && o[pid].minion) used.add(o[pid].minion); });
+          for (const f of d.fields || []) {
+            if (!f.players.includes(pid)) continue;
+            const pk = (d.picks[f.id] || {})[pid];
+            if (pk && pk.minion) continue;
+            const m = (pg.players[pid].minions || []).find(x => !used.has(x.uid) && E.minionUsable(pg, pid, x));
+            if (m) { type = 'assign'; args = { fieldId: f.id, minionUid: m.uid }; break; }
+          }
+          if (!type) {
+            const castAct = botCastAction(pg, pid);
+            if (castAct) { type = 'cast'; args = castAct; }
+          }
         }
       }
     }
