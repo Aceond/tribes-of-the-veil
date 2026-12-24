@@ -2824,7 +2824,7 @@ window.Engine = (function () {
         const wm = ctx.units[winner];
         const wp = g.players[winner];
         let dmg = wm._atkNow;
-        if (wm._double) dmg *= 2;
+        // 双重攻击只作用于随从对战（strike 内连打两次），对基地伤害不翻倍
         if (wm._critP > 0 && R() < wm._critP) { dmg *= 2; log(g, `「${wm.name}」暴击！基地伤害翻倍`); }
         if (wm._extraBaseDmg) dmg += wm._extraBaseDmg;
         if (wm._doubleBaseDmg) dmg *= 2;
