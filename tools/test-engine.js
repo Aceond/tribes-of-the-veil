@@ -267,6 +267,28 @@ console.log('· F 持续混战，无先后手');
   const r2 = run(2);
   ok(r2.units[2].dead && r2.units[1].dead && r2.units[0].hp === 95 && r2.winner === 0, '第 2 小回合结果应与第 1 小回合完全相同（无轮换先手）');
 }
+// 双重攻击：每场战斗只有第一次出手连打两次，混战后续轮次 / 打第二个对手按普通一次结算
+console.log('· 双重攻击只在第一次出手生效');
+{
+  const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true, fReward: false });
+  for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+  G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+  const [pa, pb, pc] = G.players;
+  const ma = pa.minions[0], mb = pb.minions[0], mc = pc.minions[0];
+  ma.atk = 4; ma.hp = ma.maxHp = 99; ma.kw = ['doubleAttack']; ma.doubleAttack = true;
+  mb.atk = 0; mb.hp = mb.maxHp = 12;
+  mc.atk = 0; mc.hp = mc.maxHp = 12;
+  pa.hp = 50; pb.hp = 50; pc.hp = 50;
+  G.duel.picks.F = { 0: { minion: ma.uid }, 1: { minion: mb.uid }, 2: { minion: mc.uid } };
+  ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
+  E.revealAndResolve(G);
+  const rF = G.duel.results.find(r => r.field === 'F');
+  ok(rF && rF.winner === 0, '双重攻击混战：甲应获胜');
+  // 只有第一次打乙双打（8 伤，乙剩 4），打丙仅 4 伤（剩 8）；之后每轮各 4 伤：2 轮杀乙、3 轮杀丙 → 共 3 轮
+  ok(G.log.some(l => /战场 F：混战共进行 3 轮/.test(l)), '双重攻击仅首次生效时混战应进行 3 轮，实际日志：' + G.log.filter(l => /混战共进行/.test(l)).join(' | '));
+}
 
 // F 持续混战：同归于尽 = 平局；复活后继续打到最后
 console.log('· F 持续混战：全灭与复活');

@@ -1344,7 +1344,9 @@ window.Engine = (function () {
 
   // 单次打击（含新卡池：暴击 / 闪避 / 免疫 / 防御 / 反弹 / 双重攻击 / 吸血 / 首击减伤 等）
   function strike(g, attacker, defender) {
-    const times = attacker._double ? 2 : 1;
+    // 双重攻击：每场战斗只有第一次出手连打两次（混战后续轮次、再打其他对手都按普通一次结算）
+    let times = 1;
+    if (attacker._double && !attacker._doubleUsed) { times = 2; attacker._doubleUsed = true; }
     for (let t = 0; t < times; t++) {
       let dmg = attacker._atkNow;
       if (dmg <= 0) continue;
@@ -1629,7 +1631,7 @@ window.Engine = (function () {
     if (flags.reviveP) m._reviveP = Math.max(m._reviveP || 0, flags.reviveP);
     m._critP = flags.critP || 0; m._healOnHit = !!flags.healOnHit; m._healOnHurt = flags.healOnHurt || 0;
     m._firstHitReduce = flags.firstHitReduce || 0; m._firstAttackBase = !!flags.firstAttackBase;
-    m._fabUsed = false; m._fhrUsed = false; m._fdUsed = false;
+    m._fabUsed = false; m._fhrUsed = false; m._fdUsed = false; m._doubleUsed = false;
     m._capHit = m.capHit || 0; m._growAtkNow = !!m.growAtkOnHit;
     m._winNoBase = !!m.winNoBase; m._surviveWin = !!m.surviveWin; m._baseImmune = !!m.baseImmune;
     m._loseBaseDmg = !!m.loseBaseDmg; m._loseReduce = m.loseReduce || 0; m._loseToHeal = !!m.loseToHeal;

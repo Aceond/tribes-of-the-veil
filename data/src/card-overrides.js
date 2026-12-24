@@ -137,21 +137,19 @@ module.exports = {
       { trigger: 'battlecry', op: 'heal', n: 5, p: 0.3 },
     ],
   },
-  // 山岭巨人（平衡性调整，2026-12-24）：防御=1；若己方基地 ≥15 则 +2 攻击（原 +3）
+  // 山岭巨人：防御=1；若己方基地 ≥15 则 +3 攻击（2026-12-24 回调为原数值）
   x078: {
     kw: ['defense'], flags: { defense: 1 },
-    fx: [{ trigger: 'battlecry', op: 'atk', n: 2, dur: 'battle', cond: 'ownHp>=15' }],
-    text: '防御=1 如果你基地生命值大于等于15，则获得2点攻击',
+    fx: [{ trigger: 'battlecry', op: 'atk', n: 3, dur: 'battle', cond: 'ownHp>=15' }],
   },
-  // 山岭巨人二号（平衡性调整，2026-12-24）：防御=1；若己方基地 ≥15 则 +2/+2 并金币+1（原 +3/+3）
+  // 山岭巨人二号：防御=1；若己方基地 ≥15 则 +3/+3 并金币+1（2026-12-24 回调为原数值）
   x079: {
     kw: ['defense'], flags: { defense: 1 },
     fx: [
-      { trigger: 'battlecry', op: 'atk', n: 2, dur: 'battle', cond: 'ownHp>=15' },
-      { trigger: 'battlecry', op: 'hp', n: 2, dur: 'battle', cond: 'ownHp>=15' },
+      { trigger: 'battlecry', op: 'atk', n: 3, dur: 'battle', cond: 'ownHp>=15' },
+      { trigger: 'battlecry', op: 'hp', n: 3, dur: 'battle', cond: 'ownHp>=15' },
       { trigger: 'battlecry', op: 'gold', n: 1 },
     ],
-    text: '防御=1 如果你基地生命值大于等于15，则获得+2/+2。同时金币+1。',
   },
   // 恶魔猎手：如果获胜，按剩余生命回复基地
   x080: { fx: [], flags: { winHealRemain: true } },

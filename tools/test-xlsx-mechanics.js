@@ -251,10 +251,10 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     const r2 = G.duel.results.filter(x => x.field === 'A').pop();
     ok(r2.units[0].atk === 4 && r2.units[0].hp === 5, '炸药矿工：上次在此战败 → +1/+1（3/4 → 4/5），实际 ' + r2.units[0].atk + '/' + r2.units[0].hp);
   }
-  // 山岭巨人（平衡后）：基地 50 ≥ 15 → +2 攻（2→4）
+  // 山岭巨人：基地 50 ≥ 15 → +3 攻（2→5）
   const fShan = fight('山岭巨人', '步兵');
-  ok(fShan.r.units[0].atk === 4, '山岭巨人：基地 ≥15 时 +2 攻（2→4），实际 ' + fShan.r.units[0].atk);
-  // 山岭巨人 + 夜歌德鲁伊已平衡：2+2 攻 + 2 攻，双重攻击，但基地只吃 6 点（不翻倍）
+  ok(fShan.r.units[0].atk === 5, '山岭巨人：基地 ≥15 时 +3 攻（2→5），实际 ' + fShan.r.units[0].atk);
+  // 山岭巨人 + 夜歌德鲁伊：5 攻 + 装备 +2 攻 = 7 攻；对基地只按正常攻击力 7 点结算，不翻倍
   {
     const G = mkDuel(['山岭巨人'], ['步兵']);
     const staff = E.makeInstance(window.CARDS.find(c => c.id === 'x716'));
@@ -266,8 +266,8 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     G.duel.picks.B = {};
     E.revealAndResolve(G);
     const rCombo = G.duel.results.find(x => x.field === 'A');
-    ok(rCombo && rCombo.winner === 0 && rCombo.units[0].atk === 6, '平衡后 山岭巨人+夜歌德鲁伊 应为 6 攻双重攻击，实际 ' + (rCombo && rCombo.units[0] && rCombo.units[0].atk));
-    ok(G.players[1].hp === 50 - 6, '平衡后 山岭巨人+夜歌德鲁伊 对基地只造成 6 点伤害，实际 -' + (50 - G.players[1].hp));
+    ok(rCombo && rCombo.winner === 0 && rCombo.units[0].atk === 7, '山岭巨人+夜歌德鲁伊 应为 7 攻，实际 ' + (rCombo && rCombo.units[0] && rCombo.units[0].atk));
+    ok(G.players[1].hp === 50 - 7, '山岭巨人+夜歌德鲁伊 对基地只造成 7 点伤害，实际 -' + (50 - G.players[1].hp));
   }
   // 血色十字军：对手为亡灵 → +1/+1（测对手玩家种族）
   {
