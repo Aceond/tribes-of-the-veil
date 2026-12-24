@@ -1872,6 +1872,55 @@ window.Engine = (function () {
         }
         return;
       }
+      // 火焰风暴：对敌方随从造成 n 点伤害，并在下个小回合该战场再次触发
+      case 'dmgDelayed': {
+        const cur = ctx.field ? ctx.field.id : null;
+        const n = f.n || 2;
+        oppUnits().forEach(({ tid, om }) => {
+          om.hp -= n;
+          noteDamage(g, { fp: owner.id, fn: fxName, tp: tid, tn: om.name, kind: 'unit', n });
+          log(g, `${owner.name}「${m.name}」对 ${g.players[tid].name}「${om.name}」造成 ${n} 点伤害`);
+        });
+        if (cur && g.duel) {
+          g._delayedFieldDmg = g._delayedFieldDmg || [];
+          g._delayedFieldDmg.push({ ownerId: owner.id, fieldId: cur, n, round: g.duel.round, sub: g.duel.sub, name: f.name || '延时法术' });
+          log(g, `「${f.name || '延时法术'}」将在下个小回合的战场 ${cur} 再次触发`);
+        }
+        return;
+      }
+      // 黑暗帷幕：本场结算完成后弃置敌方出战随从（从手牌移除、装备退回），其持有者重新抽一张随从卡
+      case 'discardEnemyAfterField': {
+        oppUnits().forEach(({ om }) => { om._discardAfterField = owner.id; });
+        log(g, `${owner.name}「${m.name}」：本场结算完成后，敌方随从将被弃置并重新抽随从卡`);
+        return;
+      }
+      // 元素造物：随机抽取一张任意种族法术卡加入手牌并立即释放
+      case 'drawCastSpell': {
+        if ((ctx._castDepth || 0) >= 2) return;
+        const pool = (window.CARDS || []).filter(c => c.type === 'spell' && !c.token && c.id !== (m && m.cardId));
+        if (!pool.length) return;
+        const c = pick(pool);
+        const inst = makeSpell(c);
+        owner.spells = owner.spells || [];
+        owner.spells.push(inst);
+        log(g, `${owner.name}「${m.name}」抽取法术「${c.name}」并立即释放`);
+        ctx._castDepth = (ctx._castDepth || 0) + 1;
+        ctx._spellMode = true;
+        runSpell(g, inst, owner, ctx, 0);
+        ctx._spellMode = false;
+        ctx._castDepth--;
+        inst.cdRound = g.duel ? g.duel.round : 0;
+        return;
+      }
+      // 骸骨护卫：基地防御 +n，持续指定大回合数（当前大回合算第 1 回合）
+      case 'baseDefTemp': {
+        const cur = g.duel ? g.duel.round : 1;
+        const rounds = Math.max(1, f.rounds || 2);
+        owner._baseDefTempN = (owner._baseDefTempN || 0) + (f.n || 1);
+        owner._baseDefTempUntil = Math.max(owner._baseDefTempUntil || 0, cur + rounds - 1);
+        log(g, `${owner.name} 基地防御 +${f.n || 1}（持续 ${rounds} 回合：至第 ${owner._baseDefTempUntil} 大回合）`);
+        return;
+      }
       // 法力喷涌：若敌方本战场也释放了法术，则获得金币
       case 'goldIfEnemySpell': {
         const cur = ctx.field ? ctx.field.id : null;
@@ -2754,6 +2803,28 @@ window.Engine = (function () {
       // 新卡池：合并随从 / 装备属性，判定沉默与法术封锁
       armFieldUnits(g, ctx);
       g._probBonus = 0;
+      // 延时法术（火焰风暴）：下个小回合该战场再次触发，对敌方出战随从造成伤害
+      if (g._delayedFieldDmg && g._delayedFieldDmg.length) {
+        const keep = [];
+        for (const rec of g._delayedFieldDmg) {
+          if (rec.fieldId !== f.id) { keep.push(rec); continue; }
+          const due = (d.round > rec.round) || (d.round === rec.round && d.sub > rec.sub);
+          if (!due) { keep.push(rec); continue; }
+          let hit = 0;
+          for (const tid of ctx.fieldPlayers) {
+            if (tid === rec.ownerId) continue;
+            const om = ctx.units[tid];
+            if (om && om.hp > 0) {
+              om.hp -= rec.n;
+              noteDamage(g, { fp: rec.ownerId, fn: '法术·' + rec.name, tp: tid, tn: om.name, kind: 'unit', n: rec.n });
+              log(g, `${g.players[rec.ownerId] ? g.players[rec.ownerId].name : ''} 的「${rec.name}」延时触发：对 ${g.players[tid].name}「${om.name}」造成 ${rec.n} 点伤害`);
+              hit++;
+            }
+          }
+          if (!hit) log(g, `「${rec.name}」延时触发：战场 ${f.id} 没有敌方随从受到伤害`);
+        }
+        g._delayedFieldDmg = keep;
+      }
       // 法术：同战场按速度从低到高依次结算。同速双方一起结算，
       // 所以「无效化」这类先手牌必须速度更低，才真的抢在对手前面。
       const casters = ctx.fieldPlayers.map(pid => {
@@ -2920,6 +2991,8 @@ window.Engine = (function () {
             if (tp._baseCapRound === d_round(g) && tp._baseCapN) d = Math.min(d, tp._baseCapN);
             // 冰霜防御塔：基地防御永久减伤
             if (tp.baseDef) d = Math.max(0, d - tp.baseDef);
+            // 骸骨护卫：基地防御临时 +N（在持续回合内有效）
+            if (tp._baseDefTempN && d_round(g) <= (tp._baseDefTempUntil || 0)) d = Math.max(0, d - tp._baseDefTempN);
             const dealt = d > 0 ? damageBase(g, tp, d, wp, note, 0, wm.name) : 0;
             res.dmg += dealt;
             res.hits.push({ pid: tid, dmg: dealt });
@@ -2967,6 +3040,29 @@ window.Engine = (function () {
       }
       // 战斗结束触发（获胜 / 战败 / 平局 / 战后效果）
       runFieldEndTriggers(g, ctx, winner);
+      // 黑暗帷幕：本场结算完成后，被标记的敌方随从弃置（从手牌移除、装备退回），其持有者重新抽一张随从卡
+      {
+        const discardedPids = [];
+        for (const pid of ctx.fieldPlayers) {
+          const m = ctx.units[pid];
+          if (!m || m._discardAfterField == null) continue;
+          const byPid = m._discardAfterField;
+          delete m._discardAfterField;
+          if (byPid === pid) continue;
+          const ownerP = g.players[pid];
+          const idx = ownerP.minions.findIndex(x => x.uid === m.uid);
+          if (idx < 0) continue;
+          ownerP.minions.splice(idx, 1);
+          if (m.equips && m.equips.length) { m.equips.forEach(e => ownerP.equips.push(e)); m.equips = []; }
+          log(g, `<b>${ownerP.name} 的「${m.name}」结算完成，被弃置</b>`);
+          discardedPids.push(pid);
+        }
+        for (const pid of discardedPids) {
+          const ownerP = g.players[pid];
+          if (minionSlotCount(ownerP.minions) < MINION_CAP) drawByKind(g, ownerP, 1, '随从');
+          else log(g, `${ownerP.name} 的随从格已满，未能重新抽取随从卡`);
+        }
+      }
       delete g._probBonus;
       // 冷却
       for (const pid of ctx.fieldPlayers) {

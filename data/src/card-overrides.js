@@ -580,6 +580,8 @@ module.exports = {
   x390: { fx: [{ trigger: 'cast', op: 'enemyHpCond', n: 2, condHp: 5, extra: 1 }] },
   // 毒蛇陷阱：敌方随从 -2 攻击，若剩余攻击仍 ≥5 则再 -1
   x391: { fx: [{ trigger: 'cast', op: 'weakCond', n: 2, condAtk: 5, extra: 1 }] },
+  // 火焰风暴：对敌方随从 2 点伤害；下个小回合该战场再次触发 2 点伤害
+  x382: { fx: [{ trigger: 'cast', op: 'dmgDelayed', n: 2, name: '火焰风暴' }] },
   // 自然宁静：己方基地回复 10 点生命，其他玩家基地回复 2 点生命
   x398: { fx: [{ trigger: 'cast', op: 'heal', n: 10 }, { trigger: 'cast', op: 'enemyHeal', n: 2 }] },
   // 啤酒节：敌方随从攻击 -2，己方出战随从攻击 -1（所有战场生效）
@@ -602,8 +604,12 @@ module.exports = {
       { trigger: 'cast', op: 'hp', n: -3, dur: 'perm' },
     ],
   },
-  // 骸骨护卫：己方基地防御 +1
-  x423: { fx: [{ trigger: 'cast', op: 'baseDef', n: 1 }] },
+  // 骸骨护卫：己方基地防御 +1，持续两回合（当前大回合 + 下一大回合）
+  x423: { fx: [{ trigger: 'cast', op: 'baseDefTemp', n: 1, rounds: 2 }] },
+  // 黑暗帷幕：本场结算完成后弃置敌方出战随从（装备退回），其持有者重新抽一张随从卡
+  x431: { fx: [{ trigger: 'cast', op: 'discardEnemyAfterField' }] },
+  // 元素造物：随机抽取一张任意种族法术卡加入手牌并立即释放
+  x456: { fx: [{ trigger: 'cast', op: 'drawCastSpell' }] },
   // 暗影箭：开战前对敌方随从造成 1 点伤害，每次使用伤害 +1（永久成长）
   x428: { fx: [{ trigger: 'battlecry', op: 'dmg', n: 1, grow: 1 }] },
   // 鲜血力量：支付 2 点基地生命发动；若本次战场获胜，回复随从攻击力的生命

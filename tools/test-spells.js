@@ -50,6 +50,7 @@ function mk(card, useSpell, opts = {}) {
   E.assign(G, 0, 'A', m0.uid); E.assign(G, 1, 'A', m1.uid);
   E.cast(G, 1, 'A', p1sp.uid);
   if (useSpell) { const r = E.cast(G, 0, 'A', sp.uid); if (!r.ok) return { err: r.msg }; }
+  const origMi0 = p0.minions.length, origMi1 = p1.minions.length;
   const logFrom = G.log.length;
   E.revealAndResolve(G);
   const logs = G.log.slice(logFrom);
@@ -60,7 +61,7 @@ function mk(card, useSpell, opts = {}) {
     atk0: P0.minions[0].atk, hpM0: P0.minions[0].maxHp, atk1: P1.minions[0].atk,
     active: (P0.activeSpells || []).length,
   };
-  return { G, P0, P1, m0, m1, sp, logs, text: logs.join('\n'), snap };
+  return { G, P0, P1, m0, m1, sp, logs, text: logs.join('\n'), snap, orig: { mi0: origMi0, mi1: origMi1 } };
 }
 
 // ── 1. 全量法术：无异常 + 与基准局对比必须有变化 ──
@@ -167,6 +168,54 @@ console.log('· 关键法术效果回归');
   const g5 = mk(byId('x381'), true, { m0atk: 0, m1atk: 0, p1sp: null });
   // p1sp:null 会回落到默认法术，这里直接检查逻辑分支覆盖即可
   ok(g5.snap.g0 >= 10, '法力喷涌：未释放法术时不应报错');
+  // 火焰风暴：本回合 2 伤，下个小回合该战场再次触发 2 伤
+  {
+    const r = mk(byId('x382'), true, { m1hp: 8, m0atk: 0, m1atk: 0 });
+    ok(/对 玩家2「.*」造成 2 点伤害/.test(r.text) && /将在下个小回合的战场 A 再次触发/.test(r.text), '火焰风暴：施放当回合应造成 2 点伤害并登记下回合再次触发');
+    E.nextSub(r.G);
+    const mm0 = r.P0.minions[1], mm1 = r.P1.minions[1];
+    ok(!!mm0 && !!mm1, '火焰风暴：下个小回合应有可派出的新随从');
+    E.assign(r.G, 0, 'A', mm0.uid); E.assign(r.G, 1, 'A', mm1.uid);
+    const L = r.G.log.length;
+    E.revealAndResolve(r.G);
+    const t2 = r.G.log.slice(L).join('\n');
+    ok(/火焰风暴」延时触发：对 玩家2「.*」造成 2 点伤害/.test(t2), '火焰风暴：下个小回合该战场应再次触发 2 点伤害');
+  }
+  // 黑暗帷幕：本场敌方随从结算完成后弃置（装备退回），其持有者重新抽一张随从卡
+  {
+    const r = mk(byId('x431'), true, { m0atk: 0, m1atk: 0 });
+    ok(r.P1.minions.every(x => x.uid !== r.m1.uid), '黑暗帷幕：本场敌方随从结算后应从手牌被弃置');
+    ok(r.P1.minions.length === r.orig.mi1, '黑暗帷幕：弃置后应重新抽回 1 张随从（数量保持 ' + r.orig.mi1 + '），实际 ' + r.P1.minions.length);
+    ok(/「.*」结算完成，被弃置/.test(r.text) && /抽取「/.test(r.text), '黑暗帷幕：战报应出现弃置与重新抽随从记录');
+  }
+  // 元素造物：随机抽取一张任意种族法术并立即释放（该法术加入手牌）
+  {
+    const r = mk(byId('x456'), true, { m0atk: 0, m1atk: 0 });
+    ok(r.P0.spells.length === 2, '元素造物：应抽取 1 张随机法术加入手牌（1→2），实际 ' + r.P0.spells.length);
+    ok(/抽取法术「.*」并立即释放/.test(r.text), '元素造物：战报应出现抽取并立即释放记录');
+  }
+  // 骸骨护卫：基地防御 +1 持续两回合（本大回合 + 下一大回合），第 3 大回合失效
+  {
+    const r = mk(byId('x423'), true, { m0atk: 0, m1atk: 9, p0hp: 30, m1hp: 20 });
+    ok(/基地防御 \+1（持续 2 回合/.test(r.text), '骸骨护卫：应记录基地防御 +1 持续两回合');
+    ok(r.P0._baseDefTempUntil === 2, '骸骨护卫：持续时间应到第 2 大回合，实际 ' + r.P0._baseDefTempUntil);
+    ok(r.P0.hp === 22, '骸骨护卫：第 1 大回合基地伤害 9-1=8（30→22），实际 ' + r.P0.hp);
+    const fightRound = (round) => {
+      r.G.duel.round = round; r.G.duel.revealed = false;
+      for (const f of r.G.duel.fields) r.G.duel.picks[f.id] = {};
+      E.assign(r.G, 0, 'A', r.m0.uid); E.assign(r.G, 1, 'A', r.m1.uid);
+      E.revealAndResolve(r.G);
+    };
+    fightRound(2);
+    ok(r.P0.hp === 14, '骸骨护卫：第 2 大回合仍减伤 1（22→14），实际 ' + r.P0.hp);
+    fightRound(3);
+    ok(r.P0.hp === 5, '骸骨护卫：第 3 大回合减伤失效（14→5），实际 ' + r.P0.hp);
+  }
+  // 自然宁静：自己基地 +10，其他玩家基地 +2
+  {
+    const r = mk(byId('x398'), true, { m0atk: 0, m1atk: 0, p0hp: 30, p1hp: 30 });
+    ok(r.P0.hp === 40 && r.P1.hp === 32, '自然宁静：己方基地 30→40、其他玩家 30→32，实际 ' + r.P0.hp + '/' + r.P1.hp);
+  }
   // 矮人机甲炸弹：每个敌方随从 3 伤 + 敌方基地 3 伤
   const g6 = mk(byId('x407'), true, { m0atk: 0, m1atk: 0, m1hp: 8, p1hp: 30 });
   ok(/对 玩家2「.*」造成 3 点伤害/.test(g6.text) && /基地造成 3 点伤害/.test(g6.text) && g6.P1.hp === 27, '矮人机甲炸弹：应对敌方随从与基地各造成 3 点伤害，基地实际 ' + g6.P1.hp);
