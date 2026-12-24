@@ -123,15 +123,59 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     // 备战
     await host.waitForSelector('.drawbar', { timeout: 8000 });
     await p1.waitForSelector('.drawbar', { timeout: 8000 });
-    for (const pool of ['minion', 'minion', 'equip', 'spell']) {
-      const b = await p1.$(`[data-pool="${pool}"]`);
-      if (b) { await b.click(); await sleep(180); }
-    }
-    // 主持台也给房主席位抽一次，确保战报里双方名字都有来源（不再依赖事件随机给的卡）
-    for (const pool of ['minion', 'spell', 'neutral', 'equip']) {
-      const hb = await host.$(`#hMain [data-pool="${pool}"]`);
-      if (hb && !(await host.$eval(`#hMain [data-pool="${pool}"]`, el => el.disabled))) { await hb.click(); await sleep(220); break; }
-    }
+    await p2.waitForSelector('.drawbar', { timeout: 8000 });
+    // 新规则：不再自动补齐随从，三名玩家各自用金币抽随从带满 10 格才能进决斗
+    const clickQ = async (page, sel) => {
+      const loc = page.locator(sel).first();
+      try { if (!(await loc.count())) return false; await loc.click({ timeout: 2500 }); return true; } catch (e) { return false; }
+    };
+    const fillPlayerMinions = async (page) => {
+      for (let g = 0; g < 25; g++) {
+        const st = await page.evaluate(() => {
+          const gm = window.Player && window.Player.getGame ? window.Player.getGame() : null;
+          if (!gm) return null;
+          const p = (gm.players || []).find(pl => !pl.handHidden);
+          if (!p) return null;
+          let s = 0; const types = new Set();
+          for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+          return { slots: s + types.size, pending: !!p.pendingCard, canDraw: p.gold >= (gm.cfg.drawCost || 2) || !!p.freeDraws };
+        });
+        if (!st || st.slots >= 10) return true;
+        if (st.pending) { if (await clickQ(page, '#pMain [data-replace]')) { await sleep(220); continue; } return false; }
+        if (!st.canDraw) { if (await clickQ(page, '#pMain [data-sell]')) { await sleep(220); continue; } return false; }
+        if (!(await clickQ(page, '#pMain [data-pool="minion"]'))) return false;
+        await sleep(220);
+      }
+      return false;
+    };
+    const fillHostMinions = async () => {
+      await host.click('.pcard[data-pid="0"]');
+      for (let g = 0; g < 25; g++) {
+        const st = await host.evaluate(() => {
+          const gm = window.UI && window.UI.getGame ? window.UI.getGame() : null;
+          const p = gm && gm.players && gm.players[0];
+          if (!p) return null;
+          let s = 0; const types = new Set();
+          for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+          return { slots: s + types.size, pending: !!p.pendingCard, canDraw: p.gold >= (gm.cfg.drawCost || 2) || !!p.freeDraws };
+        });
+        if (!st || st.slots >= 10) return true;
+        if (st.pending) { if (await clickQ(host, '#hMain [data-replace]')) { await sleep(220); continue; } return false; }
+        if (!st.canDraw) { if (await clickQ(host, '#hMain [data-sell]')) { await sleep(220); continue; } return false; }
+        if (!(await clickQ(host, '#hMain [data-pool="minion"]'))) return false;
+        await sleep(220);
+      }
+      return false;
+    };
+    ok(await fillHostMinions(), '房主应能抽随从带满 10 格');
+    ok(await fillPlayerMinions(p1), '玩家阿狗应能抽随从带满 10 格');
+    ok(await fillPlayerMinions(p2), '玩家阿猪应能抽随从带满 10 格');
+    // 玩家阿狗补满后再抽装备/法术，截图里能看到备战手牌
+    await clickQ(p1, '#pMain [data-pool="equip"]'); await sleep(240);
+    await clickQ(p1, '#pMain [data-pool="spell"]'); await sleep(240);
+    // 主持台也给房主席位抽装备/法术，确保战报里双方名字都有来源
+    await clickQ(host, '#hMain [data-pool="spell"]'); await sleep(260);
+    await clickQ(host, '#hMain [data-pool="equip"]'); await sleep(260);
     await sleep(350);
     await p1.screenshot({ path: path.join(OUT, 'net-7-player-prep.png') });
     await host.screenshot({ path: path.join(OUT, 'net-8-host-prep.png') });

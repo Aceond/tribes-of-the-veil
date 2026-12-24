@@ -255,12 +255,14 @@
     const blocked = p.discardNeed > 0;
     const pending = p.pendingCard || null;
     const locked = blocked || !!pending;
+    const slots = E.minionSlotCount(p.minions);
     const evDraws = ((G.prep && G.prep.eventDraws) || {})[ME] || [];
     m.innerHTML = `<div class="panel">
   <div class="prephead">
     <h2>备战</h2>
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}${p.tech ? `　⚙ 科技 ${p.tech}` : ''}${p.freeDraws ? `　<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
+  ${slots < E.MINION_CAP ? `<div class="duelneed">⚠ 进入决斗前必须带满 ${E.MINION_CAP} 格随从：当前 <b>${slots}/${E.MINION_CAP}</b>，还差 <b>${E.MINION_CAP - slots}</b> 格。请用金币抽「种族随从 / 中立随从」补齐（不再自动补齐）。</div>` : ''}
   ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
   ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请处理多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）——可以<b>出售</b>多余随从按稀有度换金币，也可以<b>丢弃</b>（不返还金币）。</div>` : ''}
   ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：可以选一张旧随从替换，也可以<b>直接出售 / 丢弃刚抽到的这张新卡</b>（不占随从格）。
@@ -277,9 +279,9 @@
     <button class="btn primary" data-pool="equip" ${locked ? 'disabled' : ''}>装备</button>
     <button class="btn primary" data-pool="spell" ${locked ? 'disabled' : ''}>法术</button>
     <span class="hint">保底 ${p.pity}/9</span>
-    ${E.minionSlotCount(p.minions) >= E.MINION_CAP
-      ? `<span class="hint warn">随从已满 ${E.MINION_CAP} 张：抽到随从后再选替换目标</span>`
-      : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
+    ${slots >= E.MINION_CAP
+      ? `<span class="hint">随从已满 ${E.MINION_CAP} 格（抽到随从后可替换）</span>`
+      : `<span class="hint warn">随从 ${slots}/${E.MINION_CAP} · 还差 ${E.MINION_CAP - slots} 格，必须带满才能进决斗</span>`}
   </div>
   <h3>随从（${p.minions.length} 张 · 占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
@@ -802,5 +804,5 @@
   }
 
   // 由 boot.js 决定何时启动（仅联机玩家端）
-  window.Player = { init };
+  window.Player = { init, getGame: () => G };
 })();

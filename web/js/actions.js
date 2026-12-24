@@ -63,6 +63,11 @@
       host: true, phase: 'prep',
       run(E, G) {
         if (G.players.some(p => p.alive && (p.discardNeed > 0 || p.pendingCard))) return { ok: false, msg: '还有待处理的随从（超限多余随从 / 抽到的新随从），处理完才能进入决斗' };
+        // 进入战场硬性要求：每名存活玩家必须自己带满 10 格随从（不再自动补齐）
+        const short = G.players.filter(p => p.alive && E.minionSlotCount(p.minions) < E.MINION_CAP);
+        if (short.length) {
+          return { ok: false, msg: `进入决斗前每名存活玩家都必须带满 ${E.MINION_CAP} 格随从：` + short.map(p => `${p.name}（${E.minionSlotCount(p.minions)}/${E.MINION_CAP}）`).join('、') };
+        }
         E.startDuel(G); return ok();
       },
     },
@@ -234,7 +239,14 @@
     (extraPids || []).forEach(x => { if (x !== null && x !== undefined) allow.add(x); });
     const g = JSON.parse(JSON.stringify(G));
 
+    // 随从格占用是公开信息（用来判断能否进入决斗 / 显示随从数），脱敏时保留数量
+    const slotCount = arr => {
+      let s = 0; const types = new Set();
+      for (const m of arr || []) { if (m && m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+      return s + types.size;
+    };
     g.players.forEach(p => {
+      p.minionSlots = slotCount(p.minions);
       if (allow.has(p.id)) return;
       p.handHidden = true;
       p.minionCount = p.minions.length;

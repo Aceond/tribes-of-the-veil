@@ -1475,6 +1475,19 @@ body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ea
 .d2-field.just-revealed .rl:nth-child(n+7){animation-delay:.6s}
 .d2-field.just-revealed .fres{animation:lineReveal .42s ease-out both; animation-delay:.08s}
 
+/* 进入决斗硬性要求：带满 10 格随从 */
+.duelneed{
+  background:linear-gradient(135deg, rgba(118,82,24,.5), rgba(66,44,14,.38));
+  border:1px solid rgba(230,178,80,.45);
+  border-left:4px solid var(--f-primary);
+  color:#ffe3a6;
+  border-radius:var(--f-radius-btn);
+  padding:10px 13px; font-size:13px; line-height:1.6;
+  margin:10px 0;
+}
+.duelneed b{color:var(--f-primary-3, #ffe9a3)}
+.duel-need-warn{color:#ffd98a; font-weight:700; flex:1; min-width:200px; text-align:right}
+
 /* ───────── 19. 响应式微调 ───────── */
 @media (max-width:960px){
   .brand .logo,.ptop .logo{width:34px;height:34px}

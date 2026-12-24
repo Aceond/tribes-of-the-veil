@@ -143,6 +143,52 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await w1.waitForFunction(() => /备战/.test(document.querySelector('#pMain').textContent), { timeout: 8000 });
     ok(/手牌仅玩家本人可见|观战/.test(await w1.textContent('#pMain')), '观战端备战页只显示公开信息');
     await host.waitForSelector('#btnToDuel', { timeout: 8000 });
+    // 新规则：不再自动补齐随从，房主与玩家都要自己抽随从带满 10 格才能进决斗
+    const clickQ = async (page, sel) => {
+      const loc = page.locator(sel).first();
+      try { if (!(await loc.count())) return false; await loc.click({ timeout: 2500 }); return true; } catch (e) { return false; }
+    };
+    const fillHost = async (pid) => {
+      await host.click(`.pcard[data-pid="${pid}"]`);
+      for (let g = 0; g < 25; g++) {
+        const st = await host.evaluate(id => {
+          const gm = window.UI && window.UI.getGame ? window.UI.getGame() : null;
+          const p = gm && gm.players[id];
+          if (!p) return null;
+          let s = 0; const types = new Set();
+          for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+          return { slots: s + types.size, pending: !!p.pendingCard, canDraw: p.gold >= (gm.cfg.drawCost || 2) || !!p.freeDraws };
+        }, pid);
+        if (!st || st.slots >= 10) return true;
+        if (st.pending) { if (await clickQ(host, '#hMain [data-replace]')) { await sleep(220); continue; } return false; }
+        if (!st.canDraw) { if (await clickQ(host, '#hMain [data-sell]')) { await sleep(220); continue; } return false; }
+        if (!(await clickQ(host, '#hMain [data-pool="minion"]'))) return false;
+        await sleep(220);
+      }
+      return false;
+    };
+    const fillPlayer = async (page) => {
+      for (let g = 0; g < 25; g++) {
+        const st = await page.evaluate(() => {
+          const gm = window.Player && window.Player.getGame ? window.Player.getGame() : null;
+          if (!gm) return null;
+          const p = (gm.players || []).find(pl => !pl.handHidden);
+          if (!p) return null;
+          let s = 0; const types = new Set();
+          for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+          return { slots: s + types.size, pending: !!p.pendingCard, canDraw: p.gold >= (gm.cfg.drawCost || 2) || !!p.freeDraws };
+        });
+        if (!st || st.slots >= 10) return true;
+        if (st.pending) { if (await clickQ(page, '#pMain [data-replace]')) { await sleep(220); continue; } return false; }
+        if (!st.canDraw) { if (await clickQ(page, '#pMain [data-sell]')) { await sleep(220); continue; } return false; }
+        if (!(await clickQ(page, '#pMain [data-pool="minion"]'))) return false;
+        await sleep(220);
+      }
+      return false;
+    };
+    ok(await fillHost(0), '房主应能在备战阶段抽随从带满 10 格');
+    ok(await fillPlayer(p1), '玩家应能在备战阶段抽随从带满 10 格');
+    await host.waitForFunction(() => { const b = document.querySelector('#btnToDuel'); return b && !b.disabled; }, { timeout: 6000 }).catch(() => { });
     await host.click('#btnToDuel');
     await w1.waitForSelector('.d2-watch .d2-field', { timeout: 8000 });
     ok(/决斗 · 观战/.test(await w1.textContent('#pMain')), '观战端决斗视图应显示「决斗 · 观战」');

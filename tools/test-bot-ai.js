@@ -92,7 +92,7 @@ async function waitFor(fn, ms, label) {
     }, 12000, '电脑备战完成');
     const gp = prepS.game;
     ok(gp.players.every(p => p.spells.length > 0), '电脑备战应抽到法术，实际：' + gp.players.map(p => p.spells.length).join('/'));
-    ok(gp.players.every(p => (p.equips || []).length === 0), '电脑备战结束时应把装备都装上（背包不再剩装备），剩余：' + gp.players.map(p => (p.equips || []).length).join('/'));
+    ok(gp.players.every(p => (p.equips || []).length === 0 || p.minions.every(m => (m.equips || []).length >= 1 + (m.extraEquipSlots || 0))), '电脑应把所有装得下的装备都装上（装不下的留背包），剩余：' + gp.players.map(p => (p.equips || []).length).join('/'));
     ok(gp.players.some(p => p.minions.some(m => (m.equips || []).length > 0)), '电脑随从身上应能看到已装备的装备');
     const eqOnField = gp.players.reduce((n, p) => n + p.minions.reduce((k, m) => k + (m.equips || []).length, 0), 0);
     ok(eqOnField >= 2, '两名电脑各至少装上装备，实际总数 ' + eqOnField);

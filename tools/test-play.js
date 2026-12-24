@@ -325,10 +325,11 @@ console.log('· 事件奖励发放与扣血检查');
         E.applyEffects(G0, q, [{ t: 'card', rarity: 'c', n: 1, v: 3 }]);
         ok((q.pendingCards || []).length === 1, '随机稀有度卡牌仍应记入待抽卡，备战阶段再抽');
       }
-      const G = E.newGame({ playerCount: 2, minMinions: 10, allowEmpty: true, startHp: 20 });
+      const G = E.newGame({ playerCount: 2, allowEmpty: true, startHp: 20 });
       E.setRace(G, 0, 'orc'); E.setRace(G, 1, 'human');
-      const p0 = G.players[0];
+      const p0 = G.players[0], p1 = G.players[1];
       while (E.minionSlotCount(p0.minions) < E.MINION_CAP) p0.minions.push(E.makeInstance(unitCard));
+      while (E.minionSlotCount(p1.minions) < E.MINION_CAP) p1.minions.push(E.makeInstance(unitCard));
       p0.pendingCards.push({ pool: 'minion' });   // 随机随从奖励，备战抽取时必定是随从
       const goldBefore = p0.gold;
       E.startPrep(G);
@@ -504,9 +505,26 @@ console.log('· 完整对局流程（跑团 → 备战 → 决斗）与动作守
   resolveDiscards(G);
   ok(G.players.every(p => E.minionSlotCount(p.minions) <= E.MINION_CAP), '丢弃多余随从后随从格应回到上限内');
 
-  // 备战操作
-  E.startDuel(G);        // 开始决斗会先做保底补齐
-  ok(G.players.every(p => E.minionSlotCount(p.minions) === E.MINION_CAP), '进入决斗前应保底补齐到 10 格');
+  // 新规则：不再自动补齐 —— 未带满 10 格随从时主持台不能进入决斗
+  {
+    const early = A.run(E, G, 'startDuel', null, {}, { host: true });
+    ok(!early.ok && /10 格随从/.test(early.msg || ''), '未带满 10 格随从时不能进入决斗，实际：' + (early.msg || 'ok'));
+  }
+  // 备战操作：由玩家自己用金币抽「种族随从」补满 10 格
+  for (const p of G.players) {
+    let guard = 0;
+    while (E.minionSlotCount(p.minions) < E.MINION_CAP && guard++ < 30) {
+      const r = E.draw(G, p.id, 'minion');
+      if (!r.ok) { const s = p.spells[0] || p.equips[0]; if (s) E.sell(G, p.id, s.uid); else break; }
+    }
+    for (let rg = 0; rg < 20 && p.pendingCard; rg++) {
+      const cand = p.minions.find(m => E.removalFreesSlot(p.minions, m));
+      if (!cand || !E.replaceDraw(G, p.id, cand.uid).ok) break;
+    }
+  }
+  const startByAction = A.run(E, G, 'startDuel', null, {}, { host: true });
+  ok(startByAction.ok, '全员带满 10 格随从后应能进入决斗：' + (startByAction.msg || ''));
+  ok(G.players.every(p => E.minionSlotCount(p.minions) === E.MINION_CAP), '进入决斗时每人应带满 10 格随从（不再自动补齐）');
   const p0 = G.players[0];
   p0.gold = 20;
   p0.freeDraws = 0;

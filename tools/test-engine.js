@@ -34,17 +34,35 @@ function playGame(playerCount, cooldownMode, minMinions) {
     E.nextEvent(G);
   }
   ok(G.phase === 'prep', '跑团后应进入备战');
-  // 备战：每个玩家抽到没钱
+  // 备战：新规则不再自动补齐随从，每名玩家必须自己带满 10 格随从（用金币抽随从 / 卖法术装备凑钱）
   for (const p of G.players) {
     let guard = 0;
-    while (p.gold >= E.drawCost(G, p) && guard++ < 40) {
-      const pools = ['minion', 'minion', 'neutral', 'equip', 'spell'];
-      E.draw(G, p.id, pools[Math.floor(Math.random() * pools.length)]);
+    while (E.minionSlotCount(p.minions) < E.MINION_CAP && guard++ < 40) {
+      if (p.pendingCard) {
+        const cand = p.minions.find(m => E.removalFreesSlot(p.minions, m));
+        if (!cand || !E.replaceDraw(G, p.id, cand.uid).ok) break;
+        continue;
+      }
+      const r = E.draw(G, p.id, 'minion');
+      if (!r.ok) {
+        const s = p.spells[0] || p.equips[0];
+        if (s) E.sell(G, p.id, s.uid); else break;
+      }
     }
-    // 满格抽到随从会挂起待替换：随便挑一个能腾格的随从换掉
     for (let rg = 0; rg < 20 && p.pendingCard; rg++) {
       const cand = p.minions.find(m => E.removalFreesSlot(p.minions, m));
       if (!cand || !E.replaceDraw(G, p.id, cand.uid).ok) break;
+    }
+    // 多出来的金币再随便抽点法术/装备/随从，给后续战斗留随机性
+    let extra = 0;
+    while (p.gold >= E.drawCost(G, p) && extra++ < 6) {
+      const pools = ['minion', 'neutral', 'equip', 'spell'];
+      const rr = E.draw(G, p.id, pools[Math.floor(Math.random() * pools.length)]);
+      if (!rr.ok) break;
+      for (let rg = 0; rg < 20 && p.pendingCard; rg++) {
+        const cand = p.minions.find(m => E.removalFreesSlot(p.minions, m));
+        if (!cand || !E.replaceDraw(G, p.id, cand.uid).ok) break;
+      }
     }
     // 装备全装上（每名随从限 1 件）
     for (const e of p.equips.slice()) {
@@ -58,7 +76,7 @@ function playGame(playerCount, cooldownMode, minMinions) {
   // 测试用：清掉关键字与效果，保证战斗结果只由本用例设定的数值决定
   G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
   ok(G.phase === 'duel', '应进入决斗');
-  G.players.forEach(p => ok(p.minions.length >= minMinions, `保底随从不足：${p.minions.length}`));
+  G.players.forEach(p => ok(E.minionSlotCount(p.minions) >= E.MINION_CAP, `未带满 10 格随从：${E.minionSlotCount(p.minions)}`));
 
   let guard = 0;
   while (G.phase === 'duel' && guard++ < 40) {
@@ -567,12 +585,28 @@ console.log('· 决斗期抽卡与满员替换');
     E.revealEvent(G); E.nextEvent(G);
   }
 
+  for (const pp of G.players) {
+    let guard = 0;
+    while (E.minionSlotCount(pp.minions) < E.MINION_CAP && guard++ < 30) {
+      if (pp.pendingCard) {
+        const cand = pp.minions.find(m => E.removalFreesSlot(pp.minions, m));
+        if (!cand || !E.replaceDraw(G, pp.id, cand.uid).ok) break;
+        continue;
+      }
+      const rr = E.draw(G, pp.id, 'minion');
+      if (!rr.ok) break;
+    }
+    for (let g2 = 0; g2 < 20 && pp.pendingCard; g2++) {
+      const cand = pp.minions.find(m => E.removalFreesSlot(pp.minions, m));
+      if (!cand || !E.replaceDraw(G, pp.id, cand.uid).ok) break;
+    }
+  }
   E.startDuel(G);
   const p = G.players[0];
   ok(p.gold > 0, '决斗期应保留金币');
 
-  // 进入决斗时已保底补满 10 格；现在规则是「先抽卡，再替换」
-  ok(E.minionSlotCount(p.minions) === E.MINION_CAP, '进决斗应已补满 10 格，实际 ' + E.minionSlotCount(p.minions));
+  // 新规则：不再自动补齐，玩家准备好 10 格随从后才进入决斗；现在规则是「先抽卡，再替换」
+  ok(E.minionSlotCount(p.minions) === E.MINION_CAP, '进决斗前应已自带满 10 格，实际 ' + E.minionSlotCount(p.minions));
 
   // 装备 / 法术池不受随从上限限制（先抽卡，抽到法术不需要替换）
   const rEq = E.draw(G, 0, 'spell');

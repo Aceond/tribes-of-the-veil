@@ -273,7 +273,7 @@ window.Engine = (function () {
   function newGame(cfg) {
     const c = Object.assign({
       playerCount: 3, startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
-      subRounds: 3, cooldownMode: 'round', allowEmpty: false, minMinions: 10,
+      subRounds: 3, cooldownMode: 'round', allowEmpty: false,
       twoPlayerThreeLanes: true,
       // 决胜期：从第 suddenFrom 大回合起，所有随从攻击力每大回合 +(round - suddenFrom + 1)
       suddenFrom: 6, suddenStep: 1,
@@ -1068,25 +1068,8 @@ window.Engine = (function () {
     }
   }
 
-  // 保底：补齐到 minMinions 张随从（但绝不超过随从上限 10 格）
-  function topUpMinions(g, pid) {
-    const p = g.players[pid];
-    const target = Math.max(1, Math.min(g.cfg.minMinions || 10, MINION_CAP));
-    const need = target - minionSlotCount(p.minions);
-    if (need <= 0) return 0;
-    let commons = cardsOf(p.race, 'minion').filter(c => c.rarity === 'common');
-    if (!commons.length) commons = cardsOfWithFallback(p.race, 'minion').filter(c => c.rarity === 'common');
-    if (!commons.length) commons = cardsOfWithFallback(p.race, 'minion');
-    let added = 0;
-    while (minionSlotCount(p.minions) < target && added < 80) {
-      const inst = makeMinion(pick(commons));
-      p.minions.push(inst);
-      applyTechMods(p, inst);
-      added++;
-    }
-    log(g, `${p.name} 保底补发 ${added} 张随从（占 ${minionSlotCount(p.minions)} 格）`);
-    return added;
-  }
+  // （已移除「补齐随从」保底机制：进入决斗前每名存活玩家必须自己带满 10 格随从，
+  //   由 Actions.startDuel 校验；startDuel 不再自动发牌。）
 
   // ───────── 阶段三：决斗 ─────────
   // keepF：这局之前有 F 中央战场（3/4 人局）——人数收缩到 2 人时 F 不能删，按 1v1 结算
@@ -1178,7 +1161,6 @@ window.Engine = (function () {
     }
   }
   function startDuel(g) {
-    g.players.forEach(p => { if (p.alive) topUpMinions(g, p.id); });
     applyDeckStartEffects(g);
     g.phase = 'duel';
     g.duel = { round: 1, sub: 1, fields: buildFields(g, false), picks: {}, revealed: false, results: null, history: [] };
@@ -3079,7 +3061,7 @@ window.Engine = (function () {
     RARITY_CN, TYPE_CN, KW_CN, FACTION_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
     fieldResultText, fieldDamageLines, fieldRewardText, fxText,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
-    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, sellPending, discardPending, equip, unequip, topUpMinions, discardMinion, replaceDraw,
+    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, sellPending, discardPending, equip, unequip, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
     startDuel, assign, cast, allAssigned, unfilledSlots, revealAndResolve, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,

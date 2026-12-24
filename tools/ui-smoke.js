@@ -50,9 +50,53 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 
   // 备战
   console.log('phase now', await page.evaluate(()=>window.UI.getGame().phase)); console.log('errors', errors); await page.waitForSelector('.drawbar');
-  for (const pool of ['minion', 'minion', 'neutral', 'equip', 'spell']) {
-    const b = await page.$(`[data-pool="${pool}"]`);
-    if (b) await b.click();
+  // 新规则：不再自动补齐随从，每个人必须自己带满 10 格随从才能进入决斗
+  const slotsOf = pid => page.evaluate(id => {
+    const g = window.UI.getGame();
+    const p = g && g.players[id];
+    if (!p) return null;
+    let s = 0; const types = new Set();
+    for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+    return { slots: s + types.size, pending: !!p.pendingCard, canDraw: p.gold >= (g.cfg.drawCost || 2) || !!p.freeDraws };
+  }, pid);
+  const anyShort = await page.evaluate(() => {
+    const g = window.UI.getGame();
+    return g.players.some(p => {
+      let s = 0; const types = new Set();
+      for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+      return s + types.size < 10;
+    });
+  });
+  if (anyShort) {
+    const dis = await page.$eval('#btnToDuel', b => b.disabled);
+    if (!dis) errors.push('未带满 10 格随从时「结束备战，进入决斗」按钮应禁用');
+  }
+  for (let pid = 0; pid < 3; pid++) {
+    await page.click(`.pcard[data-pid="${pid}"]`);
+    let guard = 0, full = false;
+    while (guard++ < 25) {
+      const st = await slotsOf(pid);
+      if (st && st.slots >= 10) { full = true; break; }
+      if (st && st.pending) {
+        const rb = await page.$('#hMain [data-replace]');
+        if (rb) { await rb.click(); continue; }
+        break;
+      }
+      if (st && !st.canDraw) {
+        const sb = await page.$('#hMain [data-sell]');
+        if (sb) { await sb.click(); continue; }
+        break;
+      }
+      const b = await page.$('#hMain [data-pool="minion"]');
+      if (!b || await b.evaluate(el => el.disabled)) break;
+      await b.click();
+    }
+    if (!full) errors.push(`玩家 ${pid + 1} 未能带满 10 格随从进入决斗`);
+  }
+  // 补满后给当前玩家再抽装备/法术用于展示（不影响 10 格随从）
+  for (const pool of ['equip', 'spell']) {
+    const b = await page.$(`#hMain [data-pool="${pool}"]`);
+    if (b && !(await b.evaluate(el => el.disabled))) await b.click();
   }
   await page.screenshot({ path: path.join(OUT, 'smoke-4-prep.png') });
 
@@ -69,6 +113,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   await page.screenshot({ path: path.join(OUT, 'smoke-5-prep2.png') });
 
   page.on('dialog', d => d.accept());
+  await page.waitForFunction(() => { const b = document.querySelector('#btnToDuel'); return b && !b.disabled; }, { timeout: 4000 }).catch(() => { errors.push('全员带满 10 格随从后进入决斗按钮应可用'); });
   await page.click('#btnToDuel');
   await page.waitForSelector('.d2-field');
 

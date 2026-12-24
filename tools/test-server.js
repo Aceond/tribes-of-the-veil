@@ -167,6 +167,45 @@ async function waitReady() {
     const goldAfter = (await req('GET', '/api/rooms/' + RID + '/state', null, T[1])).game.players[1].gold;
     ok(goldBefore === goldAfter, '玩家不应能替别人抽卡');
 
+    // 新规则：不再自动补齐随从，进入决斗前每名玩家必须自己带满 10 格随从
+    const slotsOf = arr => {
+      let s = 0; const types = new Set();
+      for (const m of arr || []) { if (m && m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+      return s + types.size;
+    };
+    let someoneShort = false;
+    for (let i = 0; i < 3; i++) {
+      const ps = await req('GET', '/api/rooms/' + RID + '/state', null, T[i]);
+      if (slotsOf(ps.game.players[i].minions) < 10) someoneShort = true;
+    }
+    if (someoneShort) {
+      const earlyDuel = await act(host.token, 'startDuel', {});
+      ok(!earlyDuel.ok && /10 格随从/.test(earlyDuel.msg || ''), '未带满 10 格随从时主持台不应能开始决斗：' + (earlyDuel.msg || 'ok'));
+    }
+    for (let i = 0; i < 3; i++) {
+      let guard = 0;
+      while (guard++ < 25) {
+        const s = await req('GET', '/api/rooms/' + RID + '/state', null, T[i]);
+        const p = s.game.players[i];
+        if (slotsOf(p.minions) >= 10) break;
+        if (p.pendingCard) {
+          const cand = (p.minions || []).find(m => !(m.synth && m.synth.type)) || (p.minions || [])[0];
+          if (!cand) break;
+          const rr = await act(T[i], 'replace', { uid: cand.uid });
+          if (!rr.ok) break;
+          continue;
+        }
+        const d = await act(T[i], 'draw', { pool: 'minion' });
+        if (!d.ok) {
+          const sellable = (p.spells && p.spells[0]) || (p.equips && p.equips[0]);
+          if (sellable) { const sr = await act(T[i], 'sell', { uid: sellable.uid }); if (sr.ok) continue; }
+          break;
+        }
+      }
+      const s2 = await req('GET', '/api/rooms/' + RID + '/state', null, T[i]);
+      ok(slotsOf(s2.game.players[i].minions) === 10, `玩家${i + 1} 应自己带满 10 格随从进入决斗，实际 ${slotsOf(s2.game.players[i].minions)}`);
+    }
+
     // 备战完毕标记
     for (let i = 0; i < 3; i++) await act(T[i], 'setReady', { ready: true });
     const hv2 = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);

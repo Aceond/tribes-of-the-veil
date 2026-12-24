@@ -25,6 +25,13 @@
     return `<span class="hidden-bonus">🎁 隐藏奖励：${esc(give)}${h.pendingDraw ? '（卡牌备战时抽取）' : ''}${cost}${why}</span>`;
   }
 
+  // 随从格占用：全量视图直接算；脱敏视图用服务端下发的公开字段 minionSlots
+  function slotsOf(p) {
+    if (!p) return 0;
+    if (p.minionSlots != null) return p.minionSlots;
+    return E.minionSlotCount(p.minions || []);
+  }
+
   // 是否已暗置选择：脱敏视图只有 a.chosen 布尔表；全量视图（离线 / 主持台全可见）直接看 a.choices
   function hasChosen(a, pl) {
     if (!a) return false;
@@ -202,7 +209,7 @@
   <div class="pstats">
     <span title="金币">🪙 ${p.gold}</span>
     <span title="基地生命">🏰 ${p.hp}</span>
-    <span title="随从">${p.handHidden ? '🔒 ' : ''}⚔ ${p.handHidden ? (p.minionCount || 0) : E.minionSlotCount(p.minions)}</span>
+    <span title="随从">${p.handHidden ? '🔒 ' : ''}⚔ ${slotsOf(p)}</span>
     <span title="法术">✦ ${p.handHidden ? (p.spellCount || 0) : p.spells.length}</span>
     <span title="装备">⛨ ${p.handHidden ? (p.equipCount || 0) : p.equips.length}</span>
     ${p.tech ? `<span title="科技（3/6/10 点解锁全族加成）">⚙ ${p.tech}</span>` : ''}
@@ -253,7 +260,6 @@
     <label>抽卡费用 <input type="number" id="cDraw" value="${cfg.drawCost}"></label>
     <label>跑团事件数 <input type="number" id="cEv" value="${cfg.eventCount}"></label>
     <label>每大回合小回合数 <input type="number" id="cSub" value="${cfg.subRounds}"></label>
-    <label>保底随从数 <input type="number" id="cMin" value="${Math.min(E.MINION_CAP, cfg.minMinions || 10)}" min="1" max="${E.MINION_CAP}"></label>
     <label>决胜期起始大回合 <input type="number" id="cSudden" value="${cfg.suddenFrom}" min="2"></label>
     <label title="每隔多少轮 F 战场战斗（发生真实交战），该轮 F 的唯一获胜者获得随机奇遇奖励：金币 / 基地回血 / 某族史诗及以上随从·法术·装备支援卡">F 奇遇间隔（轮） <input type="number" id="cFRew" value="${cfg.fRewardEvery || 2}" min="1" max="20"></label>
     <label>随从 / 法术冷却
@@ -272,7 +278,6 @@
       drawCost: +$('#cDraw').value || 2,
       eventCount: +$('#cEv').value || 10,
       subRounds: +$('#cSub').value || 3,
-      minMinions: Math.min(E.MINION_CAP, Math.max(1, +$('#cMin').value || 10)),
       suddenFrom: Math.max(2, +$('#cSudden').value || 6),
       fReward: true,
       fRewardEvery: Math.max(1, +($('#cFRew') ? $('#cFRew').value : 2) || 2),
@@ -358,7 +363,7 @@
     const races = (window.RACES || []).filter(r => r.id !== 'neutral' && r.playable !== false);
     const cfg = Object.assign({
       playerCount: setup.count, startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
-      subRounds: 3, cooldownMode: 'round', allowEmpty: false, minMinions: 10,
+      subRounds: 3, cooldownMode: 'round', allowEmpty: false,
       twoPlayerThreeLanes: true, suddenFrom: 6, suddenStep: 1, fReward: true, fRewardEvery: 2,
     }, setup.cfg);
     m.innerHTML = `<div class="panel">
@@ -475,12 +480,16 @@
     const blocked = p.discardNeed > 0;
     const pending = p.pendingCard || null;   // 满格抽到的随从：先抽到、再选择替换谁
     const locked = blocked || !!pending;
+    const shortDuel = G.players.filter(pl => pl.alive && slotsOf(pl) < E.MINION_CAP);
+    const anyPending = G.players.some(pl => pl.alive && (pl.discardNeed > 0 || pl.pendingCard));
+    const mySlots = slotsOf(p);
     const evDraws = ((G.prep && G.prep.eventDraws) || {})[p.id] || [];
     m.innerHTML = `<div class="panel">
   <div class="prephead">
     <h2>备战 · ${esc(p.name)}</h2>
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}　${p.freeDraws ? `<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
+  ${mySlots < E.MINION_CAP ? `<div class="duelneed">⚠ 进入决斗前必须带满 ${E.MINION_CAP} 格随从：${esc(p.name)} 当前 <b>${mySlots}/${E.MINION_CAP}</b>，还差 <b>${E.MINION_CAP - mySlots}</b> 格。请用金币抽「种族随从 / 中立随从」补齐（不再自动补齐）。</div>` : ''}
   ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
   ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请处理多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）——可以<b>出售</b>多余随从按稀有度换金币，也可以<b>丢弃</b>（不返还金币）。</div>` : ''}
   ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：可以选一张旧随从替换，也可以<b>直接出售 / 丢弃刚抽到的这张新卡</b>（不占随从格）。
@@ -497,9 +506,9 @@
     <button class="btn primary" data-pool="equip" ${locked ? 'disabled' : ''}>装备</button>
     <button class="btn primary" data-pool="spell" ${locked ? 'disabled' : ''}>法术</button>
     <span class="hint">保底进度：${p.pity}/9（满 9 必出史诗+）</span>
-    ${E.minionSlotCount(p.minions) >= E.MINION_CAP
-      ? `<span class="hint warn">随从已满 ${E.MINION_CAP} 张：抽到随从后再选替换目标</span>`
-      : `<span class="hint">随从 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</span>`}
+    ${mySlots >= E.MINION_CAP
+      ? `<span class="hint">随从已满 ${E.MINION_CAP} 格（抽到随从后可替换）</span>`
+      : `<span class="hint warn">随从 ${mySlots}/${E.MINION_CAP} · 还差 ${E.MINION_CAP - mySlots} 格，进入决斗前必须带满 ${E.MINION_CAP} 格</span>`}
   </div>
   <h3>随从（${p.minions.length} 张 · 占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格）<small>每名随从只能升级一次；传说 / 神话升级时额外强化技能</small></h3>
   <div class="grid">
@@ -532,7 +541,10 @@
         <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
-  <div class="row end"><button class="btn primary big" id="btnToDuel" ${locked ? 'disabled' : ''}>结束备战，进入决斗 →</button></div>
+  <div class="row end">
+    ${shortDuel.length ? `<span class="hint duel-need-warn">进入决斗前每名存活玩家都必须带满 ${E.MINION_CAP} 格随从：${shortDuel.map(pl => `${esc(pl.name)} ${slotsOf(pl)}/${E.MINION_CAP}`).join('、')}</span>` : ''}
+    <button class="btn primary big" id="btnToDuel" ${(locked || anyPending || shortDuel.length) ? 'disabled' : ''}>结束备战，进入决斗 →</button>
+  </div>
 </div>`;
 
     m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('sellPending', { pid: p.id }); });
@@ -586,7 +598,7 @@
       render();
     });
     $('#btnToDuel').onclick = () => {
-      if (!confirm('结束备战？未满保底的玩家会自动补齐随从。')) return;
+      if (!confirm(`结束备战并进入决斗？（每名存活玩家必须带满 ${E.MINION_CAP} 格随从）`)) return;
       act('startDuel', {});
     };
   }
@@ -786,7 +798,7 @@
       <footer class="d2-acts">
         ${d.revealed || hh ? '' : synthBar(p)}
         <div class="d2-res">
-          <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${hh ? (p.minionCount || 0) : E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
+          <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${slotsOf(p)}/${E.MINION_CAP}</b></span>
           <span class="dim">${hh ? '' : `保底 ${p.pity}/9`}</span>
           <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${Math.min(revealStep, d.fields.length)}/${d.fields.length}）…` : '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')))}</span>
         </div>

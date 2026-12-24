@@ -40,6 +40,27 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   }
 
   await page.waitForSelector('.drawbar');
+  // 新规则：不再自动补齐随从，四名玩家都要自己抽随从带满 10 格才能进入决斗
+  for (let pid = 0; pid < 4; pid++) {
+    await page.click(`.pcard[data-pid="${pid}"]`);
+    for (let g = 0; g < 25; g++) {
+      const st = await page.evaluate(id => {
+        const gm = window.UI.getGame();
+        const p = gm && gm.players[id];
+        if (!p) return null;
+        let s = 0; const types = new Set();
+        for (const m of p.minions || []) { if (m.synth && m.synth.type) types.add(m.synth.type); else s++; }
+        return { slots: s + types.size, pending: !!p.pendingCard, canDraw: p.gold >= (gm.cfg.drawCost || 2) || !!p.freeDraws };
+      }, pid);
+      if (!st || st.slots >= 10) break;
+      if (st.pending) { const rb = await page.$('#hMain [data-replace]'); if (rb) { await rb.click(); continue; } break; }
+      if (!st.canDraw) { const sb = await page.$('#hMain [data-sell]'); if (sb) { await sb.click(); continue; } break; }
+      const b = await page.$('#hMain [data-pool="minion"]');
+      if (!b || await b.evaluate(el => el.disabled)) break;
+      await b.click();
+    }
+  }
+  await page.waitForFunction(() => { const b = document.querySelector('#btnToDuel'); return b && !b.disabled; }, { timeout: 4000 });
   await page.click('#btnToDuel');
   await page.waitForSelector('.d2-field');
   await page.screenshot({ path: path.join(OUT, 'p4-2-duel.png') });

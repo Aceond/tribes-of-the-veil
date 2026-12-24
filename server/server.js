@@ -67,12 +67,12 @@ const RACES = global.window.RACES.filter(r => r.id !== 'neutral' && r.playable !
 // ───────── 基础工具 ─────────
 const DEFAULT_CFG = {
   startGold: 20, startHp: 20, drawCost: 2, eventCount: 10,
-  subRounds: 3, minMinions: 10, cooldownMode: 'round',
+  subRounds: 3, cooldownMode: 'round',
   allowEmpty: false, twoPlayerThreeLanes: true, suddenFrom: 6,
 };
 const CFG_NUM = {
   startGold: [1, 99], startHp: [1, 99], drawCost: [0, 20], eventCount: [1, 20],
-  subRounds: [1, 5], minMinions: [1, 10], suddenFrom: [2, 30],
+  subRounds: [1, 5], suddenFrom: [2, 30],
 };
 
 function hashToken(token) { return crypto.createHash('sha256').update(String(token)).digest('hex'); }
@@ -116,6 +116,7 @@ function cleanCfg(base, args) {
   if (args.cooldownMode === 'round') out.cooldownMode = 'round';
   if (args.twoPlayerThreeLanes !== undefined) out.twoPlayerThreeLanes = !!args.twoPlayerThreeLanes;
   out.allowEmpty = false;   // 派遣不能空放
+  delete out.minMinions;    // 已移除「补齐随从」保底机制（改由进入决斗前必须带满 10 格随从）
   return out;
 }
 // 兼容旧全局 EVENTS（有些数据文件可能缺 events.json）
@@ -690,19 +691,31 @@ function runAgents(room) {
         }
         type = 'replace'; args = { uid: target.uid };
       } else if (!p.ready) {
-        const eqAct = botEquipAction(pg, pid);
         const cost = E.drawCost(pg, p);
-        if (eqAct) {
-          type = 'equip'; args = eqAct;
-        } else if (p.gold >= cost) {
-          const pools = ['minion', 'equip', 'spell', 'neutral'];
-          const pool = pools[(seat.agent._drawN = (seat.agent._drawN || 0) + 1) % pools.length];
-          type = 'draw'; args = { pool };
+        const slots = E.minionSlotCount(p.minions);
+        if (slots < E.MINION_CAP) {
+          // 新规则：进入决斗前每人必须自己带满 10 格随从，电脑优先用金币抽随从补齐
+          if (p.gold >= cost || (p.freeDraws || 0) > 0) {
+            type = 'draw'; args = { pool: 'minion' };
+          } else {
+            const sellable = (p.spells && p.spells[0]) || (p.equips && p.equips[0]);
+            if (sellable) { type = 'sell'; args = { uid: sellable.uid }; }
+            else { type = 'setReady'; args = { ready: true }; }
+          }
         } else {
-          // 能升级就升一次，再标记完毕
-          const up = p.minions.find(m => !(m.level > 0) && E.upgradeCost(m) !== null && p.gold >= E.upgradeCost(m));
-          if (up) { type = 'upgrade'; args = { uid: up.uid }; }
-          else { type = 'setReady'; args = { ready: true }; }
+          const eqAct = botEquipAction(pg, pid);
+          if (eqAct) {
+            type = 'equip'; args = eqAct;
+          } else if (p.gold >= cost) {
+            const pools = ['equip', 'spell', 'neutral'];
+            const pool = pools[(seat.agent._drawN = (seat.agent._drawN || 0) + 1) % pools.length];
+            type = 'draw'; args = { pool };
+          } else {
+            // 能升级就升一次，再标记完毕
+            const up = p.minions.find(m => !(m.level > 0) && E.upgradeCost(m) !== null && p.gold >= E.upgradeCost(m));
+            if (up) { type = 'upgrade'; args = { uid: up.uid }; }
+            else { type = 'setReady'; args = { ready: true }; }
+          }
         }
       }
     } else if (pg.phase === 'duel') {
