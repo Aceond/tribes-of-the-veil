@@ -202,7 +202,16 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     const rb = await host.$('#btnResolve');
     ok(rb && !(await host.$eval('#btnResolve', el => el.disabled)), '全员派满后揭晓按钮应可用');
     if (rb) await host.click('#btnResolve');
-    await sleep(800);
+    // 逐场揭晓 1s 一战场：等主持台与玩家端全部战场亮完再截图
+    await host.waitForFunction(() => {
+      const fs = document.querySelectorAll('#hMain .d2-field');
+      return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
+    }, { timeout: 10000 }).catch(() => { });
+    await p1.waitForFunction(() => {
+      const fs = document.querySelectorAll('#pMain .d2-field');
+      return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
+    }, { timeout: 10000 }).catch(() => { });
+    await sleep(350);
     await host.screenshot({ path: path.join(OUT, 'net-11-host-resolved.png') });
     await p1.screenshot({ path: path.join(OUT, 'net-12-player-resolved.png') });
     const phase = await host.evaluate(() => window.UI.getGame().phase);

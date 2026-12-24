@@ -95,7 +95,12 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   if (post.disabled) { console.log('✗ 全员派满后揭晓按钮仍禁用：', JSON.stringify(post)); errors.push('派满后按钮仍禁用'); }
   await page.screenshot({ path: path.join(OUT, 'smoke-6-duel.png') });
   await page.click('#btnResolve');
-  await page.waitForTimeout(3000);   // 等逐场揭晓动画播完
+  // 逐场揭晓：1s 一个战场，等所有战场亮完（无“结算中”等待徽标）再看结果
+  await page.waitForFunction(() => {
+    const fs = document.querySelectorAll('#hMain .d2-field');
+    return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
+  }, { timeout: 10000 }).catch(() => { });
+  await page.waitForTimeout(700);   // 等最后一场入场动画播完
   await page.screenshot({ path: path.join(OUT, 'smoke-7-resolved.png') });
 
   const state = await page.evaluate(() => {

@@ -379,6 +379,7 @@ function compileRow(line, idx, isToken, tokenIdx) {
     }
     if (ov.atk != null) card.atk = ov.atk;
     if (ov.hp != null) card.hp = ov.hp;
+    if (ov.text != null) card.text = ov.text;
     if (ov.tags) card.tags = [...new Set([...(card.tags || []), ...ov.tags])];
     card.overridden = true;
   }

@@ -1450,6 +1450,31 @@ body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ea
 }
 .evhead #pHistBtn{margin-left:auto}
 
+/* ───────── 18e. 决斗逐场结算：1s 一战场，刚揭晓的战场与明细逐条浮现 ───────── */
+@keyframes fieldReveal{
+  0%{opacity:.25; transform:translateY(8px) scale(.992); filter:brightness(1.35)}
+  55%{opacity:1; transform:none; filter:brightness(1.12)}
+  100%{transform:none; filter:none}
+}
+@keyframes lineReveal{
+  from{opacity:0; transform:translateX(6px)}
+  to{opacity:1; transform:none}
+}
+.d2-field.just-revealed{
+  border-color:var(--f-primary);
+  box-shadow:0 0 0 1px var(--f-primary), 0 12px 30px rgba(0,0,0,.35), 0 0 26px var(--f-glow);
+  animation:fieldReveal .6s ease-out both;
+  z-index:1;
+}
+.d2-field.just-revealed .rl{animation:lineReveal .42s ease-out both}
+.d2-field.just-revealed .rl:nth-child(2){animation-delay:.1s}
+.d2-field.just-revealed .rl:nth-child(3){animation-delay:.2s}
+.d2-field.just-revealed .rl:nth-child(4){animation-delay:.3s}
+.d2-field.just-revealed .rl:nth-child(5){animation-delay:.4s}
+.d2-field.just-revealed .rl:nth-child(6){animation-delay:.5s}
+.d2-field.just-revealed .rl:nth-child(n+7){animation-delay:.6s}
+.d2-field.just-revealed .fres{animation:lineReveal .42s ease-out both; animation-delay:.08s}
+
 /* ───────── 19. 响应式微调 ───────── */
 @media (max-width:960px){
   .brand .logo,.ptop .logo{width:34px;height:34px}

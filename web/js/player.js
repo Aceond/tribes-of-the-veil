@@ -380,7 +380,7 @@
           revealStep++;
           if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, 650);
+        }, 1000);
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
@@ -388,6 +388,7 @@
     const fieldsHTML = d.fields.map(f => {
       const fIdx = revealOrder.indexOf(f.id);
       const shown = d.revealed && revealStep > fIdx;
+      const just = d.revealed && revealStep === fIdx + 1;
       const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
       const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
@@ -409,7 +410,7 @@
         const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
         rep = (lines.length ? lines.map(x => `<div class="rl">${esc(x)}</div>`).join('') : '<div class="wait">本场无伤害</div>') + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
       }
-      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''}">
+      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
         <div class="d2-box">
           <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}</div>
@@ -449,7 +450,7 @@
           revealStep++;
           if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, 650);
+        }, 1000);
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
@@ -462,18 +463,20 @@
     const pc = p.pendingCard;
     // 派遣校验：自己的每个战场都必须派 1 名随从，不能空放
     const myUnfilled = E.unfilledSlots(G).filter(u => u.pid === ME).map(u => u.fieldId);
+    const revealing = d.revealed && revealStep < d.fields.length;
 
     const head = `<header class="d2-head">
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
         ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
       </div>
-      <div class="d2-status ${!d.revealed && myUnfilled.length ? 'warn' : ''}">${d.revealed ? '本小回合已结算，等主持台推进' : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : '全员派遣后由主持台揭晓结算'))}</div>
+      <div class="d2-status ${(!d.revealed && myUnfilled.length) || revealing ? 'warn' : ''}">${d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${revealStep}/${d.fields.length}）…` : '本小回合已结算，等主持台推进') : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : '全员派遣后由主持台揭晓结算'))}</div>
     </header>`;
 
     // ── 右侧战场行 ──
     const fieldsHTML = d.fields.map(f => {
       const fIdx = revealOrder.indexOf(f.id);
       const shown = d.revealed && revealStep > fIdx;
+      const just = d.revealed && revealStep === fIdx + 1;
       const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
       const mineHere = alivePlayers.includes(ME);
@@ -553,7 +556,7 @@
         }
       }
 
-      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''}">
+      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
         <div class="d2-box">
           <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}</div>

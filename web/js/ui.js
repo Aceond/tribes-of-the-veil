@@ -596,7 +596,7 @@
     const d = G.duel;
     const p = G.players[sel.player];
     const hh = !!p.handHidden;   // 联机房主视角：其他玩家手牌被脱敏隐藏
-    // 逐场揭晓节奏：每 650ms 亮一个战场，顺序与引擎结算一致（A→B→C→D→F）
+    // 逐场揭晓节奏：每 1000ms（1s）亮一个战场，顺序与引擎结算一致（A→B→C→D→F）
     const duelKey = d.round + '-' + d.sub;
     if (!d.revealed) {
       revealStep = 0; revealKey = duelKey;
@@ -608,7 +608,7 @@
           revealStep++;
           if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) renderMain();
-        }, 650);
+        }, 1000);
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
@@ -620,6 +620,8 @@
     unfilled.forEach(u => { (unfilledBy[u.pid] = unfilledBy[u.pid] || []).push(u.fieldId); });
     const unfilledText = Object.keys(unfilledBy).map(pid => `${G.players[pid].name} 还差 ${unfilledBy[pid].join('、')}`).join('；');
     const readyToResolve = unfilled.length === 0;
+    const revealDone = !d.revealed || revealStep >= d.fields.length;
+    const revealing = d.revealed && !revealDone;
 
     const head = `<header class="d2-head">
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
@@ -644,6 +646,7 @@
     const fieldsHTML = d.fields.map(f => {
       const fIdx = revealOrder.indexOf(f.id);
       const shown = d.revealed && revealStep > fIdx;
+      const just = d.revealed && revealStep === fIdx + 1;
       const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
       const mineHere = alivePlayers.includes(p.id);
@@ -725,7 +728,7 @@
         }
       }
 
-      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''}">
+      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
         <div class="d2-box">
           <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}</div>
@@ -785,7 +788,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${hh ? (p.minionCount || 0) : E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
           <span class="dim">${hh ? '' : `保底 ${p.pity}/9`}</span>
-          <span class="d2-tip ${!d.revealed && !readyToResolve ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')))}</span>
+          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${Math.min(revealStep, d.fields.length)}/${d.fields.length}）…` : '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -795,7 +798,7 @@
           <button class="btn sm primary" data-dd="spell" ${d.revealed || pc || hh ? 'disabled' : ''}>法术</button>
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
           ${d.revealed
-            ? `<button class="btn primary d2-go" id="btnNextSub">${d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →'}</button>`
+            ? `<button class="btn primary d2-go" id="btnNextSub" ${revealing ? 'disabled title="正在逐场揭晓结算"' : ''}>${revealing ? '结算中…' : (d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →')}</button>`
             : `<button class="btn primary d2-go" id="btnResolve" ${readyToResolve ? '' : 'disabled title="还有战场没有派随从，不能空放"'}>揭晓并结算</button>`}
         </div>
       </footer>

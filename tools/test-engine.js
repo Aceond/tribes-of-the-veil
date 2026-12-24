@@ -189,6 +189,30 @@ console.log('· 三人 F 统一结算');
   // 战场结算顺序：按字母 A → B → C → F，F 最后
   ok(G.duel.results.map(r => r.field).join('') === 'ABCF', '3 人结算顺序应为 A/B/C/F，实际 ' + G.duel.results.map(r => r.field).join('/'));
 }
+// F 混战杀死一方后不重置生命值，继续结算其余目标（含基地伤害逐个结算）
+console.log('· F 杀死一方后继续结算，不重置生命值');
+{
+  const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true, fReward: false });
+  for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+  G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+  const [pa, pb, pc] = G.players;
+  const ma = pa.minions[0], mb = pb.minions[0], mc = pc.minions[0];
+  ma.atk = 6; ma.hp = ma.maxHp = 20;
+  mb.atk = 1; mb.hp = mb.maxHp = 1;
+  mc.atk = 1; mc.hp = mc.maxHp = 1;
+  pa.hp = 20; pb.hp = 5; pc.hp = 20;   // 乙基地 5 血会被 F 胜者一击打死；丙基地应继续吃满伤害
+  G.duel.picks.F = { 0: { minion: ma.uid }, 1: { minion: mb.uid }, 2: { minion: mc.uid } };
+  ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
+  E.revealAndResolve(G);
+  const rF = G.duel.results.find(r => r.field === 'F');
+  ok(rF && rF.winner === 0, 'F：甲应击杀两家随从获胜');
+  ok(rF && rF.units[0] && rF.units[0].hp === 18, 'F：击杀过程中甲生命值不重置（20 吃乙丙各 1 → 18），实际 ' + (rF && rF.units[0] && rF.units[0].hp));
+  ok(pb.hp === 0 && pb.alive === false, 'F：乙基地 5 血被击杀后出局，实际 hp=' + pb.hp);
+  ok(pc.hp === 14 && pc.alive === true, 'F：杀死乙后应继续结算丙基地（20 - 6 = 14），实际 ' + pc.hp);
+  ok(rF && rF.hits && rF.hits.length === 2 && rF.hits.find(h => h.pid === 1).dmg === 6 && rF.hits.find(h => h.pid === 2).dmg === 6, 'F：两家基地应各自结算（乙丙各记 6 点，乙基地 5 血归零出局），实际 ' + JSON.stringify(rF && rF.hits));
+}
 
 // F 持续混战：每轮同时出手无先后手，一轮分不出胜负就继续打，直到只剩一人/全灭
 console.log('· F 持续混战，无先后手');

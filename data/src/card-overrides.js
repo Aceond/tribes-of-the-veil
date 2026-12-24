@@ -137,13 +137,73 @@ module.exports = {
       { trigger: 'battlecry', op: 'heal', n: 5, p: 0.3 },
     ],
   },
-  // 山岭巨人：防御=1；若己方基地 ≥15 则 +3 攻击
+  // 山岭巨人（平衡性调整，2026-12-24）：防御=1；若己方基地 ≥15 则 +2 攻击（原 +3）
   x078: {
     kw: ['defense'], flags: { defense: 1 },
-    fx: [{ trigger: 'battlecry', op: 'atk', n: 3, dur: 'battle', cond: 'ownHp>=15' }],
+    fx: [{ trigger: 'battlecry', op: 'atk', n: 2, dur: 'battle', cond: 'ownHp>=15' }],
+    text: '防御=1 如果你基地生命值大于等于15，则获得2点攻击',
+  },
+  // 山岭巨人二号（平衡性调整，2026-12-24）：防御=1；若己方基地 ≥15 则 +2/+2 并金币+1（原 +3/+3）
+  x079: {
+    kw: ['defense'], flags: { defense: 1 },
+    fx: [
+      { trigger: 'battlecry', op: 'atk', n: 2, dur: 'battle', cond: 'ownHp>=15' },
+      { trigger: 'battlecry', op: 'hp', n: 2, dur: 'battle', cond: 'ownHp>=15' },
+      { trigger: 'battlecry', op: 'gold', n: 1 },
+    ],
+    text: '防御=1 如果你基地生命值大于等于15，则获得+2/+2。同时金币+1。',
   },
   // 恶魔猎手：如果获胜，按剩余生命回复基地
   x080: { fx: [], flags: { winHealRemain: true } },
+
+  // ═════════ 平衡性调整：双重攻击装备（2026-12-24） ═════════
+  // 双重攻击本身已只对随从对战生效、对基地不翻倍；这里把附带攻击加成整体 -1，
+  // 避免高攻/高血传说随从装上后一回合清场并连斩两家基地。
+  // 夜歌德鲁伊（精灵·传说）：攻击+2 血+2 双重攻击
+  x716: {
+    kw: ['doubleAttack'], flags: { doubleAttack: true },
+    fx: [
+      { trigger: 'aura', op: 'atk', n: 2, dur: 'perm' },
+      { trigger: 'aura', op: 'hp', n: 2, dur: 'perm' },
+    ],
+    text: '攻击+2 血+2 双重攻击',
+  },
+  // 暗墓怨灵（亡灵·传说）：攻击+2 血+2 双重攻击
+  x1060: {
+    kw: ['doubleAttack'], flags: { doubleAttack: true },
+    fx: [
+      { trigger: 'aura', op: 'atk', n: 2, dur: 'perm' },
+      { trigger: 'aura', op: 'hp', n: 2, dur: 'perm' },
+    ],
+    text: '攻击+2 血+2 双重攻击',
+  },
+  // 丛林火祭舞者（巨魔·传说）：攻击+2 血+2 双重攻击
+  x1758: {
+    kw: ['doubleAttack'], flags: { doubleAttack: true },
+    fx: [
+      { trigger: 'aura', op: 'atk', n: 2, dur: 'perm' },
+      { trigger: 'aura', op: 'hp', n: 2, dur: 'perm' },
+    ],
+    text: '攻击+2 血+2 双重攻击',
+  },
+  // 圣光狮鹫骑手（人族·神话）：攻击+3 血+3 双重攻击 无视敌方防御
+  x608: {
+    kw: ['doubleAttack', 'pierce'], flags: { doubleAttack: true, pierce: true },
+    fx: [
+      { trigger: 'aura', op: 'atk', n: 3, dur: 'perm' },
+      { trigger: 'aura', op: 'hp', n: 3, dur: 'perm' },
+    ],
+    text: '攻击+3 血+3 双重攻击 无视敌方防御',
+  },
+  // 烈焰虚空恶魔（恶魔·神话）：攻击+3 血+3 双重攻击 无视敌方防御
+  x1163: {
+    kw: ['doubleAttack', 'pierce'], flags: { doubleAttack: true, pierce: true },
+    fx: [
+      { trigger: 'aura', op: 'atk', n: 3, dur: 'perm' },
+      { trigger: 'aura', op: 'hp', n: 3, dur: 'perm' },
+    ],
+    text: '攻击+3 血+3 双重攻击 无视敌方防御',
+  },
 
   // ═════════ 矮人 ═════════
   // 炸药矿工 / 仇恨投石机 / 矮人屠夫 / 屠夫王：上次在此战场失败 → 增益
