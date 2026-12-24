@@ -561,6 +561,58 @@ module.exports = {
   // 漆黑世界：本大回合敌方攻击己方随从时 50% 闪避
   x459: { fx: [{ trigger: 'cast', op: 'firstRoundDodgeP', p: 0.5 }] },
 
+  // ───────── 原表法术效果补全与修正（2026-12-24 法术全量审计） ─────────
+  // 净化黑暗：本战场敌方召唤物（召唤 & 复活）无效
+  x374: { fx: [{ trigger: 'cast', op: 'blockEnemySummon' }] },
+  // 法力喷涌：若敌方本战场也释放了法术，则 +3 金币
+  x381: { fx: [{ trigger: 'cast', op: 'goldIfEnemySpell', n: 3 }] },
+  // 未来科技：+2 金币，基地 +4 生命，己方随从 +1/+1 并 +1 防御
+  x387: {
+    fx: [
+      { trigger: 'cast', op: 'gold', n: 2 },
+      { trigger: 'cast', op: 'heal', n: 4 },
+      { trigger: 'cast', op: 'atk', n: 1, dur: 'perm' },
+      { trigger: 'cast', op: 'hp', n: 1, dur: 'perm' },
+      { trigger: 'cast', op: 'grantDefense', n: 1, dur: 'perm' },
+    ],
+  },
+  // 毒刺陷阱：敌方随从 -2 生命，若剩余生命仍 ≥5 则再 -1
+  x390: { fx: [{ trigger: 'cast', op: 'enemyHpCond', n: 2, condHp: 5, extra: 1 }] },
+  // 毒蛇陷阱：敌方随从 -2 攻击，若剩余攻击仍 ≥5 则再 -1
+  x391: { fx: [{ trigger: 'cast', op: 'weakCond', n: 2, condAtk: 5, extra: 1 }] },
+  // 自然宁静：己方基地回复 10 点生命，其他玩家基地回复 2 点生命
+  x398: { fx: [{ trigger: 'cast', op: 'heal', n: 10 }, { trigger: 'cast', op: 'enemyHeal', n: 2 }] },
+  // 啤酒节：敌方随从攻击 -2，己方出战随从攻击 -1（所有战场生效）
+  x403: { fx: [{ trigger: 'cast', op: 'weak', n: 2 }, { trigger: 'cast', op: 'fieldAllyBuff', atk: -1, hp: 0 }] },
+  // 矮人机甲炸弹：对每个战场敌方随从造成 3 点伤害，同时对每个敌方基地造成 3 点伤害
+  x407: { fx: [{ trigger: 'cast', op: 'allEnemyDmg', n: 3 }, { trigger: 'cast', op: 'siege', n: 3 }] },
+  // 铁皮强化：己方随从 +1 攻击、+1 生命、+1 防御（永久）
+  x410: {
+    fx: [
+      { trigger: 'cast', op: 'atk', n: 1, dur: 'perm' },
+      { trigger: 'cast', op: 'hp', n: 1, dur: 'perm' },
+      { trigger: 'cast', op: 'grantDefense', n: 1, dur: 'perm' },
+    ],
+  },
+  // 献祭仪式：己方出战随从 -3 攻击、-3 生命，获得 3 金币
+  x422: {
+    fx: [
+      { trigger: 'cast', op: 'gold', n: 3 },
+      { trigger: 'cast', op: 'atk', n: -3, dur: 'perm' },
+      { trigger: 'cast', op: 'hp', n: -3, dur: 'perm' },
+    ],
+  },
+  // 骸骨护卫：己方基地防御 +1
+  x423: { fx: [{ trigger: 'cast', op: 'baseDef', n: 1 }] },
+  // 暗影箭：开战前对敌方随从造成 1 点伤害，每次使用伤害 +1（永久成长）
+  x428: { fx: [{ trigger: 'battlecry', op: 'dmg', n: 1, grow: 1 }] },
+  // 鲜血力量：支付 2 点基地生命发动；若本次战场获胜，回复随从攻击力的生命
+  x429: { costHp: 2, fx: [{ trigger: 'onWin', op: 'healByAtk', n: 1 }] },
+  // 交叉火焰：开战前对敌方随从 1 点伤害；战斗结束再造成 1 点，若击杀则对敌方基地 1 点
+  x437: { fx: [{ trigger: 'battlecry', op: 'dmg', n: 1 }, { trigger: 'onEnd', op: 'dmgKillSiege', n: 1 }] },
+  // 泥沼护体：己方随从生命 +2（永久），己方基地回复 4 点生命
+  x457: { fx: [{ trigger: 'cast', op: 'hp', n: 2, dur: 'perm' }, { trigger: 'cast', op: 'heal', n: 4 }] },
+
   // ═════════ 装备 ═════════
   // 岗哨铁刺：每次受到攻击反弹 1 点伤害
   x467: { kw: ['reflect'], fx: [], flags: { reflectN: 1 } },

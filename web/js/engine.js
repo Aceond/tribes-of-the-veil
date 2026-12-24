@@ -118,6 +118,7 @@ window.Engine = (function () {
       fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '',
       modes: card.modes ? card.modes.map(m => ({ fx: (m.fx || []).map(f => ({ ...f })) })) : null,
       speed: Number.isFinite(card.speed) ? card.speed : 50,
+      costHp: card.costHp || 0,
       active: false,
       choices: card.choices ? card.choices.map(c => ({ label: c.label, when: c.when || null, fx: (c.fx || []).map(f => Object.assign({}, f)) })) : null,
       choiceCount: card.choiceCount || 1, choiceRepeat: !!card.choiceRepeat,
@@ -1223,6 +1224,8 @@ window.Engine = (function () {
       sp = p.spells.find(x => x.uid === spellUid);
       if (!sp) return { ok: false, msg: '法术不存在' };
       if (sp.active) return { ok: false, msg: '该持续性法术正在生效中，被否决后才能重新释放' };
+      // 生命费用（鲜血力量：支付 2 点基地生命才能发动）
+      if (sp.costHp && p.hp <= sp.costHp) return { ok: false, msg: `生命不足：发动「${sp.name}」需支付 ${sp.costHp} 点基地生命` };
       // 法术和随从同一套冷却：本大回合用过就不能再用，大回合结束刷新
       if (sp.cdRound === d.round) return { ok: false, msg: '该法术本大回合已用过，大回合结束后刷新' };
       // 持续性抉择法术：每次释放都必须明确选择效果
@@ -1477,7 +1480,10 @@ window.Engine = (function () {
   function checkDeath(g, m, owner, ctx) {
     if (m.hp > 0) return false;
     // 复活：首次阵亡时以 1 点生命站起来（每名随从整局一次，不触发亡语）
-    const canRevive = (m.revive && !m.revived) || (m._reviveP > 0 && !m.revived && R() < m._reviveP);
+    // 净化黑暗：处于召唤封锁的玩家无法复活
+    const reviveBlocked = !!(ctx && ctx.noSummon && ctx.noSummon.has(owner.id));
+    const canRevive = !reviveBlocked && ((m.revive && !m.revived) || (m._reviveP > 0 && !m.revived && R() < m._reviveP));
+    if (reviveBlocked && !m.revived && (m.revive || m._reviveP > 0)) log(g, `${owner.name} 处于召唤封锁，「${m.name}」无法复活`);
     if (canRevive && !m._silenced) {
       m.revived = true; m.hp = 1;
       // 不死勇士：以对敌方基地造成自身攻击力伤害为代价复活
@@ -1686,6 +1692,11 @@ window.Engine = (function () {
   }
 
   function summonToken(g, owner, tokenName, ctx, tokenDef) {
+    // 净化黑暗：本战场敌方召唤物（召唤）无效
+    if (ctx && ctx.noSummon && ctx.noSummon.has(owner.id)) {
+      log(g, `${owner.name} 处于召唤封锁，「${tokenName || '召唤物'}」召唤失败`);
+      return;
+    }
     let def = tokenDef || SUMMON_TOKENS[tokenName];
     const cd = (window.CARDS || []).find(x => x.name === tokenName && x.type === 'minion');
     if (cd && !tokenDef) def = { atk: cd.atk, hp: cd.hp, defense: cd.defense || 0 };
@@ -1813,6 +1824,62 @@ window.Engine = (function () {
         return;
       }
       case 'summon': summonToken(g, owner, f.token || 'token', ctx, f.atk ? { atk: f.atk, hp: f.hp || f.atk } : null); return;
+      // 净化黑暗：本战场敌方召唤与复活全部无效
+      case 'blockEnemySummon': {
+        ctx.noSummon = ctx.noSummon || new Set();
+        opps.forEach(tid => ctx.noSummon.add(tid));
+        log(g, `${owner.name}「${m.name}」封锁了本战场敌方的召唤与复活`);
+        return;
+      }
+      // 毒刺陷阱：对敌方随从造成 n 点伤害，若其剩余生命仍 ≥ condHp 则再造成 extra 点伤害
+      case 'enemyHpCond': {
+        oppUnits().forEach(({ tid, om }) => {
+          let dealt = 0;
+          om.hp -= (f.n || 0); dealt += (f.n || 0);
+          if (om.hp > 0 && om.hp >= (f.condHp || 5) && f.extra) { om.hp -= f.extra; dealt += f.extra; }
+          noteDamage(g, { fp: owner.id, fn: fxName, tp: tid, tn: om.name, kind: 'unit', n: dealt });
+          log(g, `${owner.name}「${m.name}」使 ${g.players[tid].name}「${om.name}」生命 -${dealt}`);
+        });
+        return;
+      }
+      // 毒蛇陷阱：使敌方随从攻击 -n，若剩余攻击仍 ≥ condAtk 则再 -extra
+      case 'weakCond': {
+        oppUnits().forEach(({ om }) => {
+          const cur = om._atkNow != null ? om._atkNow : (om.atk || 0);
+          let left = Math.max(0, cur - (f.n || 0)); let total = f.n || 0;
+          if (left > 0 && left >= (f.condAtk || 5) && f.extra) { left = Math.max(0, left - f.extra); total += f.extra; }
+          om._atkNow = left;
+          log(g, `${owner.name}「${m.name}」使敌方随从攻击力 -${total}（本场）`);
+        });
+        return;
+      }
+      // 交叉火焰：战斗结束对敌方随从造成 n 点伤害，若其阵亡（含已被战斗击杀）则对敌方基地再造成 n 点伤害
+      case 'dmgKillSiege': {
+        const n = f.n || 1; let killed = false;
+        for (const tid of opps) {
+          const om = ctx.units[tid];
+          if (!om) continue;
+          if (om.hp > 0) {
+            om.hp -= n;
+            noteDamage(g, { fp: owner.id, fn: fxName, tp: tid, tn: om.name, kind: 'unit', n });
+            log(g, `${owner.name}「${m.name}」对 ${g.players[tid].name}「${om.name}」造成 ${n} 点伤害`);
+            if (om.hp <= 0) killed = true;
+          } else killed = true;
+        }
+        if (killed) {
+          opps.forEach(tid => { if (g.players[tid] && g.players[tid].alive) damageBase(g, g.players[tid], f.base || n, owner, [], 0, fxName); });
+          log(g, `${owner.name}「${m.name}」敌方随从已阵亡，额外对敌方基地造成 ${f.base || n} 点伤害`);
+        }
+        return;
+      }
+      // 法力喷涌：若敌方本战场也释放了法术，则获得金币
+      case 'goldIfEnemySpell': {
+        const cur = ctx.field ? ctx.field.id : null;
+        const has = opps.some(tid => { const pk = g.duel && g.duel.picks && cur ? g.duel.picks[cur][tid] : null; return pk && pk.spell; });
+        if (has) { owner.gold += f.n || 3; log(g, `${owner.name}「${m.name}」敌方在此战场释放法术，金币 +${f.n || 3}`); }
+        else log(g, `${owner.name}「${m.name}」敌方未在此战场释放法术，未获得金币`);
+        return;
+      }
       case 'stripEquip': stripOpponentEquips(g, owner, ctx); return;
       case 'discardEnemySpell':
         opps.forEach(tid => { const tp = g.players[tid]; if (tp.spells && tp.spells.length) { const i = Math.floor(R() * tp.spells.length); const [sp] = tp.spells.splice(i, 1); log(g, `${tp.name} 丢弃了法术「${sp.name}」`); } });
@@ -2478,6 +2545,11 @@ window.Engine = (function () {
       ? ((sp.modes[modeIdx] || sp.modes[0]).fx || [])
       : sp.fx;
     const permTargets = [];
+    // 生命费用（如鲜血力量：支付 2 点生命才能发动）
+    if (sp.costHp) {
+      damageBase(g, owner, sp.costHp, null, [], 0, `法术·${sp.name}（生命费用）`);
+      log(g, `${owner.name} 支付 ${sp.costHp} 点生命发动「${sp.name}」`);
+    }
     // 法术伤害加成：玩家 / 随从 / 装备的永久加成 + 本战场法术伤害光环（魔法环绕）
     const sBonus = playerSpellDmg(owner) + (ctx.spellDmgBonus || 0);
     // 法力水晶护腕：本战场每次有法术施放，装备者对手的基地受到 1 点伤害
@@ -2491,16 +2563,20 @@ window.Engine = (function () {
     }
     for (const f0 of fxList) {
       let f = f0;
-      // 延时触发（暴风雪 onLose / 鲜血力量 onWin 等）：挂到本战场结束时结算
+      // 延时触发（暴风雪 onLose / 鲜血力量 onWin 等）：挂到本战场结束时结算；
+      // 法术标注 battlecry 的效果（「开战前触发 / 率先召唤…」）等同于施法时立即结算
       if (f.trigger !== 'cast') {
         if (['onWin', 'onLose', 'onDraw', 'onEnd'].includes(f.trigger)) {
           ctx.extraTriggers = ctx.extraTriggers || {};
           (ctx.extraTriggers[owner.id] = ctx.extraTriggers[owner.id] || []).push(f);
+          continue;
         }
-        continue;
+        if (f.trigger !== 'battlecry') continue;
       }
       // 法术伤害加成（只加在伤害类效果上）
       if (sBonus && ['dmg', 'siege', 'allEnemyDmg', 'enemyHp'].includes(f.op)) f = Object.assign({}, f, { n: (f.n || 0) + sBonus });
+      // 每次使用递增（暗影箭：每次使用伤害 +1）
+      if (f.grow) f = Object.assign({}, f, { n: (f.n || 0) + (sp.uses || 0) * f.grow });
       // 概率效果：每次结算都要判定
       if (f.p != null && f.p < 1 && R() >= f.p) {
         log(g, `法术「${sp.name}」${Math.round(f.p * 100)}% 概率未触发`);
@@ -2588,6 +2664,7 @@ window.Engine = (function () {
       runChoices(g, chooser, owner, ctx);
       ctx._spellMode = false;
     }
+    if (fxList.some(f => f.grow)) sp.uses = (sp.uses || 0) + 1;
     if (permTargets.length && fxList.some(f => f.dur === 'perm')) {
       owner.activeSpells = owner.activeSpells || [];
       owner.activeSpells.push({
