@@ -2731,22 +2731,29 @@ window.Engine = (function () {
             rounds++;
             const snap = cur.slice();
             const hpBefore = snap.map(pid => ctx.units[pid].hp);
+            // 双重攻击只在第一轮的首次出手生效：一旦有人被击杀，剩余者的交手属于同一场战斗的残局、
+            // 不算新一轮，血量与状态沿用当前数值继续，且全场都不能再触发双重攻击
+            const shutDouble = () => { for (const pid of snap) { const u = ctx.units[pid]; if (u) u._doubleUsed = true; } };
+            const hit = (aPid, bPid) => {
+              strike(g, ctx.units[aPid], ctx.units[bPid]);
+              if (snap.some(p => ctx.units[p] && ctx.units[p].hp <= 0)) shutDouble();
+            };
             const firsts = snap.filter(p => ctx.units[p]._firstStrike);
             if (firsts.length) {
               // 有先手攻击：先手方先打；被先手击杀的随从本轮不再出手
               for (const aPid of firsts) for (const bPid of snap) {
                 if (aPid === bPid || ctx.units[bPid].hp <= 0) continue;
-                strike(g, ctx.units[aPid], ctx.units[bPid]);
+                hit(aPid, bPid);
               }
               const rest = snap.filter(p => !ctx.units[p]._firstStrike && ctx.units[p].hp > 0);
               for (const aPid of rest) for (const bPid of snap) {
                 if (aPid === bPid || ctx.units[bPid].hp <= 0) continue;
-                strike(g, ctx.units[aPid], ctx.units[bPid]);
+                hit(aPid, bPid);
               }
             } else {
               for (const aPid of snap) for (const bPid of snap) {
                 if (aPid === bPid) continue;
-                strike(g, ctx.units[aPid], ctx.units[bPid]);
+                hit(aPid, bPid);
               }
             }
             // 统一判死亡：循环到没有新的阵亡为止（亡语伤害可能继续击倒本轮已出手过的随从；复活只触发一次）

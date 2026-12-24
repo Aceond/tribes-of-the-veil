@@ -289,6 +289,33 @@ console.log('· 双重攻击只在第一次出手生效');
   // 只有第一次打乙双打（8 伤，乙剩 4），打丙仅 4 伤（剩 8）；之后每轮各 4 伤：2 轮杀乙、3 轮杀丙 → 共 3 轮
   ok(G.log.some(l => /战场 F：混战共进行 3 轮/.test(l)), '双重攻击仅首次生效时混战应进行 3 轮，实际日志：' + G.log.filter(l => /混战共进行/.test(l)).join(' | '));
 }
+// F 混战：A 第一轮把 B 打死 → 之后 A-C 残局不算新一轮，不能再触发双打；血量与状态沿用此前数值继续结算
+console.log('· F 混战击杀后残局不再触发双重攻击');
+{
+  const G = E.newGame({ playerCount: 3, minMinions: 10, allowEmpty: true, fReward: false });
+  for (let i = 0; i < 3; i++) E.setRace(G, i, races[i]);
+  G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+  E.startDuel(G);
+  G.players.forEach(pp => { pp.minions.forEach(mm => { mm.kw = []; mm.fx = []; mm.revive = false; mm.revived = false; }); });
+  const [pa, pb, pc] = G.players;
+  const ma = pa.minions[0], mb = pb.minions[0], mc = pc.minions[0];
+  ma.atk = 8; ma.hp = ma.maxHp = 99; ma.doubleAttack = true;
+  mb.atk = 1; mb.hp = mb.maxHp = 1; mb.doubleAttack = true;
+  mc.atk = 1; mc.hp = mc.maxHp = 50; mc.doubleAttack = true;
+  pa.hp = 50; pb.hp = 50; pc.hp = 50;
+  G.duel.picks.F = { 0: { minion: ma.uid }, 1: { minion: mb.uid }, 2: { minion: mc.uid } };
+  ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
+  E.revealAndResolve(G);
+  const rF = G.duel.results.find(r => r.field === 'F');
+  ok(rF && rF.winner === 0, 'F 混战击杀残局：甲应获胜');
+  // 第 1 轮甲双打打死乙（8×2），此后全场关闭双打：丙(50 血)被 8 攻每轮打一次，共 7 轮结束
+  ok(G.log.some(l => /战场 F：混战共进行 7 轮/.test(l)), 'F 混战击杀残局：应进行 7 轮，实际日志：' + G.log.filter(l => /混战共进行/.test(l)).join(' | '));
+  const cToA = G.log.filter(l => /玩家3「.*对 玩家1「.*造成 1 点伤害$/.test(l)).length;
+  ok(cToA === 7, 'F 混战击杀残局：丙对甲每轮只出手一次（7 轮共 7 条 1 点伤害），实际 ' + cToA + ' 条');
+  const bToA = G.log.filter(l => /玩家2「.*对 玩家1「.*造成 1 点伤害$/.test(l)).length;
+  ok(bToA === 1, 'F 混战击杀残局：被击杀的乙本轮只普攻一次（不双打），实际 ' + bToA + ' 条');
+  ok(rF && rF.units[0] && rF.units[0].hp === 91, 'F 混战击杀残局：甲血量延续累计（99 - 乙1 - 丙7 = 91），实际 ' + (rF && rF.units[0] && rF.units[0].hp));
+}
 
 // F 持续混战：同归于尽 = 平局；复活后继续打到最后
 console.log('· F 持续混战：全灭与复活');
