@@ -42,7 +42,7 @@ console.log('· 新卡池字段映射与完整性');
   ok(collect.every(c => !c.needsAdjudication), '1760 张收集卡应全部自动结算（0 张需裁定）');
   ok(collect.filter(c => c.overridden).length >= 185, '原表需裁定卡应已全部由覆盖表补齐，实际 ' + collect.filter(c => c.overridden).length);
   ok(idx('凤凰', 0).hp === 9 && idx('凤凰', 1).hp === 10, '凤凰两版本血量应为 9 与 10（"10" 也能解析）');
-  ok(byName('兽王').atk === 3 && byName('兽王').hp === 8, '兽王 2*2 攻基础 4/9，经传说档体质平衡后应为 3/8，实际 ' + byName('兽王').atk + '/' + byName('兽王').hp);
+  ok(byName('兽王').atk === 4 && byName('兽王').hp === 6, '兽王 2*2 攻基础 4/9，经传说档体质平衡后应为 4/6，实际 ' + byName('兽王').atk + '/' + byName('兽王').hp);
   ok(byName('森林虎').hp === 5 || idx('森林虎', 1).hp === 5, '森林虎 3+2 血应解析为 5 血');
   ok(byName('重弩手').speed === undefined && byName('步兵').speed === undefined, '随从不应带法术速度字段');
   ok(CARDS.filter(c => c.type === 'spell').every(c => c.speed >= 0 && c.speed <= 100), '法术速度应在 0~100');

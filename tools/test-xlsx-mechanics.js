@@ -159,8 +159,9 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
 console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败反击 / 伤害转化');
 {
   // 奴隶 萨尔：战后成长（1 胜 +1/+1）
+  const cSlave = byName('奴隶 萨尔');
   const f = fight('奴隶 萨尔', '农民');
-  ok(f.a.atk === 3 && f.a.maxHp === 4, '奴隶 萨尔：成长 2/3 → 3/4，实际 ' + f.a.atk + '/' + f.a.maxHp);
+  ok(f.a.atk === cSlave.atk + 1 && f.a.maxHp === cSlave.hp + 1, '奴隶 萨尔：成长 ' + cSlave.atk + '/' + cSlave.hp + ' → ' + (cSlave.atk + 1) + '/' + (cSlave.hp + 1) + '，实际 ' + f.a.atk + '/' + f.a.maxHp);
   // 斧王：每次战斗胜利生命 +1（永久）
   const cAxe = byName('斧王');
   const f2 = fight('斧王', '农民');

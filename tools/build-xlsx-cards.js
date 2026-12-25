@@ -27,28 +27,40 @@ function normText(s) {
     .replace(/(\d+)\s*%\s*概率?/g, '$1%概率').replace(/%概率概率/g, '%概率').replace(/%概率%概率/g, '%概率')
     .replace(/\s+/g, ' ').trim();
 }
-// 体质平衡（2026-12-25）：
-// 1) 传说 / 神话随从整体下调体质（高体质档削得多，低体质功能卡不动），缩小与史诗档的差距；
-// 2) 带成长（成长/进化类，grow）能力的随从：初始总属性压到同稀有度平均以下（成长后每胜 +N 才是强度来源）。
+// 体质平衡（2026-12-25，第二轮加深）：
+// 1) 传说 / 神话随从整体下调体质：总属性越高削得越多，低体质功能卡（总属性低于门槛）不动；
+//    每次削减从较高的一项属性扣（相同则扣血），避免把高攻/高血极端值继续拉大。
+// 2) 带成长（grow）能力的随从：初始总属性压到同稀有度上限（明显低于同稀有度平均），成长后的每胜 +N 才是强度来源。
+function balanceSteps(rarity, sum) {
+  if (rarity === 'legend') return sum >= 16 ? 4 : sum >= 13 ? 3 : sum >= 10 ? 2 : sum >= 8 ? 1 : 0;
+  if (rarity === 'mythic') {
+    if (sum >= 30) return 12;
+    if (sum >= 24) return 9;
+    if (sum >= 18) return 6;
+    if (sum >= 16) return 5;
+    if (sum >= 14) return 4;
+    if (sum >= 12) return 3;
+    if (sum >= 10) return 2;
+    return 0;
+  }
+  return 0;
+}
 function applyBalance(c) {
   if (!c || c.type !== 'minion' || c.token) return;
   const r = c.rarity;
-  let a = c.atk || 0, h = c.hp || 0;
-  if (r === 'legend') {
-    // 低体质功能卡（总属性 < 8，如 3/2、4/2、3/3）不动，只削高体质传说
-    if (a + h >= 8) { if (a >= 4) a -= 1; if (h >= 4) h -= 1; }
-  } else if (r === 'mythic') {
-    if (a >= 5) a -= 2; else if (a >= 3) a -= 1;
-    if (h >= 6) h -= 2; else if (h >= 4) h -= 1;
+  let a = Math.max(1, c.atk || 0), h = Math.max(1, c.hp || 0);
+  const steps = balanceSteps(r, a + h);
+  for (let i = 0; i < steps; i++) {
+    if (a >= h) a = Math.max(1, a - 1); else h = Math.max(1, h - 1);
   }
-  c.atk = Math.max(1, a); c.hp = Math.max(1, h);
+  c.atk = a; c.hp = h;
   if (c.grow) {
-    const caps = { common: 4, rare: 5, epic: 6, legend: 7, mythic: 8 };
+    const caps = { common: 3, rare: 4, epic: 5, legend: 6, mythic: 7 };
     const cap = caps[r] || 0;
     const sum = (c.atk || 0) + (c.hp || 0);
     if (cap && sum > cap) {
       let na = Math.max(1, Math.round((c.atk || 0) * cap / sum));
-      if (na >= cap) na = cap - 1;
+      if (na >= cap) na = Math.max(1, cap - 1);
       c.atk = na;
       c.hp = Math.max(1, cap - na);
     }

@@ -642,8 +642,8 @@ module.exports = {
   x221: { fx: [{ trigger: 'battlecry', op: 'coinBuff', atk: 2, hp: 2, p: 0.5 }] },
   // 育母蜘蛛：50% 召唤小蜘蛛率先攻击；成功则继续判定，失败即止
   x373: { fx: [{ trigger: 'battlecry', op: 'summon', n: 1, token: '小蜘蛛', p: 0.5, chain: true }] },
-  // 阿克蒙德：拥有进化能力 → 初始体质明显偏弱（4/4），进化后「恶魔领主阿克蒙德」保持强力（7/10）
-  x241: { atk: 4, hp: 4, fx: [{ trigger: 'battlecry', op: 'evolveIfAtkSet', n: 6, to: '恶魔领主阿克蒙德' }] },
+  // 阿克蒙德：拥有进化能力 → 初始体质明显偏弱（3/3），进化后「恶魔领主阿克蒙德」保持强力（7/10）
+  x241: { atk: 3, hp: 3, fx: [{ trigger: 'battlecry', op: 'evolveIfAtkSet', n: 6, to: '恶魔领主阿克蒙德' }] },
   x242: { atk: 7, hp: 10 },
 
   // ═════════ 装备 ═════════

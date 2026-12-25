@@ -86,11 +86,18 @@ console.log('· 全量法术施放审计（' + spells.length + ' 张）');
       return !dd;
     };
     let diff = !sameState(a, b);
-    // 默认场景是先手 7 攻秒杀对手（部分控制/冻结类法术看不出差异）：再用势均力敌的持久战场景复核一次
+    // 默认场景是先手 7 攻秒杀对手（部分控制/冻结/防御类法术看不出差异）：依次用势均力敌、以及双方 0 攻的持久战场景复核，
+    // 确保任何一张法术至少在一个「条件可满足」的场景里确实改变了战局或战报。
     if (!diff && !hasOnLose) {
-      const o2 = { m0atk: 2, m0hp: 8, m1atk: 2, m1hp: 8 };
-      a = mk(card, true, o2); b = mk(card, false, o2);
-      diff = !sameState(a, b);
+      const alts = [
+        { m0atk: 2, m0hp: 8, m1atk: 2, m1hp: 8 },
+        { m0atk: 0, m0hp: 30, m1atk: 0, m1hp: 30 },
+        { m0atk: 9, m0hp: 9, m1atk: 1, m1hp: 1 },
+      ];
+      for (const o2 of alts) {
+        a = mk(card, true, o2); b = mk(card, false, o2);
+        if (!a.err && !b.err && !sameState(a, b)) { diff = true; break; }
+      }
     }
     if (!diff) nofx.push(card.id + ' ' + card.name + '（' + card.text + '）');
   }
