@@ -38,6 +38,11 @@ window.Engine = (function () {
     '食人魔': { atk: 3, hp: 3 }, '三头蛇': { atk: 3, hp: 4 }, '地狱火': { atk: 5, hp: 10 },
     'token': { atk: 2, hp: 2 },
   };
+
+  // 这些 op 的 f.p 是效果参数（秒杀概率 / 闪避率 / 触发概率加成），不是『触发概率』：
+  // 通用概率过滤遇到它们时不能再判一次，否则实际概率会被平方衰减
+  // （如 10% 秒杀变 1%、30% 闪避变 9%）。由各 op 内部自行判定一次。
+  const P_PARAM_OPS = ['execute', 'grantFirstDodgeP', 'firstRoundDodgeP', 'equipAtkRoll'];
   // 人族科技阈值与全族加成（每突破一档，已达成档位累计生效）
   const TECH_TIERS = [
     { need: 3, atk: 1, hp: 0 },
@@ -1183,6 +1188,8 @@ window.Engine = (function () {
     refreshEquipRoundMods(g);
     // 燃烧一切（每大回合金币 +1）
     for (const p of g.players) if (p.alive && p.perRoundGold) { p.gold += p.perRoundGold; log(g, `燃烧一切：${p.name} 金币 +${p.perRoundGold}`, p.id); }
+    // 修缮营地（持续触发：每大回合基地 +N）
+    for (const p of g.players) if (p.alive && p.perRoundHeal) { healBase(p, p.perRoundHeal); log(g, `修缮营地：${p.name} 基地 +${p.perRoundHeal}`, p.id); }
   }
 
   function minionUsable(g, pid, m) {
@@ -1499,7 +1506,7 @@ window.Engine = (function () {
     if (!m._silenced) {
       for (const f of m.fx) {
         if (f.trigger !== 'deathrattle') continue;
-        if (f.p != null && f.p < 1 && R() >= f.p) { log(g, `「${m.name}」亡语 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+        if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) { log(g, `「${m.name}」亡语 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
         if (!fxCondMet(g, ctx, m, owner, f)) continue;
         applyUnitFx(g, m, owner, f, ctx, true);
       }
@@ -1677,7 +1684,17 @@ window.Engine = (function () {
     if (m._silenced) return;
     for (const f of m.fx) {
       if (f.trigger !== 'battlecry') continue;
-      if (f.p != null && f.p < 1 && R() >= f.p) { log(g, `「${m.name}」战吼 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+      // 链式判定（育母蜘蛛：成功则继续判定，失败即止）
+      if (f.chain) {
+        let tries = 0;
+        while (tries++ < 10) {
+          const okRoll = (f.p == null || f.p >= 1) || R() < f.p + (g._probBonus || 0);
+          if (!okRoll) break;
+          applyUnitFx(g, m, owner, Object.assign({}, f, { chain: false }), ctx);
+        }
+        continue;
+      }
+      if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) { log(g, `「${m.name}」战吼 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
       if (!fxCondMet(g, ctx, m, owner, f)) continue;
       applyUnitFx(g, m, owner, f, ctx);
     }
@@ -1686,7 +1703,7 @@ window.Engine = (function () {
       for (const f of e.fx || []) {
         if (f.trigger !== 'aura') continue;
         if (['atk', 'hp', 'decay', 'slot', 'defense'].includes(f.op)) continue;
-        if (f.p != null && f.p < 1 && R() >= f.p) continue;
+        if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) continue;
         applyUnitFx(g, m, owner, f, ctx, true);
       }
     }
@@ -2289,6 +2306,48 @@ window.Engine = (function () {
       case 'baseCapRound': owner._baseCapRound = (g.duel ? g.duel.round : 1); owner._baseCapN = f.n || 5; log(g, `${owner.name} 本大回合基地单次受伤上限 ${f.n || 5}`); return;
       case 'baseReflectRound': owner._baseReflectRound = g.duel ? g.duel.round : 1; log(g, `${owner.name} 本大回合基地受伤时敌方同量受伤`); return;
       case 'spellDmgPerm': owner.spellDmg = (owner.spellDmg || 0) + (f.n || 1); log(g, `${owner.name} 永久获得法术伤害 +${f.n || 1}`); return;
+      // 持续触发法术：登记战场光环（每场结算持续生效）
+      case 'fieldAura': {
+        const cur = ctx.field ? ctx.field.id : null;
+        if (!cur) return;
+        const kind = f.kind || 'prob';
+        owner.fieldAuras = owner.fieldAuras || [];
+        owner.fieldAuras.push({ kind, fieldId: cur, atk: f.atk || 0, hp: f.hp || 0, n: f.n || 0, src: f.label || m.name });
+        if (kind === 'prob') {
+          g._probBonus = (g._probBonus || 0) + (f.n || 0); ctx.probBonus = (ctx.probBonus || 0) + (f.n || 0);
+          log(g, `战场 ${cur} 持续生效「${f.label || m.name}」：该战区所有触发概率 +${Math.round((f.n || 0) * 100)}%`);
+        } else if (kind === 'spellDmg') {
+          ctx.spellDmgBonus = (ctx.spellDmgBonus || 0) + (f.n || 0);
+          log(g, `战场 ${cur} 持续生效「${f.label || m.name}」：该战区所有法术伤害 +${f.n || 0}`);
+        } else if (kind === 'allyBuff') {
+          const mu = ctx.units[owner.id];
+          if (mu && mu.hp > 0) { mu._atkNow = Math.max(0, (mu._atkNow || 0) + (f.atk || 0)); mu.hp = Math.max(1, mu.hp + (f.hp || 0)); }
+          log(g, `战场 ${cur} 持续生效「${f.label || m.name}」：该战区友方随从每场 +${f.atk || 0}/+${f.hp || 0}`);
+        } else if (kind === 'drain') {
+          oppUnits().forEach(({ om }) => { om._atkNow = Math.max(0, (om._atkNow || 0) - (f.atk || 1)); om.hp = Math.max(1, om.hp - (f.hp || 1)); });
+          log(g, `战场 ${cur} 持续生效「${f.label || m.name}」：该战区敌方随从每场 -${f.atk || 1}/-${f.hp || 1}`);
+        }
+        return;
+      }
+      // 持续触发：每大回合开始为己方基地回复生命（如修缮营地）
+      case 'perRoundHeal': {
+        owner.perRoundHeal = (owner.perRoundHeal || 0) + (f.n || 1);
+        log(g, `${owner.name} 持续生效「${f.label || m.name}」：每大回合基地 +${f.n || 1} 生命`);
+        return;
+      }
+      // 不稳定的恶魔：50% 获得 +a/+h，否则 -a/-h（本场）
+      case 'coinBuff': {
+        const win = R() < (f.p == null ? 0.5 : f.p);
+        const da = win ? (f.atk || 2) : -(f.atk || 2);
+        const dh = win ? (f.hp || 2) : -(f.hp || 2);
+        const mu = ctx.units[owner.id] || m;
+        if (mu) {
+          if (mu._atkNow != null) mu._atkNow = Math.max(0, mu._atkNow + da); else mu.atk = Math.max(0, (mu.atk || 0) + da);
+          mu.hp = Math.max(1, (mu.hp || 1) + dh);
+        }
+        log(g, `${owner.name}「${m.name}」判定${win ? '成功' : '失败'}：${win ? '+' : ''}${da}/${win ? '+' : ''}${dh}`);
+        return;
+      }
       case 'fieldProb': ctx.probBonus = (ctx.probBonus || 0) + (f.n || 0); g._probBonus = ctx.probBonus; log(g, `本战场所有概率触发 +${Math.round((f.n || 0) * 100)}%`); return;
       case 'fieldSpellDmg': ctx.spellDmgBonus = (ctx.spellDmgBonus || 0) + (f.n || 0); log(g, `本战场所有法术伤害 +${f.n || 0}`); return;
       case 'fieldAllyBuff': {
@@ -2543,16 +2602,20 @@ window.Engine = (function () {
         for (const trig of trigs) {
           for (const f of m.fx) {
             if (f.trigger !== trig) continue;
-            if (f.p != null && f.p < 1 && R() >= f.p) { log(g, `「${m.name}」${trig === 'onWin' ? '获胜' : trig === 'onEnd' ? '战后' : '战败'}效果 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+            if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) { log(g, `「${m.name}」${trig === 'onWin' ? '获胜' : trig === 'onEnd' ? '战后' : '战败'}效果 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
             if (!fxCondMet(g, ctx, m, owner, f)) continue;
             applyUnitFx(g, m, owner, f, ctx);
           }
-          // 法术的延时触发（暴风雪 onLose / 鲜血力量 onWin 等）
-          for (const f of (extra[pid] || [])) {
-            if (f.trigger !== trig) continue;
-            if (f.p != null && f.p < 1 && R() >= f.p) continue;
-            applyUnitFx(g, m || { name: '法术', cardId: '', uid: 'sp_' + pid, atk: 0, _atkNow: 0 }, owner, f, ctx);
-          }
+        }
+      }
+      // 法术的延时触发（暴风雪 onLose / 鲜血力量 onWin / 交叉火焰 onEnd 等）
+      // 不依赖出战随从是否存在或被沉默：法术一旦成功施放，延时效果就应按时机触发
+      const castUnit = m || { name: '法术', cardId: '', uid: 'sp_' + pid, atk: 0, _atkNow: 0 };
+      for (const trig of trigs) {
+        for (const f of (extra[pid] || [])) {
+          if (f.trigger !== trig) continue;
+          if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) continue;
+          applyUnitFx(g, castUnit, owner, f, ctx);
         }
       }
       // 装备的战后 / 获胜 / 战败触发（含损坏、成长、偷取等 aura 之外的 op）
@@ -2567,7 +2630,7 @@ window.Engine = (function () {
             }
             if (!trigs.includes(f.trigger)) continue;
             if (['atk', 'hp', 'decay', 'slot', 'defense'].includes(f.op)) continue;
-            if (f.p != null && f.p < 1 && R() >= f.p) continue;
+            if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) continue;
             applyUnitFx(g, m, owner, f, ctx, true);
           }
         }
@@ -2629,7 +2692,7 @@ window.Engine = (function () {
       // 每次使用递增（暗影箭：每次使用伤害 +1）
       if (f.grow) f = Object.assign({}, f, { n: (f.n || 0) + (sp.uses || 0) * f.grow });
       // 概率效果：每次结算都要判定
-      if (f.p != null && f.p < 1 && R() >= f.p) {
+      if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) {
         log(g, `法术「${sp.name}」${Math.round(f.p * 100)}% 概率未触发`);
         continue;
       }
@@ -2805,6 +2868,35 @@ window.Engine = (function () {
       // 新卡池：合并随从 / 装备属性，判定沉默与法术封锁
       armFieldUnits(g, ctx);
       g._probBonus = 0;
+      // 持续触发类法术（战场光环）：每场结算开始时按战场重新生效（法术 / 概率 / 随从攻血）
+      for (const auraOwner of g.players) {
+        if (!auraOwner.alive || !auraOwner.fieldAuras || !auraOwner.fieldAuras.length) continue;
+        for (const au of auraOwner.fieldAuras) {
+          if (au.fieldId !== f.id) continue;
+          if (au.kind === 'prob') { g._probBonus = (g._probBonus || 0) + (au.n || 0); }
+          else if (au.kind === 'spellDmg') { ctx.spellDmgBonus = (ctx.spellDmgBonus || 0) + (au.n || 0); }
+          else if (au.kind === 'allyBuff') {
+            const mu = ctx.units[auraOwner.id];
+            if (mu && mu.hp > 0) {
+              mu._atkNow = Math.max(0, (mu._atkNow || 0) + (au.atk || 0));
+              mu.hp = Math.max(1, mu.hp + (au.hp || 0));
+              log(g, `「${au.src || '持续法术'}」持续生效：${auraOwner.name}「${mu.name}」+${au.atk || 0}/+${au.hp || 0}`);
+            }
+          } else if (au.kind === 'drain') {
+            let hitDrain = 0;
+            for (const tid of ctx.fieldPlayers) {
+              if (tid === auraOwner.id) continue;
+              const om = ctx.units[tid];
+              if (om && om.hp > 0) {
+                om._atkNow = Math.max(0, (om._atkNow || 0) - (au.atk || 1));
+                om.hp = Math.max(1, om.hp - (au.hp || 1));
+                hitDrain++;
+              }
+            }
+            if (hitDrain) log(g, `「${au.src || '持续法术'}」持续生效：战场 ${f.id} 敌方随从 -${au.atk || 1}/-${au.hp || 1}`);
+          }
+        }
+      }
       // 延时法术（火焰风暴）：下个小回合该战场再次触发，对敌方出战随从造成伤害
       if (g._delayedFieldDmg && g._delayedFieldDmg.length) {
         const keep = [];

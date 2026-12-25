@@ -42,7 +42,7 @@ console.log('· 新卡池字段映射与完整性');
   ok(collect.every(c => !c.needsAdjudication), '1760 张收集卡应全部自动结算（0 张需裁定）');
   ok(collect.filter(c => c.overridden).length >= 185, '原表需裁定卡应已全部由覆盖表补齐，实际 ' + collect.filter(c => c.overridden).length);
   ok(idx('凤凰', 0).hp === 9 && idx('凤凰', 1).hp === 10, '凤凰两版本血量应为 9 与 10（"10" 也能解析）');
-  ok(byName('兽王').atk === 4 && byName('兽王').hp === 9, '兽王 2*2 攻应解析为 4 攻 9 血');
+  ok(byName('兽王').atk === 3 && byName('兽王').hp === 8, '兽王 2*2 攻基础 4/9，经传说档体质平衡后应为 3/8，实际 ' + byName('兽王').atk + '/' + byName('兽王').hp);
   ok(byName('森林虎').hp === 5 || idx('森林虎', 1).hp === 5, '森林虎 3+2 血应解析为 5 血');
   ok(byName('重弩手').speed === undefined && byName('步兵').speed === undefined, '随从不应带法术速度字段');
   ok(CARDS.filter(c => c.type === 'spell').every(c => c.speed >= 0 && c.speed <= 100), '法术速度应在 0~100');
@@ -113,8 +113,9 @@ function fight(A, B, opts) {
   ok(f3.r && f3.r.winner === 0, '先手：火枪手应击杀步兵获胜，实际 ' + (f3.r && f3.r.winner));
   ok(f3.r && f3.r.units[0] && f3.r.units[0].hp === 3, '先手：被先手击杀的步兵不应还手（火枪手保持 3 血），实际 ' + (f3.r && f3.r.units[0] && f3.r.units[0].hp));
   // 双重攻击：兽王 4/9 双重攻击 vs 步兵 2/3 → 对随从连打两次直接击杀；但对基地只按正常攻击力 4 点结算，不翻倍
+  const cBeast = byName('兽王');
   const f4 = fight('兽王', '步兵');
-  ok(f4.r && f4.r.winner === 0 && f4.p1.hp === 50 - 4, '双重攻击：对基地不应生效，兽王获胜只造成 4 点基地伤害，实际 -' + (50 - f4.p1.hp));
+  ok(f4.r && f4.r.winner === 0 && f4.p1.hp === 50 - cBeast.atk, '双重攻击：对基地不应生效，兽王获胜只造成 ' + cBeast.atk + ' 点基地伤害，实际 -' + (50 - f4.p1.hp));
   // 战吼回复：农民 1/1 → 己方基地 +4
   const f5 = fight('农民', '步兵');
   // 农民 1/1 与步兵 2/3 对打：农民阵亡，步兵 2 攻打基地 2 → 50 +4(回复) -2(战损) = 52

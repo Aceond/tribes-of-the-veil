@@ -107,10 +107,12 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
 {
   const f = fight('年幼的安度因', '步兵');
   ok(f.r.units[0].atk === 3, '年幼的安度因：自动选 +2 攻 → 3 攻，实际 ' + f.r.units[0].atk);
+  const cAnduin = byName('安度因 牧师');
   const f2 = fight('安度因 牧师', '步兵');
-  ok(f2.r.units[0].atk === 5 && f2.p0.hp === 50 - 0 + 0 - 4 + 3 + 0 || f2.r.units[0].atk === 5, '安度因 牧师：自动选 +2 攻 → 5 攻，实际 ' + f2.r.units[0].atk);
+  ok(f2.r.units[0].atk === cAnduin.atk + 2, '安度因 牧师：自动选 +2 攻 → ' + (cAnduin.atk + 2) + ' 攻，实际 ' + f2.r.units[0].atk);
+  const cDragon = byName('龙骑士');
   const f3 = fight('龙骑士', '步兵');
-  ok(f3.r.units[0].atk === 7, '龙骑士：决择 1 选 +3 攻 → 7 攻，实际 ' + f3.r.units[0].atk);
+  ok(f3.r.units[0].atk === cDragon.atk + 3, '龙骑士：决择 1 选 +3 攻 → ' + (cDragon.atk + 3) + ' 攻，实际 ' + f3.r.units[0].atk);
   // 吉安娜：敌方有随从 → 选暴风雪 6 伤（骑士 4 血直接阵亡）
   const f4 = fight('吉安娜', '骑士');
   ok(f4.r.units[1].dead, '吉安娜：敌方有随从时自动选暴风雪，骑士受 6 伤阵亡，实际 ' + JSON.stringify(f4.r.units[1]));
@@ -124,8 +126,9 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
     ok(G.log.some(l => /水元素/.test(l)), '吉安娜：空场时自动选水元素召唤');
   }
   // 联盟领袖 安度因：选两项（永久 +2 攻、永久 +2 血）
+  const cLeader = byName('联盟领袖 安度因');
   const f5 = fight('联盟领袖 安度因', '步兵');
-  ok(f5.a.atk === 7 && f5.a.maxHp === 9, '联盟领袖 安度因：选两项 → 永久 +2/+2（5/7→7/9），实际 ' + f5.a.atk + '/' + f5.a.maxHp);
+  ok(f5.a.atk === cLeader.atk + 2 && f5.a.maxHp === cLeader.hp + 2, '联盟领袖 安度因：选两项 → 永久 +2/+2（' + cLeader.atk + '/' + cLeader.hp + '→' + (cLeader.atk + 2) + '/' + (cLeader.hp + 2) + '），实际 ' + f5.a.atk + '/' + f5.a.maxHp);
   // 可重复选择三次：轮流 攻/血/回血 → +2 攻 +2 血 +6 基地
   const f6 = fight('联盟领袖 安度因', '步兵', null, null);
   // 第二个版本（x041）是“三次可重复”
@@ -136,17 +139,20 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
     const b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: inst.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
     E.revealAndResolve(G);
-    ok(inst.atk === 7 && inst.maxHp === 9 && G.log.some(l => /抉择：永久 \+2 攻击/.test(l)) && G.log.some(l => /抉择：永久 \+2 生命/.test(l)), '联盟领袖 安度因（三次可重复）：轮流选攻/血/回血，应 5/7 → 7/9，实际 ' + inst.atk + '/' + inst.maxHp);
+    ok(inst.atk === card.atk + 2 && inst.maxHp === card.hp + 2 && G.log.some(l => /抉择：永久 \+2 攻击/.test(l)) && G.log.some(l => /抉择：永久 \+2 生命/.test(l)), '联盟领袖 安度因（三次可重复）：轮流选攻/血/回血，应 ' + card.atk + '/' + card.hp + ' → ' + (card.atk + 2) + '/' + (card.hp + 2) + '，实际 ' + inst.atk + '/' + inst.maxHp);
   }
   // 阿莱克斯塔萨：己方 50 血（不 <15），敌方 50（>15）→ 选第 2 项把敌方基地变 15
+  const cAlex = byName('阿莱克斯塔萨');
   const f7 = fight('阿莱克斯塔萨', '步兵');
-  ok(f7.p1.hp === 9, '阿莱克斯塔萨：敌方基地变为 15 后受 6 点伤害 → 9，实际 ' + f7.p1.hp);
+  ok(f7.p1.hp === 15 - cAlex.atk, '阿莱克斯塔萨：敌方基地变为 15 后受 ' + cAlex.atk + ' 点伤害 → ' + (15 - cAlex.atk) + '，实际 ' + f7.p1.hp);
   // 熊猫酒仙：选 1 先手攻击（对 4/4 骑士：先手 4 伤未杀，骑士还手）
+  const cPanda = byName('熊猫酒仙');
   const f8 = fight('熊猫酒仙', '步兵');
-  ok(f8.r.units[0].hp === 6, '熊猫酒仙：选先手攻击 4 伤先击杀步兵，自己保持 6 血，实际 ' + JSON.stringify(f8.r.units[0]));
+  ok(f8.r.units[0].hp === cPanda.hp, '熊猫酒仙：选先手攻击先击杀步兵，自己保持满血 ' + cPanda.hp + '，实际 ' + JSON.stringify(f8.r.units[0]));
   // 元素领袖 萨尔：成长 + 四选一（风暴 → 永久 +2 攻）
+  const cSaur = byName('元素领袖 萨尔');
   const f9 = fight('元素领袖 萨尔', '农民');
-  ok(f9.a.atk === 8, '元素领袖 萨尔：选风暴 +2 攻（5→7）且获胜成长 +1 → 8，实际 ' + f9.a.atk);
+  ok(f9.a.atk === cSaur.atk + 2 + 1, '元素领袖 萨尔：选风暴 +2 攻且获胜成长 +1 → ' + (cSaur.atk + 3) + '，实际 ' + f9.a.atk);
 }
 
 // ═════════ 3. 触发类（获胜 / 战后 / 亡语 / 战败） ═════════
@@ -156,8 +162,9 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   const f = fight('奴隶 萨尔', '农民');
   ok(f.a.atk === 3 && f.a.maxHp === 4, '奴隶 萨尔：成长 2/3 → 3/4，实际 ' + f.a.atk + '/' + f.a.maxHp);
   // 斧王：每次战斗胜利生命 +1（永久）
+  const cAxe = byName('斧王');
   const f2 = fight('斧王', '农民');
-  ok(f2.a.maxHp === 9, '斧王：获胜后生命永久 +1（8→9），实际 ' + f2.a.maxHp);
+  ok(f2.a.maxHp === cAxe.hp + 1, '斧王：获胜后生命永久 +1（' + cAxe.hp + '→' + (cAxe.hp + 1) + '），实际 ' + f2.a.maxHp);
   // 恐虐小魔：每次战斗结束后攻击 +1
   const f3 = fight('恐虐小魔', '农民');
   ok(f3.a.atk === 3, '恐虐小魔：战后攻击永久 +1（2→3），实际 ' + f3.a.atk);
@@ -165,8 +172,9 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   const f4 = fight('帕吉', '农民');
   ok(f4.a.maxHp === 6, '帕吉：出场后生命永久 +1（5→6），实际 ' + f4.a.maxHp);
   // 玛尔加尼斯：战败时敌方基地受到自身攻击力伤害（用青眼究极白龙 12/12 击败）
+  const cMal = byName('玛尔加尼斯'); const cWhite = byName('青眼究极白龙');
   const f5 = fight('玛尔加尼斯', '青眼究极白龙');
-  ok(f5.p0.hp === 50 - 12 && f5.p1.hp === 50 - 5, '玛尔加尼斯：战败对敌方基地造成 5 点（敌方 50→45），自己吃 12 攻（50→38），实际 ' + f5.p0.hp + '/' + f5.p1.hp);
+  ok(f5.p0.hp === 50 - cWhite.atk && f5.p1.hp === 50 - cMal.atk, '玛尔加尼斯：战败对敌方基地造成 ' + cMal.atk + ' 点，自己吃 ' + cWhite.atk + ' 攻，实际 ' + f5.p0.hp + '/' + f5.p1.hp);
   // 暗影奴仆：战败时伤害转为回复
   const f6 = fight('暗影奴仆', '骑士');
   ok(f6.p0.hp === 54, '暗影奴仆：受到 4 点伤害转为回复（50→54），实际 ' + f6.p0.hp);
@@ -175,8 +183,9 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   ok(f7.p1.hp === 50 && f7.p0.hp === 55, '瓦里玛萨斯：放弃基地伤害并回复己方 5 血（50→55，敌方不变），实际 ' + f7.p0.hp + '/' + f7.p1.hp);
   // 诺兹多姆：此战场己方基地不受伤害（敌方 6 攻获胜 → 己方基地仍 50）
   const f8 = fight('诺兹多姆', '骑士');   // 诺兹多姆赢，不应保护对方；改测：诺兹多姆被击败
+  const cNoz = byName('诺兹多姆');
   const f9 = fight('步兵', '诺兹多姆');   // 敌方(诺兹多姆)获胜，步兵方基地受伤（不保护我方）
-  ok(f9.p0.hp === 44, '诺兹多姆：对方获胜时我方基地正常受伤（50-6=44），实际 ' + f9.p0.hp);
+  ok(f9.p0.hp === 50 - cNoz.atk, '诺兹多姆：对方获胜时我方基地正常受伤（50-' + cNoz.atk + '），实际 ' + f9.p0.hp);
   // 自爆丧尸：亡语 3 次爆炸各 2 伤（对 6 血盾兵：2 攻 + 爆炸 6 = 8 → 阵亡，并波及基地 2）
   const f10 = fight('自爆丧尸', '盾兵');
   ok(f10.r.units[1] && f10.r.units[1].dead, '自爆丧尸：亡语 3 次爆炸应击杀盾兵（6 血），实际 ' + JSON.stringify(f10.r.units[1]));
@@ -188,8 +197,9 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   const f12 = fight('不死勇士', '骑士');
   ok(f12.r.units[0] && !f12.r.units[0].dead && f12.p1.hp === 50 - 4 - 4, '不死勇士：复活代价敌方基地 -4，随后获胜再 -4（50→42），实际 ' + f12.p1.hp);
   // 寒冬飞龙：获胜时基地伤害翻倍（4 攻 → 8）
+  const cWinter = byName('寒冬飞龙');
   const f13 = fight('寒冬飞龙', '步兵');
-  ok(f13.p1.hp === 50 - 8, '寒冬飞龙：获胜基地伤害翻倍（4×2=8），实际 -' + (50 - f13.p1.hp));
+  ok(f13.p1.hp === 50 - cWinter.atk * 2, '寒冬飞龙：获胜基地伤害翻倍（' + cWinter.atk + '×2=' + (cWinter.atk * 2) + '），实际 -' + (50 - f13.p1.hp));
   // 月刃攻城车：获胜基地伤害 +3（2 攻 → 5）
   const f14 = fight('月刃攻城车', '农民');
   ok(f14.p1.hp === 50 + 4 - 5, '月刃攻城车：获胜基地伤害 +3（2+3=5，农民先回 4 血 54→49），实际 ' + f14.p1.hp);
@@ -209,7 +219,8 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
     E.revealAndResolve(G);
     const r1 = G.duel.results.find(x => x.field === 'A');
     ok(r1.units[0] && r1.units[0].atk === 0, '蓄力恶魔：第一回合攻击力为 0（不会攻击），实际 ' + (r1.units[0] && r1.units[0].atk));
-    ok(r1.units[0] && r1.units[0].hp === 6 && b.hp === 3, '蓄力恶魔：第一回合不攻击，自身受 2 伤（8→6）、步兵不掉血，实际 ' + (r1.units[0] && r1.units[0].hp) + '/' + b.hp);
+    const cCharge = byName('蓄力恶魔');
+    ok(r1.units[0] && r1.units[0].hp === cCharge.hp - 2 && b.hp === byName('步兵').hp, '蓄力恶魔：第一回合不攻击，自身受 2 伤（' + cCharge.hp + '→' + (cCharge.hp - 2) + '）、步兵不掉血，实际 ' + (r1.units[0] && r1.units[0].hp) + '/' + b.hp);
   }
 }
 
@@ -217,8 +228,9 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
 console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次战败 / 基地血量条件');
 {
   // 地狱咆哮：攻击 = 自身 5 + 敌方 2 = 7
+  const cHellscream = byName('地狱咆哮'); const cInf = byName('步兵');
   const f = fight('地狱咆哮', '步兵');
-  ok(f.r.units[0].atk === 7, '地狱咆哮：攻击 = 5 + 敌方 2 = 7，实际 ' + f.r.units[0].atk);
+  ok(f.r.units[0].atk === cHellscream.atk + cInf.atk, '地狱咆哮：攻击 = ' + cHellscream.atk + ' + 敌方 ' + cInf.atk + ' = ' + (cHellscream.atk + cInf.atk) + '，实际 ' + f.r.units[0].atk);
   // 混沌之子：击杀数 3 → 3 攻
   {
     const G = mkDuel(['混沌之子'], ['步兵']);
@@ -346,8 +358,9 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
   // 墓穴领主 / 斯拉克：偷取攻击/生命
   const f = fight('墓穴领主', '步兵');
   ok(f.r.units[1].atk === 1, '墓穴领主：偷取敌方 1 点攻击（步兵 2→1），实际 ' + f.r.units[1].atk);
+  const cSla = byName('斯拉克'); const cInf2 = byName('步兵');
   const f2 = fight('斯拉克', '步兵');
-  ok(f2.a.atk === 6 && f2.b.atk === 1, '斯拉克：开战前永久偷取 1 攻 1 血（5/7→6/8，步兵 2/3→1/2），实际 ' + f2.a.atk + '/' + f2.a.maxHp + ' 敌 ' + f2.b.atk + '/' + f2.b.maxHp);
+  ok(f2.a.atk === cSla.atk + 1 && f2.b.atk === cInf2.atk - 1, '斯拉克：开战前永久偷取 1 攻 1 血（' + cSla.atk + '/' + cSla.hp + '→' + (cSla.atk + 1) + '/' + (cSla.hp + 1) + '，步兵 ' + cInf2.atk + '/' + cInf2.hp + '→' + (cInf2.atk - 1) + '/' + (cInf2.hp - 1) + '），实际 ' + f2.a.atk + '/' + f2.a.maxHp + ' 敌 ' + f2.b.atk + '/' + f2.b.maxHp);
   // 矮人王：获得对手属性增益
   const f3 = fight('矮人王', '骑士');
   ok(f3.G.log.some(l => /对手属性增益/.test(l)), '矮人王：获得对手属性增益');

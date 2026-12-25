@@ -22,7 +22,8 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
 
 // 构造一场 2 人 A 战场对决；useSpell=false 时只派随从（作为基准），不施放 p0 的法术
 function mk(card, useSpell, opts = {}) {
-  Math.random = () => (opts.rand != null ? opts.rand : 0.5);
+  // 固定 0.05 让各类「概率触发」效果都判定成功（10%/25%/30%/50%），避免随机失败被误判为未生效
+  Math.random = () => (opts.rand != null ? opts.rand : 0.05);
   const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
   E.setRace(G, 0, 'elf'); E.setRace(G, 1, 'human');
   G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
@@ -52,6 +53,7 @@ function mk(card, useSpell, opts = {}) {
   if (useSpell) { const r = E.cast(G, 0, 'A', sp.uid); if (!r.ok) return { err: r.msg }; }
   const origMi0 = p0.minions.length, origMi1 = p1.minions.length;
   const logFrom = G.log.length;
+  if (opts.randSeq) { let ri = 0; Math.random = () => opts.randSeq[Math.min(ri++, opts.randSeq.length - 1)]; }
   E.revealAndResolve(G);
   const logs = G.log.slice(logFrom);
   const P0 = G.players[0], P1 = G.players[1];
@@ -77,9 +79,19 @@ console.log('· 全量法术施放审计（' + spells.length + ' 张）');
       b = mk(card, false, { lose: hasOnLose && !hasOnWin });
     } catch (e) { errs++; console.log('  ✗ 异常 ' + card.id + ' ' + card.name + '：' + e.message); continue; }
     if (a.err || b.err) { errs++; console.log('  ✗ 施放失败 ' + card.id + ' ' + card.name + '：' + (a.err || b.err)); continue; }
-    let diff = false;
-    for (const k of Object.keys(a.snap)) if (JSON.stringify(a.snap[k]) !== JSON.stringify(b.snap[k])) diff = true;
-    if (a.logs.filter(l => !/施放「/.test(l)).join('\n') !== b.logs.filter(l => !/施放「/.test(l)).join('\n')) diff = true;
+    const sameState = (x, y) => {
+      let dd = false;
+      for (const k of Object.keys(x.snap)) if (JSON.stringify(x.snap[k]) !== JSON.stringify(y.snap[k])) dd = true;
+      if (x.logs.filter(l => !/施放「/.test(l)).join('\n') !== y.logs.filter(l => !/施放「/.test(l)).join('\n')) dd = true;
+      return !dd;
+    };
+    let diff = !sameState(a, b);
+    // 默认场景是先手 7 攻秒杀对手（部分控制/冻结类法术看不出差异）：再用势均力敌的持久战场景复核一次
+    if (!diff && !hasOnLose) {
+      const o2 = { m0atk: 2, m0hp: 8, m1atk: 2, m1hp: 8 };
+      a = mk(card, true, o2); b = mk(card, false, o2);
+      diff = !sameState(a, b);
+    }
     if (!diff) nofx.push(card.id + ' ' + card.name + '（' + card.text + '）');
   }
   ok(errs === 0, '法术施放不应抛异常，异常数 ' + errs);
@@ -219,6 +231,68 @@ console.log('· 关键法术效果回归');
   // 矮人机甲炸弹：每个敌方随从 3 伤 + 敌方基地 3 伤
   const g6 = mk(byId('x407'), true, { m0atk: 0, m1atk: 0, m1hp: 8, p1hp: 30 });
   ok(/对 玩家2「.*」造成 3 点伤害/.test(g6.text) && /基地造成 3 点伤害/.test(g6.text) && g6.P1.hp === 27, '矮人机甲炸弹：应对敌方随从与基地各造成 3 点伤害，基地实际 ' + g6.P1.hp);
+}
+
+
+// ── 4. 法术触发修复回归（概率只判一次 / 延时触发不被随从状态阻挡 / 持续触发 / 触发时机） ──
+console.log('· 触发修复回归');
+{
+  // 概率类法术只判一次：落雷 10% 秒杀（随机序列 0.08 后跟 0.5；若被双重判定，第二次 0.5 会失败）
+  const r1 = mk(byId('x454'), true, { randSeq: [0.08, 0.5, 0.5, 0.5], m0atk: 0, m1atk: 0, m1hp: 6 });
+  ok(/秒杀/.test(r1.text), '落雷：单次概率判定 0.08<10% 应秒杀（修复双重概率后不再是 1%）');
+  // 大雾：30% 闪避是效果参数，不能被施法时概率过滤吞掉（随机 0.5 > 0.3 时仍应生效）
+  const r2 = mk(byId('x452'), true, { rand: 0.5, m0atk: 0, m1atk: 0 });
+  ok(/首次被攻击将有 30% 闪避/.test(r2.text), '大雾：施放后应为己方随从附加 30% 首次闪避（不能被随机 0.5 判为未触发）');
+  // 漆黑世界：50% 第一回合闪避参数同理
+  const r3 = mk(byId('x459'), true, { rand: 0.5, m0atk: 0, m1atk: 0 });
+  ok(/本大回合敌方攻击有 50% 被闪避/.test(r3.text), '漆黑世界：施放后应为本大回合附加 50% 闪避（不能被概率过滤吞掉）');
+  // 持续触发：魔法环绕（该战区法术伤害 +2 持续生效）
+  {
+    const r = mk(byId('x443'), true, { m0atk: 0, m1atk: 0 });
+    ok((r.P0.fieldAuras || []).some(a => a.kind === 'spellDmg' && a.fieldId === 'A'), '魔法环绕：应登记 A 战场持续法术伤害光环');
+    E.nextSub(r.G);
+    const sp2 = E.makeInstance(byId('x376'));   // 榴弹炮：对敌方基地 1 伤
+    r.P0.spells.push(sp2);
+    const a2 = r.P0.minions.find(m => E.minionUsable(r.G, 0, m));
+    ok(E.assign(r.G, 0, 'A', a2.uid).ok && E.cast(r.G, 0, 'A', sp2.uid).ok, '魔法环绕：下个小回合应能施放榴弹炮');
+    const L = r.G.log.length; const hp1 = r.P1.hp;
+    E.revealAndResolve(r.G);
+    const t2 = r.G.log.slice(L).join('\n');
+    ok(/法术·榴弹炮[\s\S]*造成 3 点伤害|法术·榴弹炮']*.*造成 3 点伤害/.test(t2) || r.P1.hp <= hp1 - 3, '魔法环绕：下个小回合 A 场法术伤害 +2（榴弹炮 1→3 伤）');
+  }
+  // 持续触发：巨龙祝福（该战区友方随从每场 +1/+2）
+  {
+    const r = mk(byId('x445'), true, { m0atk: 2, m0hp: 8, m1atk: 0, m1hp: 20 });
+    ok((r.P0.fieldAuras || []).some(a => a.kind === 'allyBuff' && a.fieldId === 'A'), '巨龙祝福：应登记 A 战场持续友方增益光环');
+    E.nextSub(r.G);
+    const a2 = r.P0.minions.find(m => E.minionUsable(r.G, 0, m));
+    E.assign(r.G, 0, 'A', a2.uid); E.assign(r.G, 1, 'A', r.P1.minions.find(m => E.minionUsable(r.G, 1, m)).uid);
+    const L = r.G.log.length;
+    E.revealAndResolve(r.G);
+    const t2 = r.G.log.slice(L).join('\n');
+    ok(/「巨龙祝福」持续生效/.test(t2) && /\+1\/\+2/.test(t2), '巨龙祝福：下个小回合该战区友方随从仍 +1/+2');
+  }
+  // 持续触发：修缮营地（每大回合开始基地 +3）
+  {
+    const r = mk(byId('x438'), true, { m0atk: 0, m1atk: 0 });
+    ok(r.P0.perRoundHeal === 3, '修缮营地：应登记每大回合基地 +3，实际 ' + r.P0.perRoundHeal);
+    r.G.duel.sub = r.G.cfg.subRounds;
+    const hp0 = r.P0.hp;
+    E.nextSub(r.G);
+    ok(r.P0.hp === hp0 + 3 && /修缮营地：.*基地 \+3/.test(r.G.log.slice(-30).join('\n')), '修缮营地：新大回合开始应回复 3 点基地生命（' + hp0 + '→' + (hp0 + 3) + '），实际 ' + r.P0.hp);
+  }
+  // 触发时机：元素浮现改为战斗结束后获得元素（施放时不给）
+  {
+    const r = mk(byId('x448'), true, { m0atk: 0, m1atk: 0 });
+    const before = r.orig.mi0;
+    ok(r.P0.minions.length === before + 1, '元素浮现：战斗结束后应获得 1 张元素材料（' + before + '→' + (before + 1) + '），实际 ' + r.P0.minions.length);
+    ok(/获得「.*」（.*随从）/.test(r.text), '元素浮现：战报应出现获得元素记录');
+  }
+  // 延续：延时触发不受随从被沉默/无随从影响（构造随从被沉默时 onEnd 的交叉火焰仍应触发）
+  {
+    const r = mk(byId('x437'), true, { m0atk: 3, m1atk: 0, m1hp: 2 });
+    ok(/敌方随从已阵亡，额外对敌方基地造成 1 点伤害/.test(r.text), '交叉火焰：onEnd 延时触发应正常结算');
+  }
 }
 
 console.log(fails === 0 ? '✓ 全部通过' : `✗ ${fails} 项失败`);

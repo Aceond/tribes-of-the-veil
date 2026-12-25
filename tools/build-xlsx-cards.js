@@ -27,6 +27,33 @@ function normText(s) {
     .replace(/(\d+)\s*%\s*概率?/g, '$1%概率').replace(/%概率概率/g, '%概率').replace(/%概率%概率/g, '%概率')
     .replace(/\s+/g, ' ').trim();
 }
+// 体质平衡（2026-12-25）：
+// 1) 传说 / 神话随从整体下调体质（高体质档削得多，低体质功能卡不动），缩小与史诗档的差距；
+// 2) 带成长（成长/进化类，grow）能力的随从：初始总属性压到同稀有度平均以下（成长后每胜 +N 才是强度来源）。
+function applyBalance(c) {
+  if (!c || c.type !== 'minion' || c.token) return;
+  const r = c.rarity;
+  let a = c.atk || 0, h = c.hp || 0;
+  if (r === 'legend') {
+    // 低体质功能卡（总属性 < 8，如 3/2、4/2、3/3）不动，只削高体质传说
+    if (a + h >= 8) { if (a >= 4) a -= 1; if (h >= 4) h -= 1; }
+  } else if (r === 'mythic') {
+    if (a >= 5) a -= 2; else if (a >= 3) a -= 1;
+    if (h >= 6) h -= 2; else if (h >= 4) h -= 1;
+  }
+  c.atk = Math.max(1, a); c.hp = Math.max(1, h);
+  if (c.grow) {
+    const caps = { common: 4, rare: 5, epic: 6, legend: 7, mythic: 8 };
+    const cap = caps[r] || 0;
+    const sum = (c.atk || 0) + (c.hp || 0);
+    if (cap && sum > cap) {
+      let na = Math.max(1, Math.round((c.atk || 0) * cap / sum));
+      if (na >= cap) na = cap - 1;
+      c.atk = na;
+      c.hp = Math.max(1, cap - na);
+    }
+  }
+}
 function parseStat(raw, kind) {
   let s = clean(raw).replace(/[攻击血]/g, '').replace(/\s+/g, '');
   if (!s || s === '∅') return 0;
@@ -366,6 +393,8 @@ function compileRow(line, idx, isToken, tokenIdx) {
   card.fx = parsed.fx;
   Object.assign(card, parsed.flags);
   if (parsed.tags.length) card.tags = [...new Set([...(card.tags || []), ...parsed.tags])];
+  // 体质平衡（2026-12-25）：在覆盖表之前对解析/生成结果统一调整；覆盖表显式写的 atk/hp 可作例外（如进化目标卡）
+  applyBalance(card);
   // 覆盖表：为原表「需裁定」卡补齐完整效果（fx / flags / choices / 关键词）
   const ov = !isToken && OVERRIDES[id];
   if (ov) {

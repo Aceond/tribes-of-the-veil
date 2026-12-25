@@ -524,12 +524,12 @@ module.exports = {
   x424: { fx: [{ trigger: 'cast', op: 'buffThenDebuff', atk: 2, hp: 2, da: -1, dh: -1 }] },
   // 吮吸魔法：复制敌方本场法术并立即释放
   x427: { fx: [{ trigger: 'cast', op: 'copyEnemySpell' }] },
-  // 燃烧一切：选一项持续触发（每回合金币 +1 / 在场敌方每回合 -1/-1）——选第 1 项
+  // 燃烧一切：选一项持续触发（每大回合金币 +1 / 该战场每场敌方随从 -1/-1 持续生效）
   x430: {
     kw: ['choice'], fx: [], choiceCount: 1,
     choices: [
       { label: '每大回合金币 +1', fx: [{ op: 'perRoundGold', n: 1 }] },
-      { label: '每回合敌方随从 -1/-1', fx: [{ op: 'fieldDrain', atk: 1, hp: 1 }] },
+      { label: '每回合敌方随从 -1/-1', fx: [{ op: 'fieldAura', kind: 'drain', atk: 1, hp: 1, label: '燃烧一切' }] },
     ],
   },
   // 展开双翼：己方随从 -2 攻击（永久），获得闪避一次攻击
@@ -618,6 +618,33 @@ module.exports = {
   x437: { fx: [{ trigger: 'battlecry', op: 'dmg', n: 1 }, { trigger: 'onEnd', op: 'dmgKillSiege', n: 1 }] },
   // 泥沼护体：己方随从生命 +2（永久），己方基地回复 4 点生命
   x457: { fx: [{ trigger: 'cast', op: 'hp', n: 2, dur: 'perm' }, { trigger: 'cast', op: 'heal', n: 4 }] },
+
+  // ───────── 法术触发修复与卡牌平衡（2026-12-25） ─────────
+  // 持续触发类法术：改为持久战场光环 / 每回合触发（此前只结算一次或只本场一次性生效）
+  // 修缮营地：持续触发——每大回合开始己方基地 +3 生命
+  x438: { fx: [{ trigger: 'cast', op: 'perRoundHeal', n: 3, label: '修缮营地' }] },
+  // 魔法涌动：持续触发——该战区所有触发概率 +20%（敌我双方，持续生效）
+  x442: { fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'prob', n: 0.2, label: '魔法涌动' }] },
+  // 魔法环绕：持续触发——该战区所有法术伤害 +2（敌我双方，持续生效）
+  x443: { fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'spellDmg', n: 2, label: '魔法环绕' }] },
+  // 巨龙祝福：持续触发——该战区友方随从每场 +1/+2（持续生效）
+  x445: { fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'allyBuff', atk: 1, hp: 2, label: '巨龙祝福' }] },
+  // 元素浮现：战斗结束后获得一张低阶元素（触发时机修正为战后）
+  x448: { fx: [{ trigger: 'onEnd', op: 'drawElement', n: 1 }] },
+  // 索尔格林：判定 2 次，每次 50% 概率召唤一个「大胡子」率先攻击（此前只判定 1 次）
+  x116: {
+    fx: [
+      { trigger: 'battlecry', op: 'summon', n: 1, token: '大胡子', p: 0.5 },
+      { trigger: 'battlecry', op: 'summon', n: 1, token: '大胡子', p: 0.5 },
+    ],
+  },
+  // 不稳定的恶魔：50% 获得 +2/+2，否则 -2/-2（本场；此前失败时没有任何效果）
+  x221: { fx: [{ trigger: 'battlecry', op: 'coinBuff', atk: 2, hp: 2, p: 0.5 }] },
+  // 育母蜘蛛：50% 召唤小蜘蛛率先攻击；成功则继续判定，失败即止
+  x373: { fx: [{ trigger: 'battlecry', op: 'summon', n: 1, token: '小蜘蛛', p: 0.5, chain: true }] },
+  // 阿克蒙德：拥有进化能力 → 初始体质明显偏弱（4/4），进化后「恶魔领主阿克蒙德」保持强力（7/10）
+  x241: { atk: 4, hp: 4, fx: [{ trigger: 'battlecry', op: 'evolveIfAtkSet', n: 6, to: '恶魔领主阿克蒙德' }] },
+  x242: { atk: 7, hp: 10 },
 
   // ═════════ 装备 ═════════
   // 岗哨铁刺：每次受到攻击反弹 1 点伤害
