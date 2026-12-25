@@ -378,6 +378,31 @@ function broadcast(room) {
     }
   }
   scheduleAgents(room);
+  scheduleAutoNext(room);
+}
+// 全员揭晓结算后自动进入下一小回合（不用主持台手动点“下一步”）：
+// 等逐场揭晓动画播完（每战场 1s + 缓冲）后自动 nextSub；手动 nextSub 或对局结束会自然取消。
+function scheduleAutoNext(room) {
+  if (!room || !rooms.has(room.id)) return;
+  const g = room.game;
+  const active = !!(g && g.phase === 'duel' && g.duel && g.duel.revealed);
+  if (!active) {
+    if (room._autoNextTimer) { clearTimeout(room._autoNextTimer); room._autoNextTimer = null; }
+    return;
+  }
+  if (room._autoNextTimer) return;
+  const step = Math.max(10, +process.env.WOW_REVEAL_MS || 1000);
+  const extra = Math.max(10, +process.env.WOW_AUTO_NEXT_EXTRA || 1500);
+  const fields = g.duel.fields ? g.duel.fields.length : 4;
+  const delay = Math.max(120, fields * step + extra);
+  room._autoNextTimer = setTimeout(() => {
+    room._autoNextTimer = null;
+    if (!rooms.has(room.id) || !room.game || room.game.phase !== 'duel') return;
+    if (!room.game.duel || !room.game.duel.revealed) return;
+    const r = Actions.run(E, room.game, 'nextSub', null, {}, { host: true });
+    if (r && r.ok) { broadcast(room); saveRoomNow(room); }
+  }, delay);
+  if (room._autoNextTimer.unref) room._autoNextTimer.unref();
 }
 
 function closeConnForPid(room, pid, notice) {
@@ -737,6 +762,7 @@ function runAgents(room) {
           if (!type) {
             const castAct = botCastAction(pg, pid);
             if (castAct) { type = 'cast'; args = castAct; }
+            else if (!pg.players[pid].duelReady) { type = 'setReady'; args = { ready: true }; }
           }
         }
       }

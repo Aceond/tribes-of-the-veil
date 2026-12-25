@@ -206,14 +206,19 @@ async function waitReady() {
       ok(slotsOf(s2.game.players[i].minions) === 10, `玩家${i + 1} 应自己带满 10 格随从进入决斗，实际 ${slotsOf(s2.game.players[i].minions)}`);
     }
 
-    // 备战完毕标记
+    // 备战完毕：全员点准备 → 自动进入决斗（不再需要主持台手动 startDuel）
     for (let i = 0; i < 3; i++) await act(T[i], 'setReady', { ready: true });
-    const hv2 = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);
-    ok(hv2.seats.every(s => s.ready), '主持台应看到全员备战完毕');
-
-    // 装备：玩家 0 把装备装到随从上
-    const sd = await act(host.token, 'startDuel', {});
-    ok(sd.ok, '进入决斗应成功：' + (sd.msg || ''));
+    let autoDuel = null;
+    for (let i = 0; i < 40; i++) {
+      const s = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);
+      if (s.game && s.game.phase === 'duel') { autoDuel = s; break; }
+      await sleep(80);
+    }
+    ok(autoDuel && autoDuel.game.phase === 'duel', '全员准备后应自动进入决斗，实际 ' + (autoDuel && autoDuel.game.phase));
+    if (!autoDuel || autoDuel.game.phase !== 'duel') {
+      const sd = await act(host.token, 'startDuel', {});
+      ok(sd.ok, '进入决斗应成功：' + (sd.msg || ''));
+    }
 
     // ── 决斗：派遣脱敏 ──
     let guard = 0;

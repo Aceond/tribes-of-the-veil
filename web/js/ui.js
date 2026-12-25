@@ -133,6 +133,22 @@
   let ROOM = null;        // 服务器下发的房间视图（座位 / 房间码 / 规则）
   let ONLINE = true;      // 与服务器的连接状态
 
+  // 离线：全员揭晓结算后自动进入下一小回合（等逐场揭晓动画播完；联机由服务器定时器负责）
+  let offlineAutoNextTimer = null;
+  function scheduleOfflineAutoNext() {
+    if (REMOTE) return;
+    if (offlineAutoNextTimer) { clearTimeout(offlineAutoNextTimer); offlineAutoNextTimer = null; }
+    if (!G || G.phase !== 'duel' || !G.duel || !G.duel.revealed) return;
+    const fields = G.duel.fields ? G.duel.fields.length : 4;
+    const delay = Math.max(1200, fields * 1000 + 1500);
+    offlineAutoNextTimer = setTimeout(() => {
+      offlineAutoNextTimer = null;
+      if (!G || G.phase !== 'duel' || !G.duel || !G.duel.revealed) return;
+      const r = Actions.run(E, G, 'nextSub', null, {}, { host: true });
+      if (r && r.ok) { save(); render(); }
+    }, delay);
+  }
+
   // 统一动作入口：离线直接调引擎，联机发给服务器
   function act(type, args) {
     args = args || {};
@@ -146,6 +162,7 @@
     const r = Actions.run(E, G, type, pid, args, { host: true });
     if (r && r.ok === false && r.msg) alert(r.msg);
     save(); render();
+    scheduleOfflineAutoNext();
     return Promise.resolve(r);
   }
 
@@ -203,7 +220,7 @@
       const race = (window.RACES || []).find(r => r.id === p.race);
       const seat = REMOTE && ROOM ? ROOM.seats.find(s => s.pid === p.id) : null;
       const net = seat ? `<span class="netdot ${seat.online ? 'on' : 'off'}" title="${seat.online ? '在线' : '离线'}"></span>` : '';
-      const ready = G.phase === 'prep' && p.ready ? '<span class="ready">✔ 备战完毕</span>' : '';
+      const ready = G.phase === 'prep' && p.ready ? '<span class="ready">✔ 已准备</span>' : '';
       return `<div class="pcard f-${p.race || 'neutral'} ${sel.player === p.id ? 'active' : ''} ${p.alive ? '' : 'dead'}" data-pid="${p.id}">
   <div class="phead"><b>${net}${esc(p.name)}</b><span class="prace f-${p.race || 'neutral'}" style="--rc:${race ? race.color : '#666'}">${race ? race.name : '未选族'}</span></div>
   <div class="pstats">
@@ -473,6 +490,7 @@
       m.innerHTML = `<div class="panel">
   <h2>🔒 ${esc(p.name)} 的手牌仅本人可见</h2>
   <p class="dim">房主不能查看其他玩家的手牌（随从 / 法术 / 装备）。请在左侧切回自己的席位操作。</p>
+  <p class="dim">准备状态：${p.ready ? '✔ 已准备' : '准备中…'}（请该玩家在自己的设备上点「准备」；全员准备后自动进入决斗）</p>
 </div>`;
       return;
     }
@@ -541,8 +559,10 @@
         <div class="acts"><button class="btn sm danger" data-sell="${s.uid}">出售</button></div>
       </div>`).join('') || '<div class="dim">还没有法术</div>'}
   </div>
+  <div class="prepready">${G.players.filter(pl => pl.alive).map(pl => `<span class="ready-pill ${pl.ready ? 'on' : ''}">${esc(pl.name)} ${pl.ready ? '✔ 已准备' : '准备中…'}</span>`).join('')}<span class="hint">全员点「准备」后自动进入决斗</span></div>
   <div class="row end">
     ${shortDuel.length ? `<span class="hint duel-need-warn">进入决斗前每名存活玩家都必须带满 ${E.MINION_CAP} 格随从：${shortDuel.map(pl => `${esc(pl.name)} ${slotsOf(pl)}/${E.MINION_CAP}`).join('、')}</span>` : ''}
+    <button class="btn ${p.ready ? '' : 'gold'} big" id="btnSeatReady" ${(!p.ready && (locked || mySlots < E.MINION_CAP)) ? 'disabled title="带满 10 格随从后才能准备"' : ''}>${p.ready ? '✔ 已准备（点此取消）' : '准备'}</button>
     <button class="btn primary big" id="btnToDuel" ${(locked || anyPending || shortDuel.length) ? 'disabled' : ''}>结束备战，进入决斗 →</button>
   </div>
 </div>`;
@@ -597,6 +617,7 @@
       sel.minion = sel.minion === uidv ? null : uidv;
       render();
     });
+    const bs = $('#btnSeatReady'); if (bs) bs.onclick = () => act('setReady', { pid: p.id, ready: !p.ready });
     $('#btnToDuel').onclick = () => {
       if (!confirm(`结束备战并进入决斗？（每名存活玩家必须带满 ${E.MINION_CAP} 格随从）`)) return;
       act('startDuel', {});
@@ -634,6 +655,8 @@
     const readyToResolve = unfilled.length === 0;
     const revealDone = !d.revealed || revealStep >= d.fields.length;
     const revealing = d.revealed && !revealDone;
+    const aliveCount = G.players.filter(pl => pl.alive).length;
+    const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
 
     const head = `<header class="d2-head">
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
@@ -800,7 +823,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${slotsOf(p)}/${E.MINION_CAP}</b></span>
           <span class="dim">${hh ? '' : `保底 ${p.pity}/9`}</span>
-          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${Math.min(revealStep, d.fields.length)}/${d.fields.length}）…` : '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回')))}</span>
+          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；由玩家本人在自己的设备上点「准备」；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${Math.min(revealStep, d.fields.length)}/${d.fields.length}）…` : '本小回合已结算，即将自动进入下一小回合…') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (p.duelReady ? `✔ ${esc(p.name)} 已准备（已准备 ${readyCount}/${aliveCount}），全员准备后自动揭晓` : (sel.equip ? '已选装备 → 点随从装上' : `① 点选随从 / 法术　② 点右方己方战场派遣　③ 点「准备」（已准备 ${readyCount}/${aliveCount}）`))))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -811,7 +834,8 @@
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
           ${d.revealed
             ? `<button class="btn primary d2-go" id="btnNextSub" ${revealing ? 'disabled title="正在逐场揭晓结算"' : ''}>${revealing ? '结算中…' : (d.sub >= G.cfg.subRounds ? '下一个大回合 →' : '下一个小回合 →')}</button>`
-            : `<button class="btn primary d2-go" id="btnResolve" ${readyToResolve ? '' : 'disabled title="还有战场没有派随从，不能空放"'}>揭晓并结算</button>`}
+            : `${(!hh) ? `<button class="btn ${p.duelReady ? 'gold' : 'primary'} d2-go" id="btnDuelReady" ${(!p.duelReady && (!readyToResolve || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>` : ''}
+               <button class="btn d2-go" id="btnResolve" ${readyToResolve ? '' : 'disabled title="还有战场没有派随从，不能空放"'}>主持揭晓</button>`}
         </div>
       </footer>
     </section>
@@ -899,6 +923,8 @@
     });
     const rs = $('#btnResolve');
     if (rs) rs.onclick = () => act('resolve', {});
+    const drb = $('#btnDuelReady');
+    if (drb) drb.onclick = () => act('setReady', { pid: p.id, ready: !p.duelReady });
     const ns = $('#btnNextSub');
     if (ns) ns.onclick = () => { sel.minion = null; sel.spell = null; act('nextSub', {}); };
   }
@@ -1578,6 +1604,7 @@
     if (window.UI_REMOTE) { bootRemote(); return; }
     load();
     render();
+    scheduleOfflineAutoNext();
   }
 
   // 由 boot.js 决定何时启动（离线 / 联机主持台）

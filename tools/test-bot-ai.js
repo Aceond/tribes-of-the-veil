@@ -83,12 +83,14 @@ async function waitFor(fn, ms, label) {
       await sleep(60);
     }
 
-    // 2) 备战：电脑抽卡、自动穿装备并标记完毕
+    // 2) 备战：电脑抽卡、自动穿装备并标记完毕；全员准备后会自动进入决斗
     const prepS = await waitFor(async () => {
       const s = await state(rid, tk);
       const g = s.game;
-      if (!g || g.phase !== 'prep') return null;
-      return g.players.every(p => p.ready) ? s : null;
+      if (!g) return null;
+      if (g.phase === 'duel') return s;
+      if (g.phase === 'prep' && g.players.every(p => p.ready)) return s;
+      return null;
     }, 12000, '电脑备战完成');
     const gp = prepS.game;
     ok(gp.players.every(p => p.spells.length > 0), '电脑备战应抽到法术，实际：' + gp.players.map(p => p.spells.length).join('/'));
@@ -97,9 +99,11 @@ async function waitFor(fn, ms, label) {
     const eqOnField = gp.players.reduce((n, p) => n + p.minions.reduce((k, m) => k + (m.equips || []).length, 0), 0);
     ok(eqOnField >= 2, '两名电脑各至少装上装备，实际总数 ' + eqOnField);
 
-    // 3) 决斗：电脑派随从 + 施放法术
-    const sd = await act(rid, tk, 'startDuel', {});
-    ok(sd.ok, '进入决斗应成功：' + (sd.msg || ''));
+    // 3) 决斗：全员准备后自动进入决斗（若还未进入则由主持台手动开始）
+    if (prepS.game.phase === 'prep') {
+      const sd = await act(rid, tk, 'startDuel', {});
+      ok(sd.ok, '进入决斗应成功：' + (sd.msg || ''));
+    }
     const duelS = await waitFor(async () => {
       const s = await state(rid, tk);
       const g = s.game;
@@ -120,8 +124,11 @@ async function waitFor(fn, ms, label) {
     }
     ok(spellPicks.length >= 2, '电脑应在战场派上法术，实际 ' + spellPicks.length + ' 处');
 
-    const rv = await act(rid, tk, 'resolve', {});
-    ok(rv.ok, '揭晓结算应成功：' + (rv.msg || ''));
+    const curDuel = await state(rid, tk);
+    if (!(curDuel.game.duel && curDuel.game.duel.revealed)) {
+      const rv = await act(rid, tk, 'resolve', {});
+      ok(rv.ok, '揭晓结算应成功：' + (rv.msg || ''));
+    }
     const after = await waitFor(async () => { const s = await state(rid, tk); return s.game && s.game.duel && s.game.duel.revealed ? s : null; }, 6000, '结算完成');
     const logs = (after.game.log || []).join('\n');
     ok(/施放「/.test(logs), '战报应出现电脑施放法术的记录');

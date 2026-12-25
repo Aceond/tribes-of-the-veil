@@ -315,9 +315,9 @@
   </div>
   <div class="row center">
     ${historyBtnHTML('pHistPrep')}
-    <button class="btn ${p.ready ? '' : 'primary'} big" id="btnReady" ${locked ? 'disabled' : ''}>${p.ready ? '✔ 已标记完毕（点此取消）' : '备战完毕'}</button>
+    <button class="btn ${p.ready ? '' : 'primary'} big" id="btnReady" ${(locked || (!p.ready && slots < E.MINION_CAP)) ? 'disabled' : ''}>${p.ready ? '✔ 已准备（点此取消）' : '准备'}</button>
   </div>
-  <div class="dim wait">标记完毕后等主持台进入决斗。</div>
+  <div class="dim wait">${p.ready ? '已准备，等其他人准备后自动进入决斗。' : (slots < E.MINION_CAP ? `带满 ${E.MINION_CAP} 格随从后才能准备（当前 ${slots}/${E.MINION_CAP}）。` : '全员点「准备」后自动进入决斗，无需主持台操作。')}</div>
 </div>`;
 
     const hbp = document.querySelector('#pHistPrep'); if (hbp) hbp.onclick = openPHistory;
@@ -466,12 +466,14 @@
     // 派遣校验：自己的每个战场都必须派 1 名随从，不能空放
     const myUnfilled = E.unfilledSlots(G).filter(u => u.pid === ME).map(u => u.fieldId);
     const revealing = d.revealed && revealStep < d.fields.length;
+    const aliveCount = G.players.filter(pl => pl.alive).length;
+    const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
 
     const head = `<header class="d2-head">
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
         ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
       </div>
-      <div class="d2-status ${(!d.revealed && myUnfilled.length) || revealing ? 'warn' : ''}">${d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${revealStep}/${d.fields.length}）…` : '本小回合已结算，等主持台推进') : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : '全员派遣后由主持台揭晓结算'))}</div>
+      <div class="d2-status ${(!d.revealed && myUnfilled.length) || revealing ? 'warn' : ''}">${d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${revealStep}/${d.fields.length}）…` : '本小回合已结算，即将自动进入下一小回合…') : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : (p.duelReady ? `✔ 你已准备，等待其他人准备（已准备 ${readyCount}/${aliveCount}）` : `全员点「准备」后自动揭晓结算（已准备 ${readyCount}/${aliveCount}）`)))}</div>
     </header>`;
 
     // ── 右侧战场行 ──
@@ -615,7 +617,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${E.minionSlotCount(p.minions)}/${E.MINION_CAP}</b></span>
           <span class="dim">保底 ${p.pity}/9</span>
-          <span class="d2-tip ${!d.revealed && myUnfilled.length ? 'warn' : ''}">${d.revealed ? '本小回合已结算，下一个小回合开始前可继续抽卡 / 升级 / 装备' : (myUnfilled.length ? `⚠ 每个战场必须派 1 名随从：还差 ${esc(myUnfilled.join('、'))}` : (sel.equip ? '已选装备 → 点随从装上' : '① 点选随从 / 法术　② 点右方己方战场派遣　③ 点己方已派遣战场撤回'))}</span>
+          <span class="d2-tip ${!d.revealed && myUnfilled.length ? 'warn' : ''}">${d.revealed ? '本小回合已结算，即将自动进入下一小回合…' : (myUnfilled.length ? `⚠ 每个战场必须派 1 名随从：还差 ${esc(myUnfilled.join('、'))}` : (p.duelReady ? `✔ 已准备（已准备 ${readyCount}/${aliveCount}），全员准备后自动揭晓` : (sel.equip ? '已选装备 → 点随从装上' : `① 点选随从 / 法术　② 点右方己方战场派遣　③ 点「准备」（已准备 ${readyCount}/${aliveCount}）`)))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -624,6 +626,7 @@
           <button class="btn sm primary" data-dd="equip" ${d.revealed || pc ? 'disabled' : ''}>装备</button>
           <button class="btn sm primary" data-dd="spell" ${d.revealed || pc ? 'disabled' : ''}>法术</button>
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
+          ${d.revealed ? '' : `<button class="btn ${p.duelReady ? 'gold' : 'primary'} sm" id="btnDuelReady" ${(!p.duelReady && (myUnfilled.length || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后再准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>`}
         </div>
       </footer>
     </section>
@@ -639,6 +642,8 @@
       act('combine', { type: b.dataset.syn });
     });
     m.querySelectorAll('[data-unequip]').forEach(b => b.onclick = () => { sel.equip = null; render(); });
+    const drb = document.querySelector('#btnDuelReady');
+    if (drb) drb.onclick = () => act('setReady', { ready: !p.duelReady });
     m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
       if (b.disabled) return;
       act('draw', { pool: b.dataset.dd });

@@ -189,12 +189,33 @@
       },
     },
     setReady: {
-      phase: 'prep',
+      // 备战阶段与决斗阶段都能准备：备战 → 全员准备自动进入决斗；决斗每小回合 → 全员准备自动揭晓结算
+      phase: null,
       run(E, G, pid, a) {
-        const blk = blockedByPending(G, pid); if (blk) return { ok: false, msg: blk };
         const p = G.players[pid];
-        p.ready = !!a.ready;
-        return ok();
+        if (!p) return { ok: false, msg: '玩家不存在' };
+        const ready = !!a.ready;
+        if (G.phase === 'prep') {
+          if (!p.alive) return { ok: false, msg: '已出局玩家不能准备' };
+          const blk = blockedByPending(G, pid); if (blk) return { ok: false, msg: blk };
+          if (ready && E.minionSlotCount(p.minions) < E.MINION_CAP) {
+            return { ok: false, msg: `进入决斗前必须带满 ${E.MINION_CAP} 格随从（当前 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP}），补满后再准备` };
+          }
+          p.ready = ready;
+          return ok();
+        }
+        if (G.phase === 'duel') {
+          if (G.duel.revealed) return { ok: false, msg: '本小回合已结算，稍后自动进入下一小回合' };
+          if (!p.alive) return { ok: false, msg: '已出局玩家不能准备' };
+          if (ready) {
+            const blk = blockedByPending(G, pid); if (blk) return { ok: false, msg: blk };
+            const unf = (E.unfilledSlots ? E.unfilledSlots(G) : []).filter(u => u.pid === pid);
+            if (unf.length) return { ok: false, msg: `还有战场没派随从：${unf.map(u => u.fieldId).join('、')}（每个参战战场必须派 1 名随从）` };
+          }
+          p.duelReady = ready;
+          return ok();
+        }
+        return { ok: false, msg: '当前阶段不能准备' };
       },
     },
     assign: {
@@ -207,6 +228,30 @@
     },
   };
 
+  // 全员准备即自动推进（无需主持台手动点下一步）：
+  //  - 备战：所有存活玩家已准备、无待处理、且都带满 10 格随从 → 自动进入决斗
+  //  - 决斗：所有存活玩家本小回合已准备、且每个战场都派满随从 → 自动揭晓结算
+  function autoAdvance(E, G) {
+    if (!G || !Array.isArray(G.players)) return null;
+    const alive = G.players.filter(p => p.alive);
+    if (!alive.length) return null;
+    if (G.phase === 'prep') {
+      if (!alive.every(p => p.ready)) return null;
+      if (G.players.some(p => p.alive && (p.discardNeed > 0 || p.pendingCard))) return null;
+      if (alive.some(p => E.minionSlotCount(p.minions) < E.MINION_CAP)) return null;
+      E.startDuel(G);
+      return 'startDuel';
+    }
+    if (G.phase === 'duel' && G.duel && !G.duel.revealed) {
+      if (!alive.every(p => p.duelReady)) return null;
+      const miss = E.unfilledSlots ? E.unfilledSlots(G) : [];
+      if (miss.length) return null;
+      E.revealAndResolve(G);
+      return 'resolve';
+    }
+    return null;
+  }
+
   // 执行动作。opts.host=true 表示调用方是主持台（可执行 host 专属动作、可指定任意 pid）
   function run(E, G, name, pid, args, opts) {
     const def = TABLE[name];
@@ -218,7 +263,19 @@
     }
     try {
       const r = def.run(E, G, pid, args || {});
-      return r && typeof r === 'object' ? r : ok();
+      const res = r && typeof r === 'object' ? r : ok();
+      if (res.ok === false) return res;
+      // 玩家在已准备后继续操作（抽卡 / 派遣 / 装备 / 升级等）→ 撤销其准备标记，避免“已准备”状态下悄悄改动
+      if (G && G.phase && pid != null && name !== 'setReady' && !def.host) {
+        const pp = G.players && G.players[pid];
+        if (pp) {
+          if (G.phase === 'prep' && pp.ready) pp.ready = false;
+          if (G.phase === 'duel' && pp.duelReady) pp.duelReady = false;
+        }
+      }
+      const auto = autoAdvance(E, G);
+      if (auto) res.auto = auto;
+      return res;
     } catch (e) {
       return { ok: false, msg: '执行出错：' + (e && e.message || e) };
     }
@@ -301,7 +358,7 @@
     return g;
   }
 
-  const api = { TABLE, run, mask, isHostOnly };
+  const api = { TABLE, run, mask, isHostOnly, autoAdvance };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Actions = api;
 })(typeof window !== 'undefined' ? window : globalThis);

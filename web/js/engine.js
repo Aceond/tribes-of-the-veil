@@ -1163,6 +1163,8 @@ window.Engine = (function () {
   }
   function startDuel(g) {
     applyDeckStartEffects(g);
+    // 进入决斗：清空备战准备标记，并初始化决斗准备标记
+    g.players.forEach(p => { p.ready = false; p.duelReady = false; });
     g.phase = 'duel';
     g.duel = { round: 1, sub: 1, fields: buildFields(g, false), picks: {}, revealed: false, results: null, history: [] };
     g.duel.picks = {};
@@ -3205,6 +3207,8 @@ window.Engine = (function () {
     const d = g.duel;
     if (g.phase !== 'duel') return;
     d.revealed = false; d.results = null;
+    // 新小回合：全员重新准备
+    g.players.forEach(p => { p.duelReady = false; });
     syncFields(g);
     for (const f of d.fields) d.picks[f.id] = {};
     if (d.sub >= g.cfg.subRounds) { d.round++; startRound(g); }
