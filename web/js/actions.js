@@ -76,7 +76,7 @@
       run(E, G) {
         if (G.duel.revealed) return { ok: false, msg: '本小回合已结算' };
         // 派遣校验：每个存活玩家在每个参战战场都必须派 1 名随从，不能空放
-        const miss = E.unfilledSlots ? E.unfilledSlots(G) : [];
+        const miss = E.blockingSlots ? E.blockingSlots(G) : (E.unfilledSlots ? E.unfilledSlots(G) : []);
         if (miss.length) {
           const by = {};
           miss.forEach(m => { const p = G.players[m.pid]; const nm = p ? p.name : ('玩家' + (m.pid + 1)); (by[nm] = by[nm] || []).push(m.fieldId); });
@@ -209,7 +209,7 @@
           if (!p.alive) return { ok: false, msg: '已出局玩家不能准备' };
           if (ready) {
             const blk = blockedByPending(G, pid); if (blk) return { ok: false, msg: blk };
-            const unf = (E.unfilledSlots ? E.unfilledSlots(G) : []).filter(u => u.pid === pid);
+            const unf = (E.blockingSlots ? E.blockingSlots(G) : (E.unfilledSlots ? E.unfilledSlots(G) : [])).filter(u => u.pid === pid);
             if (unf.length) return { ok: false, msg: `还有战场没派随从：${unf.map(u => u.fieldId).join('、')}（每个参战战场必须派 1 名随从）` };
           }
           p.duelReady = ready;
@@ -244,7 +244,7 @@
     }
     if (G.phase === 'duel' && G.duel && !G.duel.revealed) {
       if (!alive.every(p => p.duelReady)) return null;
-      const miss = E.unfilledSlots ? E.unfilledSlots(G) : [];
+      const miss = E.blockingSlots ? E.blockingSlots(G) : (E.unfilledSlots ? E.unfilledSlots(G) : []);
       if (miss.length) return null;
       E.revealAndResolve(G);
       return 'resolve';

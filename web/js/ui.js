@@ -280,8 +280,9 @@
       hb.title = `已揭晓 ${n} 个事件，点击查看跑团历史`;
       hb.onclick = openHistory;
     }
-    if (!G) { $('#hLog').innerHTML = ''; return; }
-    $('#hLog').innerHTML = G.log.slice(-120).reverse().map(l => `<div class="lline">${l}</div>`).join('');
+    const lg = $('#hLog');
+    if (!G) { window.CardView.setListHTML(lg, ''); return; }
+    window.CardView.setListHTML(lg, G.log.slice(-120).reverse().map(l => `<div class="lline">${l}</div>`).join(''));
   }
 
   // ───────── 主区路由 ─────────
@@ -687,7 +688,9 @@
     const unfilledBy = {};
     unfilled.forEach(u => { (unfilledBy[u.pid] = unfilledBy[u.pid] || []).push(u.fieldId); });
     const unfilledText = Object.keys(unfilledBy).map(pid => `${G.players[pid].name} 还差 ${unfilledBy[pid].join('、')}`).join('；');
-    const readyToResolve = unfilled.length === 0;
+    const blocking = E.blockingSlots ? E.blockingSlots(G) : unfilled;
+    const readyToResolve = blocking.length === 0;
+    const noTroopsText = (!readyToResolve || unfilled.length === 0) ? '' : `⚠ 无兵可派（冷却中）：${unfilledText}，本小回合将空放`;
     const revealDone = !d.revealed || revealStep >= flow.total;
     const revealing = d.revealed && !revealDone;
     const aliveCount = G.players.filter(pl => pl.alive).length;
@@ -871,7 +874,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${slotsOf(p)}/${E.MINION_CAP}</b></span>
           <span class="dim">${hh ? '' : `保底 ${p.pity}/9`}</span>
-          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；由玩家本人在自己的设备上点「准备」；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在播放结算流程（${Math.min(revealStep, flow.total)}/${flow.total}）…` : '本小回合已结算，即将自动进入下一小回合…') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (p.duelReady ? `✔ ${esc(p.name)} 已准备（已准备 ${readyCount}/${aliveCount}），全员准备后自动揭晓` : (sel.equip ? '已选装备 → 点随从装上' : `① 点选随从 / 法术　② 点右方己方战场派遣　③ 点「准备」（已准备 ${readyCount}/${aliveCount}）`))))}</span>
+          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；由玩家本人在自己的设备上点「准备」；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在播放结算流程（${Math.min(revealStep, flow.total)}/${flow.total}）…` : '本小回合已结算，即将自动进入下一小回合…') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (p.duelReady ? `✔ ${esc(p.name)} 已准备（已准备 ${readyCount}/${aliveCount}），全员准备后自动揭晓` : (sel.equip ? '已选装备 → 点随从装上' : `① 点选随从 / 法术　② 点右方己方战场派遣　③ 点「准备」（已准备 ${readyCount}/${aliveCount}）`))))})</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -1638,6 +1641,8 @@
   function init() {
     indexCards();
     E.applyOverrides();
+    // 主区 / 玩家栏 / 步骤条 / 战报改为增量重绘：状态刷新与结算动画节拍不再整块替换 DOM，页面不再跳动
+    ['#hMain', '#players', '#steps', '#hLog'].forEach(sel => { const el = $(sel); if (el) window.CardView.morphify(el); });
     $('#btnDex').onclick = openDex;
     $('#btnRules').onclick = openRules;
     const bei = $('#btnEventImport');

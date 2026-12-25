@@ -517,7 +517,8 @@
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
     const pc = p.pendingCard;
     // 派遣校验：自己的每个战场都必须派 1 名随从，不能空放
-    const myUnfilled = E.unfilledSlots(G).filter(u => u.pid === ME).map(u => u.fieldId);
+    // 只统计自己还有兵可派的战场；冷却中无兵可派的战场不阻塞「准备」
+    const myUnfilled = (E.blockingSlots ? E.blockingSlots(G) : E.unfilledSlots(G)).filter(u => u.pid === ME).map(u => u.fieldId);
     const revealing = d.revealed && revealStep < flow.total;
     const aliveCount = G.players.filter(pl => pl.alive).length;
     const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
@@ -808,7 +809,7 @@
 
   // ───────── 渲染 ─────────
   function renderLog() {
-    $('#pLog').innerHTML = G ? G.log.slice(-60).reverse().map(l => `<div class="lline">${l}</div>`).join('') : '';
+    window.CardView.setListHTML($('#pLog'), G ? G.log.slice(-60).reverse().map(l => `<div class="lline">${l}</div>`).join('') : '');
   }
 
   function currentFaction() {
@@ -877,6 +878,8 @@
   async function init() {
     window.CardView.indexCards();
     E.applyOverrides();
+    // 主区 / 战报改为增量重绘：状态刷新与结算动画节拍不再整块替换 DOM，页面不再跳动
+    ['#pMain', '#pLog'].forEach(sel => { const el = $(sel); if (el) window.CardView.morphify(el); });
     const lg = $('#btnPGate');
     if (lg) lg.onclick = leaveRoom;
     if (!ROOM_ID) { render(); return; }

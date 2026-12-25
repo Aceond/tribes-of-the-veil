@@ -141,5 +141,84 @@ window.CardView = (function () {
     });
   }
 
-  return { esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS };
+  // ───────── 增量重绘：避免整块 innerHTML 重写造成的「一跳一跳」 ─────────
+  // 每次状态更新 / 结算动画节拍都会重绘主区；整块替换会让滚动位置、悬停态、CSS 动画全部重置。
+  // 这里改为按节点对比，只改真正变化的文本 / 属性 / 子节点，滚动位置原样保留。
+  function syncAttrs(a, b) {
+    for (let i = a.attributes.length - 1; i >= 0; i--) {
+      const n = a.attributes[i].name;
+      if (!b.hasAttribute(n)) a.removeAttribute(n);
+    }
+    for (let i = 0; i < b.attributes.length; i++) {
+      const at = b.attributes[i];
+      if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+    }
+  }
+  function morphChildren(a, b) {
+    let ac = a.firstChild, bc = b.firstChild;
+    while (bc) {
+      if (!ac) { a.appendChild(bc.cloneNode(true)); }
+      else if (ac.nodeType !== bc.nodeType || ac.nodeName !== bc.nodeName) {
+        const nn = bc.cloneNode(true);
+        a.replaceChild(nn, ac);
+        ac = nn.nextSibling;
+      } else if (ac.nodeType === 3 || ac.nodeType === 8) {
+        if (ac.nodeValue !== bc.nodeValue) ac.nodeValue = bc.nodeValue;
+        ac = ac.nextSibling;
+      } else if (ac.nodeType === 1) {
+        syncAttrs(ac, bc);
+        const tag = ac.nodeName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+          // 表单控件：保留用户正在输入的内容
+          if (tag === 'INPUT' && (ac.type === 'checkbox' || ac.type === 'radio')) {
+            if (document.activeElement !== ac && ac.checked !== bc.hasAttribute('checked')) ac.checked = bc.hasAttribute('checked');
+          } else if (document.activeElement !== ac && bc.getAttribute('value') != null && ac.value !== bc.getAttribute('value')) {
+            ac.value = bc.getAttribute('value');
+          }
+        } else {
+          morphChildren(ac, bc);
+        }
+        ac = ac.nextSibling;
+      } else {
+        ac = ac.nextSibling;
+      }
+      bc = bc.nextSibling;
+    }
+    while (ac) { const nx = ac.nextSibling; a.removeChild(ac); ac = nx; }
+  }
+  function setHTML(el, html) {
+    if (!el) return;
+    html = html == null ? '' : String(html);
+    const scrollers = [];
+    const collect = n => { if (n && (n.scrollTop || n.scrollLeft)) scrollers.push([n, n.scrollTop, n.scrollLeft]); };
+    collect(el);
+    if (el.querySelectorAll) el.querySelectorAll('*').forEach(collect);
+    const wy = window.scrollY, wx = window.scrollX;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    morphChildren(el, tmp);
+    for (const [n, t, l] of scrollers) { if (n.isConnected) { n.scrollTop = t; n.scrollLeft = l; } }
+    if (window.scrollY !== wy || window.scrollX !== wx) window.scrollTo(wx, wy);
+  }
+  // 让某个容器后续的 innerHTML 赋值走增量重绘
+  function morphify(el) {
+    if (!el || el.__wbMorph) return el;
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    Object.defineProperty(el, 'innerHTML', {
+      configurable: true,
+      get() { return desc.get.call(this); },
+      set(v) { setHTML(this, v); },
+    });
+    el.__wbMorph = true;
+    return el;
+  }
+  // 战报这类「新的在最上面」的列表：保持用户当前看到的那几行不跳动
+  function setListHTML(el, html) {
+    if (!el) return;
+    const top = el.scrollTop, h = el.scrollHeight;
+    setHTML(el, html);
+    if (top > 2) el.scrollTop = top + (el.scrollHeight - h);
+  }
+
+  return { esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS, setHTML, morphify, setListHTML };
 })();

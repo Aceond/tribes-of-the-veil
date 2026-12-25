@@ -721,7 +721,7 @@ function runAgents(room) {
         const slots = E.minionSlotCount(p.minions);
         if (slots < E.MINION_CAP) {
           // 新规则：进入决斗前每人必须自己带满 10 格随从，电脑优先用金币抽随从补齐
-          if (p.gold >= cost || (p.freeDraws || 0) > 0) {
+          if (p.gold >= cost || (p.freeDraws || 0) > 0 || (E.canFreeRecruit && E.canFreeRecruit(pg, p))) {
             type = 'draw'; args = { pool: 'minion' };
           } else {
             const sellable = (p.spells && p.spells[0]) || (p.equips && p.equips[0]);
@@ -746,7 +746,11 @@ function runAgents(room) {
       }
     } else if (pg.phase === 'duel') {
       const d = pg.duel;
-      if (d && !d.revealed && pg.players[pid].alive) {
+      const pp = pg.players[pid];
+      if (d && !d.revealed && pp && pp.pendingCard) {
+        // 效果赠卡在随从格已满时挂起：电脑直接卖掉新卡，避免卡住自动流程
+        type = 'sellPending'; args = {};
+      } else if (d && !d.revealed && pp && pp.alive) {
         const eqAct = botEquipAction(pg, pid);
         if (eqAct) {
           type = 'equip'; args = eqAct;

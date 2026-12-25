@@ -673,4 +673,26 @@ module.exports = {
   x504: { fx: [{ trigger: 'aura', op: 'equipGrow', atk: 0, hp: 2 }] },
   // 龙骨长矛：攻击 +1；敌方随从生命永久 -1
   x505: { fx: [{ trigger: 'aura', op: 'atk', n: 1, dur: 'perm' }, { trigger: 'aura', op: 'enemyStat', hp: -1, dur: 'perm' }] },
+
+  // ───────── 结算正确性修复（2026-12-25 第二批） ─────────
+  // 暴躁鬼：上一张获得的卡牌不是亡灵才 +2 攻（本场）
+  x159: { fx: [{ trigger: 'battlecry', op: 'atk', n: 2, dur: 'battle', cond: 'lastCardNotRace:undead' }] },
+  // 灵魂行者 / 科多兽：本小回合其他战场的己方随从 +1 血 / +1 攻
+  x135: { fx: [{ trigger: 'battlecry', op: 'buffOtherFieldAllies', hp: 1, dur: 'battle' }] },
+  x137: { fx: [{ trigger: 'battlecry', op: 'buffOtherFieldAllies', atk: 1, dur: 'battle' }] },
+  // 帕吉的腐肉：另一战线有【帕吉】则帕吉永久 +1/+1
+  x168: { fx: [{ trigger: 'battlecry', op: 'buffOtherFieldAllies', atk: 1, hp: 1, dur: 'perm', name: '帕吉' }] },
+  // 元素使者：下一个战场的己方随从是元素材料则 +2/+2
+  x315: { fx: [{ trigger: 'battlecry', op: 'buffOtherFieldAllies', atk: 2, hp: 2, dur: 'battle', elemMat: true }] },
+  // 纳卡里：敌方攻击永久 -2；减攻后敌方攻击力 ≤4 才永久 +1/+1
+  x239: { fx: [{ trigger: 'battlecry', op: 'weak', n: 2, dur: 'perm' }, { trigger: 'battlecry', op: 'atk', n: 1, dur: 'perm', cond: 'enemyAtkNow<=4' }, { trigger: 'battlecry', op: 'hp', n: 1, dur: 'perm', cond: 'enemyAtkNow<=4' }] },
+  // 元素暴君：手牌中元素材料 ≥3 张才永久 +2/+2
+  x328: { fx: [{ trigger: 'battlecry', op: 'atk', n: 2, dur: 'perm', cond: 'elemMatCount>=3' }, { trigger: 'battlecry', op: 'hp', n: 2, dur: 'perm', cond: 'elemMatCount>=3' }] },
+  // 阿克蒙德的前哨：战斗结束时定向抽取一张史诗及以下随从卡
+  x233: { fx: [{ trigger: 'onEnd', op: 'drawCapped', kind: 'minion', maxRarity: 'epic' }] },
+  // 元素学徒 / 蒸汽元素 / 元素领主：战斗结束后抽取低阶元素材料
+  x298: { fx: [{ trigger: 'onEnd', op: 'drawElement', n: 1 }] },
+  x307: { fx: [{ trigger: 'onEnd', op: 'drawElement', n: 1 }] },
+  x330: { fx: [{ trigger: 'onEnd', op: 'drawElement', n: 3 }] },
+  x331: { fx: [{ trigger: 'onEnd', op: 'drawElement', n: 4 }] },
 };

@@ -15,7 +15,9 @@ global.window = {
 };
 global.localStorage = { getItem: () => null, setItem: () => { } };
 require(path.join(WEB, 'js', 'engine.js'));
+require(path.join(WEB, 'js', 'actions.js'));
 const E = window.Engine;
+const A_run = (G, name, args) => window.Actions.run(E, G, name, null, args || {}, { host: true });
 const byId = id => CARDS.find(c => c.id === id);
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
@@ -77,7 +79,7 @@ console.log('· 关键词 / op / 触发器 / 条件 静态覆盖');
   const TRIGS = ['battlecry', 'deathrattle', 'onWin', 'onLose', 'onEnd', 'aura', 'cast'];
   const trigMissing = [...allTrigs].filter(t => !TRIGS.includes(t));
   ok(trigMissing.length === 0, '存在引擎未处理的触发器：' + trigMissing.join('、'));
-  const COND_OK = ['lastLose', 'lastWin', 'enemyRarity:epic', 'enemyGold>', 'ownHp>=', 'ownHp<=', 'enemyRace:'];
+  const COND_OK = ['lastLose', 'lastWin', 'enemyRarity:epic', 'enemyGold>', 'ownHp>=', 'ownHp<=', 'enemyRace:', 'lastCardNotRace:', 'enemyAtkNow<=', 'elemMatCount>='];
   const condMissing = [...allConds].filter(c => !COND_OK.some(p => c === p || c.startsWith(p)));
   ok(condMissing.length === 0, '存在引擎未处理的条件 cond：' + condMissing.join('、'));
   const whenOk = ['enemyUnit', 'noEnemyUnit', 'selfBaseLt15', 'enemyBaseGt15', 'hasCooldown'];
@@ -278,6 +280,181 @@ console.log('· 随从特殊效果实测');
     p0.minions = ['x091', 'x092', 'x093'].map(id => E.makeInstance(byId(id)));
     E.startDuel(G);
     ok(/机甲炸弹/.test(G.log.join('\n')), '矮人机甲 α/β/γ：应获得机甲炸弹');
+  }
+}
+
+
+// ───────── 5. 本轮结算修复（赠卡上限 / 无兵可派 / 免费征召 / 跨战场增益 / 定向抽取 / 新条件） ─────────
+console.log('· 结算修复回归');
+{
+  // 效果赠卡在随从格已满时挂到 pendingCard，不再超上限
+  {
+    Math.random = () => 0.05;
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'human'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    p0.hp = 30; p1.hp = 30;
+    const a = E.makeInstance(byId('x669')); a.atk = 9; a.hp = a.maxHp = 6;   // 银溪弓手：获胜抽随从
+    const b = E.makeInstance(byId('x003')); b.atk = 0; b.hp = b.maxHp = 1;
+    p0.minions = [a];
+    for (let i = 0; i < E.MINION_CAP - 1; i++) p0.minions.push(E.makeInstance(byId('x003')));
+    p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
+    E.revealAndResolve(G);
+    ok(E.minionSlotCount(p0.minions) === E.MINION_CAP && !!p0.pendingCard, '满格时效果赠卡应挂到待处理而不是超上限，实际格 ' + E.minionSlotCount(p0.minions) + ' / pending=' + (p0.pendingCard && p0.pendingCard.name));
+  }
+  // 无兵可派（全部冷却）不阻塞结算
+  {
+    Math.random = () => 0.05;
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'human'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    const a = E.makeInstance(byId('x003')), b = E.makeInstance(byId('x003'));
+    a.cdRound = 1; b.cdRound = 1;   // 双方唯一随从都在冷却
+    p0.minions = [a]; p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    ok(E.unfilledSlots(G).length > 0 && E.blockingSlots(G).length === 0, '无兵可派时不应阻塞结算');
+    const r = A_run(G, 'resolve');
+    ok(r.ok, '无兵可派时主持揭晓应成功：' + (r.msg || ''));
+  }
+  // 免费征召：金币不足、无可出售卡牌、随从格未满时抽随从免费
+  {
+    Math.random = () => 0.05;
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'human'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    const p0 = G.players[0];
+    p0.minions = [E.makeInstance(byId('x003'))]; p0.spells = []; p0.equips = []; p0.gold = 0; p0.freeDraws = 0;
+    ok(E.canFreeRecruit(G, p0) === true, '金币不足且无可出售卡牌时应可免费征召');
+    const before = p0.minions.length;
+    const r = E.draw(G, 0, 'minion');
+    ok(r.ok && r.freeRecruit === true && p0.minions.length === before + 1 && p0.gold === 0, '免费征召应成功且不扣金币');
+    p0.spells = [E.makeInstance(byId('x435'))];
+    ok(E.canFreeRecruit(G, p0) === false, '有法术可卖时不应免费征召');
+  }
+  // 跨战场增益：灵魂行者 / 科多兽 / 帕吉的腐肉 / 元素使者
+  {
+    const cross = (cardId, allyId) => {
+      Math.random = () => 0.05;
+      const G = E.newGame({ playerCount: 2, twoPlayerThreeLanes: true, allowEmpty: true, fReward: false, startHp: 40 });
+      E.setRace(G, 0, 'undead'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+      E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+      const p0 = G.players[0], p1 = G.players[1];
+      const a = E.makeInstance(byId(cardId)), ally = E.makeInstance(byId(allyId));
+      const foe = E.makeInstance(byId('x003')); foe.atk = 0; foe.hp = foe.maxHp = 20;
+      p0.minions = [a, ally]; p1.minions = [foe]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+      E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', foe.uid);
+      E.assign(G, 0, 'B', ally.uid); E.assign(G, 1, 'B', foe.uid);
+      E.revealAndResolve(G);
+      return { a, ally, text: G.log.join('\n') };
+    };
+    let r = cross('x135', 'x003');
+    ok((r.ally.mods || []).some(m => m.hp === 1) && /战场 B 的「步兵」本大回合 \+0\/\+1/.test(r.text), '灵魂行者：其他战场友军 +1 血');
+    r = cross('x137', 'x003');
+    ok((r.ally.mods || []).some(m => m.atk === 1), '科多兽：其他战场友军 +1 攻');
+    r = cross('x168', 'x179');
+    ok((r.ally.mods || []).some(m => m.atk === 1 && m.hp === 1 && m.tag === 'perm'), '帕吉的腐肉：另一战线的帕吉永久 +1/+1');
+    r = cross('x315', 'x292');
+    ok((r.ally.mods || []).some(m => m.atk === 2 && m.hp === 2), '元素使者：其他战场的元素材料 +2/+2');
+    r = cross('x315', 'x003');
+    ok(!(r.ally.mods || []).length, '元素使者：非元素材料友军不应被加成');
+  }
+  // 定向抽取：阿克蒙德的前哨只抽史诗及以下随从
+  {
+    Math.random = () => 0.05;
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'demon'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    const a = E.makeInstance(byId('x233')); a.atk = 9; a.hp = a.maxHp = 6;
+    const b = E.makeInstance(byId('x003')); b.atk = 0; b.hp = b.maxHp = 1;
+    p0.minions = [a]; p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
+    E.revealAndResolve(G);
+    const got = p0.minions[p0.minions.length - 1];
+    ok(p0.minions.length === 2 && ['common', 'rare', 'epic'].includes(got.rarity), '阿克蒙德的前哨：应抽到史诗及以下随从，实际 ' + (got && got.name + '/' + got.rarity));
+  }
+  // 元素领主：战斗结束后抽取 3 张低阶元素材料
+  {
+    Math.random = () => 0.05;
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'elemental'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    const a = E.makeInstance(byId('x330')); a.atk = 9; a.hp = a.maxHp = 6;
+    const b = E.makeInstance(byId('x003')); b.atk = 0; b.hp = b.maxHp = 1;
+    p0.minions = [a]; p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
+    E.revealAndResolve(G);
+    const gained = p0.minions.slice(1);
+    ok(gained.length === 3 && gained.every(m => m.rarity === 'common' && (m.tags || []).includes('元素材料')), '元素领主：应获得 3 张低阶元素材料，实际 ' + p0.minions.map(m => m.name + '/' + m.rarity).join(','));
+  }
+  // 新条件：暴躁鬼 / 纳卡里 / 元素暴君
+  {
+    Math.random = () => 0.05;
+    // 暴躁鬼：上一张获得的卡牌非亡灵才 +2 攻
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'undead'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    p0.minions = []; p1.minions = [];
+    const human = E.makeInstance(byId('x003')), ghost = E.makeInstance(byId('x159')), foe = E.makeInstance(byId('x003'));
+    foe.atk = 0; foe.hp = foe.maxHp = 20;
+    p0.minions = [human, ghost]; p1.minions = [foe]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', ghost.uid); E.assign(G, 1, 'A', foe.uid);
+    E.revealAndResolve(G);
+    const u = G.duel.results.find(r => r.field === 'A').units[0];
+    ok(u.atk === byId('x159').atk + 2, '暴躁鬼：上一张卡牌是人族时应 +2 攻，实际 ' + u.atk);
+  }
+  {
+    Math.random = () => 0.05;
+    // 纳卡里：敌方攻击力 ≤4 才永久 +1/+1
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'demon'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    const a = E.makeInstance(byId('x239')), weak = E.makeInstance(byId('x003')); weak.atk = 5; weak.hp = weak.maxHp = 20;
+    p0.minions = [a]; p1.minions = [weak]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', weak.uid);
+    E.revealAndResolve(G);
+    ok((a.mods || []).some(m => m.atk === 1) && (a.mods || []).some(m => m.hp === 1), '纳卡里：敌方 5 攻被减 2 后 ≤4，应永久 +1/+1');
+    const G2 = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G2, 0, 'demon'); E.setRace(G2, 1, 'elf'); G2.phase = 'prep'; G2.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G2); G2.duel.round = 1; G2.duel.sub = 1;
+    const a2 = E.makeInstance(byId('x239')), strong = E.makeInstance(byId('x003')); strong.atk = 12; strong.hp = strong.maxHp = 20;
+    G2.players[0].minions = [a2]; G2.players[1].minions = [strong];
+    E.assign(G2, 0, 'A', a2.uid); E.assign(G2, 1, 'A', strong.uid);
+    E.revealAndResolve(G2);
+    ok(!(a2.mods || []).some(m => m.atk === 1 && m.hp === 1), '纳卡里：敌方攻击力仍 >4 时不应 +1/+1');
+  }
+  {
+    Math.random = () => 0.05;
+    // 元素暴君：手牌元素材料 ≥3 才永久 +2/+2
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'elemental'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    const a = E.makeInstance(byId('x328')), foe = E.makeInstance(byId('x003')); foe.atk = 0; foe.hp = foe.maxHp = 20;
+    p0.minions = [a, E.makeInstance(byId('x292')), E.makeInstance(byId('x293')), E.makeInstance(byId('x294'))];
+    p1.minions = [foe]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', foe.uid);
+    E.revealAndResolve(G);
+    ok((a.mods || []).some(m => m.atk === 2) && (a.mods || []).some(m => m.hp === 2), '元素暴君：手牌 3 张元素材料时应永久 +2/+2');
+  }
+  // 失效派遣清理：随从已不在手牌时结算不应报错
+  {
+    Math.random = () => 0.05;
+    const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
+    E.setRace(G, 0, 'human'); E.setRace(G, 1, 'elf'); G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
+    E.startDuel(G); G.duel.round = 1; G.duel.sub = 1;
+    const p0 = G.players[0], p1 = G.players[1];
+    const a = E.makeInstance(byId('x003')), b = E.makeInstance(byId('x003'));
+    p0.minions = [a]; p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
+    E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
+    p0.minions = [];   // 模拟随从被弃置
+    let threw = null;
+    try { E.revealAndResolve(G); } catch (e) { threw = e; }
+    ok(!threw, '失效派遣应被清理且结算不报错：' + (threw && threw.message));
   }
 }
 
