@@ -90,6 +90,36 @@
     return i;
   }
 
+  // 抉择标签：把玩家所选的选项索引转成可读文案
+  function choiceLabels(cardDef, picked) {
+    if (!cardDef || !Array.isArray(cardDef.choices) || !Array.isArray(picked) || !picked.length) return '';
+    return picked.map(i => cardDef.choices[i] && cardDef.choices[i].label).filter(Boolean).join(' / ');
+  }
+  // 带抉择的卡牌在派遣 / 施法前，让玩家自己选（单选 / 多选 / 可重复）；条件不满足的选项禁用
+  function askDuelChoice(cd, pid, fid) {
+    const d = G.duel;
+    const choices = (cd && cd.choices) || [];
+    const pl = G.players[pid];
+    const f = d.fields.find(x => x.id === fid);
+    const others = f ? f.players.filter(x => x !== pid && G.players[x].alive) : [];
+    const enemyHas = others.some(op => { const pk = (d.picks[fid] || {})[op] || {}; return !!(pk.minion || pk.hasMinion); });
+    const calc = w => {
+      if (!w) return true;
+      if (w === 'enemyUnit') return enemyHas;
+      if (w === 'noEnemyUnit') return !enemyHas;
+      if (w === 'selfBaseLt15') return pl.hp < 15;
+      if (w === 'enemyBaseGt15') return others.some(op => G.players[op].hp > 15);
+      if (w === 'hasCooldown') return (pl.minions || []).some(x => x.cdRound === d.round);
+      return true;
+    };
+    const anyUsable = choices.some(c => calc(c && c.when));
+    return window.CardView.openChoiceDialog({
+      title: cd.name, note: '选择后本次派遣生效',
+      choices, count: cd.choiceCount || 1, repeat: !!cd.choiceRepeat,
+      whenOk: w => (!anyUsable || calc(w)),
+    });
+  }
+
   // 合成条：同类型合成卡只占 1 个随从格；凑齐描述张数可合成为目标卡
   function synthBar(p) {
     const gs = E.synthGroups(p);
@@ -139,8 +169,8 @@
     if (REMOTE) return;
     if (offlineAutoNextTimer) { clearTimeout(offlineAutoNextTimer); offlineAutoNextTimer = null; }
     if (!G || G.phase !== 'duel' || !G.duel || !G.duel.revealed) return;
-    const fields = G.duel.fields ? G.duel.fields.length : 4;
-    const delay = Math.max(1200, fields * 1000 + 1500);
+    const steps = E.duelFlowSteps ? E.duelFlowSteps(G) : ((G.duel.fields ? G.duel.fields.length : 4) * 2);
+    const delay = Math.max(1200, steps * (E.FLOW_STEP_MS || 380) + 2600);
     offlineAutoNextTimer = setTimeout(() => {
       offlineAutoNextTimer = null;
       if (!G || G.phase !== 'duel' || !G.duel || !G.duel.revealed) return;
@@ -629,19 +659,24 @@
     const d = G.duel;
     const p = G.players[sel.player];
     const hh = !!p.handHidden;   // 联机房主视角：其他玩家手牌被脱敏隐藏
-    // 逐场揭晓节奏：每 1000ms（1s）亮一个战场，顺序与引擎结算一致（A→B→C→D→F）
+    // 结算流程时间线：逐场亮出 → 每场伤害事件逐条播放 → 播完显示胜负结果（约 380ms 一拍）
     const duelKey = d.round + '-' + d.sub;
+    const flow = window.CardView.flowPlan(d);
     if (!d.revealed) {
       revealStep = 0; revealKey = duelKey;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     } else {
-      if (revealKey !== duelKey) { revealKey = duelKey; revealStep = 0; }
-      if (!revealTimer && revealStep < d.fields.length) {
+      if (revealKey !== duelKey) {
+        revealKey = duelKey; revealStep = 0;
+        if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+      }
+      if (revealStep === 0) revealStep = 1;
+      if (!revealTimer && revealStep < flow.total) {
         revealTimer = setInterval(() => {
           revealStep++;
-          if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
+          if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) renderMain();
-        }, 1000);
+        }, (window.CardView.FLOW_MS || 380));
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
@@ -653,7 +688,7 @@
     unfilled.forEach(u => { (unfilledBy[u.pid] = unfilledBy[u.pid] || []).push(u.fieldId); });
     const unfilledText = Object.keys(unfilledBy).map(pid => `${G.players[pid].name} 还差 ${unfilledBy[pid].join('、')}`).join('；');
     const readyToResolve = unfilled.length === 0;
-    const revealDone = !d.revealed || revealStep >= d.fields.length;
+    const revealDone = !d.revealed || revealStep >= flow.total;
     const revealing = d.revealed && !revealDone;
     const aliveCount = G.players.filter(pl => pl.alive).length;
     const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
@@ -679,10 +714,11 @@
 
     // ── 右侧战场行 ──
     const fieldsHTML = d.fields.map(f => {
-      const fIdx = revealOrder.indexOf(f.id);
-      const shown = d.revealed && revealStep > fIdx;
-      const just = d.revealed && revealStep === fIdx + 1;
-      const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
+      const fst = window.CardView.flowFieldState(flow, f.id, revealStep);
+      const shown = d.revealed && fst.shown;
+      const just = d.revealed && fst.justField;
+      const fDone = d.revealed && fst.done;
+      const res = d.revealed && d.results ? (d.results.find(r => r.field === f.id) || null) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
       const mineHere = alivePlayers.includes(p.id);
       const noOpp = alivePlayers.length < 2;
@@ -702,7 +738,7 @@
             tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${r.dead ? 'dead' : ''}">
               ${card ? `<img src="${Art.url(card)}" alt="" loading="lazy">` : ''}
               <div class="uinfo"><b>${esc(r.name)}</b>
-                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${mn && r.hp < mn.maxHp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div></div>
+                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${mn && r.hp < mn.maxHp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div>${(card && choiceLabels(card, pk.choice)) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(card, pk.choice))}</span>` : ''}</div>
             </div>`;
           } else {
             tile = `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
@@ -712,7 +748,7 @@
             ? `<div class="d2-unit mine">
                 <img src="${Art.url(window.CARD_BY_ID[mn.cardId])}" alt="" loading="lazy">
                 <div class="uinfo"><b>${esc(mn.name)}</b>
-                  <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i></div></div>
+                  <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i></div>${choiceLabels(window.CARD_BY_ID[mn.cardId], pk.choice) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(window.CARD_BY_ID[mn.cardId], pk.choice))}</span>` : ''}</div>
               </div>`
             : `<div class="d2-unit unknown empty-slot"><span class="q">＋</span><span><i class="d2-owner">${esc(pl.name)}</i>点击派遣</span></div>`;
         } else {
@@ -743,23 +779,35 @@
         const mine = pid === p.id;
         if (!d.revealed && !mine) continue;
         if (d.revealed && !shown) continue;
-        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i></span>`);
+        const chTxt = choiceLabels(window.CARD_BY_ID[sp.cardId], pk.spellChoice);
+        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i>${chTxt ? `<i class="d2-ctag">抉择：${esc(chTxt)}</i>` : ''}</span>`);
       }
 
-      // 结果徽标 + 伤害明细
-      let badge = `<span class="badge wait">${d.revealed ? '结算中…' : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;
-      let rep = `<div class="wait">${d.revealed ? '结算中…' : (mineHere ? '已暗置 · 揭晓后显示攻击 / 受击明细' : '非当前玩家战场 · 等待揭晓')}</div>`;
-      if (res) {
-        if (noOpp) {
-          badge = `<span class="badge draw">无对手 · 不结算</span>`;
-          rep = `<div class="wait">本场不足 2 名存活玩家</div>`;
-        } else {
+      // 结果徽标 + 伤害明细：结算流程逐条出现（当前条高亮），播完才亮胜负徽标
+      const evAll = (res && res.events) ? res.events : [];
+      let badge = `<span class="badge wait">${d.revealed ? (shown && !fDone ? `结算中 ${fst.lines}/${Math.max(1, evAll.length)}` : '结算中…') : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;
+      let rep = `<div class="wait">${d.revealed ? '⏳ 正在结算本场…' : (mineHere ? '已暗置 · 揭晓后显示攻击 / 受击明细' : '非当前玩家战场 · 等待揭晓')}</div>`;
+      if (d.revealed && res && noOpp) {
+        badge = `<span class="badge draw">无对手 · 不结算</span>`;
+        rep = `<div class="wait">本场不足 2 名存活玩家</div>`;
+      } else if (d.revealed && res) {
+        const linesAll = E.fieldDamageLines(G, res);
+        const evHTML = idx => {
+          const ev = evAll[idx] || null;
+          const ico = ev ? (ev.kind === 'base' ? '🏰' : /法术/.test(ev.fn || '') ? '✦' : '⚔') : '•';
+          const cls = ['rl']; if (ev && ev.kind === 'base') cls.push('rl-base');
+          if (idx === fst.newLine) cls.push('line-in');
+          return `<div class="${cls.join(' ')}"><span class="rl-i">${ico}</span><span class="rl-t">${esc(linesAll[idx] || '')}</span></div>`;
+        };
+        if (fDone) {
           const cls = res.winner === p.id ? 'win' : (res.winner != null ? 'lose' : 'draw');
           const label = res.winner != null && res.winner !== p.id ? E.fieldResultText(G, res) + '（对方）' : E.fieldResultText(G, res);
           badge = `<span class="badge ${cls}">${esc(label)}</span>`;
-          const lines = E.fieldDamageLines(G, res);
           const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
-          rep = (lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`) + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+          rep = (linesAll.length ? linesAll.map((_, i) => evHTML(i)).join('') : `<div class="wait">本场无伤害</div>`) + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+        } else if (shown) {
+          const upto = Math.max(0, Math.min(linesAll.length, fst.lines));
+          rep = (upto ? linesAll.slice(0, upto).map((_, i) => evHTML(i)).join('') : '') + `<div class="rl rl-wait">⏳ 正在结算本场…</div>`;
         }
       }
 
@@ -823,7 +871,7 @@
         <div class="d2-res">
           <span>🪙 <b>${p.gold}</b></span><span>🏰 <b>${p.hp}</b></span>${p.tech ? `<span>⚙ <b>${p.tech}</b></span>` : ''}<span>⚔ <b>${slotsOf(p)}/${E.MINION_CAP}</b></span>
           <span class="dim">${hh ? '' : `保底 ${p.pity}/9`}</span>
-          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；由玩家本人在自己的设备上点「准备」；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${Math.min(revealStep, d.fields.length)}/${d.fields.length}）…` : '本小回合已结算，即将自动进入下一小回合…') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (p.duelReady ? `✔ ${esc(p.name)} 已准备（已准备 ${readyCount}/${aliveCount}），全员准备后自动揭晓` : (sel.equip ? '已选装备 → 点随从装上' : `① 点选随从 / 法术　② 点右方己方战场派遣　③ 点「准备」（已准备 ${readyCount}/${aliveCount}）`))))}</span>
+          <span class="d2-tip ${(!d.revealed && !readyToResolve) || revealing ? 'warn' : ''}">${hh ? '🔒 该玩家手牌仅本人可见；由玩家本人在自己的设备上点「准备」；房主可直接揭晓 / 推进，或切到自己的席位操作' : (d.revealed ? (revealing ? `⏳ 正在播放结算流程（${Math.min(revealStep, flow.total)}/${flow.total}）…` : '本小回合已结算，即将自动进入下一小回合…') : (!readyToResolve ? `⚠ 派遣不能空放：${esc(unfilledText)}（每个战场必须派 1 名随从）` : (p.duelReady ? `✔ ${esc(p.name)} 已准备（已准备 ${readyCount}/${aliveCount}），全员准备后自动揭晓` : (sel.equip ? '已选装备 → 点随从装上' : `① 点选随从 / 法术　② 点右方己方战场派遣　③ 点「准备」（已准备 ${readyCount}/${aliveCount}）`))))}</span>
         </div>
         <div class="d2-btns">
           <span class="d2-lbl">抽卡 ${cost} 金</span>
@@ -903,6 +951,15 @@
       const pk = (d.picks[fid] || {})[p.id] || {};
       if (sel.minion) {
         const uidv = sel.minion; sel.minion = null;
+        const mn = p.minions.find(x => x.uid === uidv);
+        const cd = mn ? window.CARD_BY_ID[mn.cardId] : null;
+        if (cd && cd.choices && cd.choices.length) {
+          askDuelChoice(cd, p.id, fid).then(picked => {
+            if (picked) act('assign', { pid: p.id, fieldId: fid, minionUid: uidv, choices: picked });
+            else render();
+          });
+          return;
+        }
         act('assign', { pid: p.id, fieldId: fid, minionUid: uidv });
         return;
       }
@@ -911,6 +968,14 @@
         const sp = p.spells.find(x => x.uid === uidv);
         const mode = askSpellMode(sp);
         if (mode === null) { render(); return; }
+        const cd = sp ? window.CARD_BY_ID[sp.cardId] : null;
+        if (cd && cd.choices && cd.choices.length) {
+          askDuelChoice(cd, p.id, fid).then(picked => {
+            if (picked) act('cast', { pid: p.id, fieldId: fid, spellUid: uidv, mode, choices: picked });
+            else render();
+          });
+          return;
+        }
         act('cast', { pid: p.id, fieldId: fid, spellUid: uidv, mode });
         return;
       }

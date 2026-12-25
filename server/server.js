@@ -391,10 +391,11 @@ function scheduleAutoNext(room) {
     return;
   }
   if (room._autoNextTimer) return;
-  const step = Math.max(10, +process.env.WOW_REVEAL_MS || 1000);
-  const extra = Math.max(10, +process.env.WOW_AUTO_NEXT_EXTRA || 1500);
-  const fields = g.duel.fields ? g.duel.fields.length : 4;
-  const delay = Math.max(120, fields * step + extra);
+  // 延时与前端结算流程动画一致：每条事件约一个节拍，播完后留 2s 展示结果
+  const step = Math.max(10, +process.env.WOW_FLOW_MS || E.FLOW_STEP_MS || 380);
+  const extra = Math.max(10, +process.env.WOW_AUTO_NEXT_EXTRA || 2600);
+  const steps = E.duelFlowSteps ? E.duelFlowSteps(g) : ((g.duel.fields ? g.duel.fields.length : 4) * 2);
+  const delay = Math.max(120, steps * step + extra);
   room._autoNextTimer = setTimeout(() => {
     room._autoNextTimer = null;
     if (!rooms.has(room.id) || !room.game || room.game.phase !== 'duel') return;

@@ -124,6 +124,35 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
+  // 抉择标签 / 抉择弹窗（玩家端：选择后随本次派遣/施法生效）
+  function choiceLabels(cardDef, picked) {
+    if (!cardDef || !Array.isArray(cardDef.choices) || !Array.isArray(picked) || !picked.length) return '';
+    return picked.map(i => cardDef.choices[i] && cardDef.choices[i].label).filter(Boolean).join(' / ');
+  }
+  function askDuelChoice(cd, fid) {
+    const d = G.duel;
+    const choices = (cd && cd.choices) || [];
+    const pl = G.players[ME];
+    const f = d.fields.find(x => x.id === fid);
+    const others = f ? f.players.filter(x => x !== ME && G.players[x].alive) : [];
+    const enemyHas = others.some(op => { const pk = (d.picks[fid] || {})[op] || {}; return !!(pk.minion || pk.hasMinion); });
+    const calc = w => {
+      if (!w) return true;
+      if (w === 'enemyUnit') return enemyHas;
+      if (w === 'noEnemyUnit') return !enemyHas;
+      if (w === 'selfBaseLt15') return pl.hp < 15;
+      if (w === 'enemyBaseGt15') return others.some(op => G.players[op].hp > 15);
+      if (w === 'hasCooldown') return (pl.minions || []).some(x => x.cdRound === d.round);
+      return true;
+    };
+    const anyUsable = choices.some(c => calc(c && c.when));
+    return window.CardView.openChoiceDialog({
+      title: cd.name, note: '选择后本次派遣生效',
+      choices, count: cd.choiceCount || 1, repeat: !!cd.choiceRepeat,
+      whenOk: w => (!anyUsable || calc(w)),
+    });
+  }
+
   // ───────── 顶栏 ─────────
   function renderTop() {
     if (!S) { $('#pTitle').textContent = WATCH ? '种族纷争 · 观战' : '种族纷争'; $('#pStatus').textContent = ''; return; }
@@ -372,26 +401,32 @@
   function renderDuelWatch(m) {
     const d = G.duel;
     const duelKey = d.round + '-' + d.sub;
+    const flow = window.CardView.flowPlan(d);
     if (!d.revealed) {
       revealStep = 0; revealKey = duelKey;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     } else {
-      if (revealKey !== duelKey) { revealKey = duelKey; revealStep = 0; }
-      if (!revealTimer && revealStep < d.fields.length) {
+      if (revealKey !== duelKey) {
+        revealKey = duelKey; revealStep = 0;
+        if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+      }
+      if (revealStep === 0) revealStep = 1;
+      if (!revealTimer && revealStep < flow.total) {
         revealTimer = setInterval(() => {
           revealStep++;
-          if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
+          if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, 1000);
+        }, (window.CardView.FLOW_MS || 380));
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
     const fieldsHTML = d.fields.map(f => {
-      const fIdx = revealOrder.indexOf(f.id);
-      const shown = d.revealed && revealStep > fIdx;
-      const just = d.revealed && revealStep === fIdx + 1;
-      const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
+      const fst = window.CardView.flowFieldState(flow, f.id, revealStep);
+      const shown = d.revealed && fst.shown;
+      const just = d.revealed && fst.justField;
+      const fDone = d.revealed && fst.done;
+      const res = d.revealed && d.results ? (d.results.find(r => r.field === f.id) || null) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
       const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
       const tiles = alivePlayers.map(pid => {
@@ -404,13 +439,26 @@
         if (d.revealed && shown) return `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
         return `<div class="d2-unit unknown"><span class="q">${d.revealed ? '…' : '?'}</span><span><i class="d2-owner">${esc(pl.name)}</i>${d.revealed ? '结算中…' : '暗置中'}</span></div>`;
       }).join('<span class="d2-vs">VS</span>');
-      let badge = `<span class="badge wait">${d.revealed ? '结算中…' : '未揭晓'}</span>`;
-      let rep = `<div class="wait">${d.revealed ? '结算中…' : '暗置中，揭晓后显示结果与伤害明细'}</div>`;
-      if (res) {
-        badge = `<span class="badge ${res.winner != null ? 'win' : 'draw'}">${esc(E.fieldResultText(G, res))}</span>`;
-        const lines = E.fieldDamageLines(G, res);
-        const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
-        rep = (lines.length ? lines.map(x => `<div class="rl">${esc(x)}</div>`).join('') : '<div class="wait">本场无伤害</div>') + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+      const evAll = (res && res.events) ? res.events : [];
+      let badge = `<span class="badge wait">${d.revealed ? (shown && !fDone ? `结算中 ${fst.lines}/${Math.max(1, evAll.length)}` : '结算中…') : '未揭晓'}</span>`;
+      let rep = `<div class="wait">${d.revealed ? '⏳ 正在结算本场…' : '暗置中，揭晓后显示结果与伤害明细'}</div>`;
+      if (d.revealed && res) {
+        const linesAll = E.fieldDamageLines(G, res);
+        const evHTML = idx => {
+          const ev = evAll[idx] || null;
+          const ico = ev ? (ev.kind === 'base' ? '🏰' : /法术/.test(ev.fn || '') ? '✦' : '⚔') : '•';
+          const cls = ['rl']; if (ev && ev.kind === 'base') cls.push('rl-base');
+          if (idx === fst.newLine) cls.push('line-in');
+          return `<div class="${cls.join(' ')}"><span class="rl-i">${ico}</span><span class="rl-t">${esc(linesAll[idx] || '')}</span></div>`;
+        };
+        if (fDone) {
+          badge = `<span class="badge ${res.winner != null ? 'win' : 'draw'}">${esc(E.fieldResultText(G, res))}</span>`;
+          const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
+          rep = (linesAll.length ? linesAll.map((_, i) => evHTML(i)).join('') : '<div class="wait">本场无伤害</div>') + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+        } else if (shown) {
+          const upto = Math.max(0, Math.min(linesAll.length, fst.lines));
+          rep = (upto ? linesAll.slice(0, upto).map((_, i) => evHTML(i)).join('') : '') + `<div class="rl rl-wait">⏳ 正在结算本场…</div>`;
+        }
       }
       return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
@@ -442,17 +490,22 @@
     if (WATCH) return renderDuelWatch(m);
     const p = G.players[ME];
     const duelKey = d.round + '-' + d.sub;
+    const flow = window.CardView.flowPlan(d);
     if (!d.revealed) {
       revealStep = 0; revealKey = duelKey;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     } else {
-      if (revealKey !== duelKey) { revealKey = duelKey; revealStep = 0; }
-      if (!revealTimer && revealStep < d.fields.length) {
+      if (revealKey !== duelKey) {
+        revealKey = duelKey; revealStep = 0;
+        if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+      }
+      if (revealStep === 0) revealStep = 1;
+      if (!revealTimer && revealStep < flow.total) {
         revealTimer = setInterval(() => {
           revealStep++;
-          if (revealStep >= d.fields.length) { clearInterval(revealTimer); revealTimer = null; }
+          if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, 1000);
+        }, (window.CardView.FLOW_MS || 380));
       }
     }
     const revealOrder = d.fields.map(f => f.id).slice().sort();
@@ -465,7 +518,7 @@
     const pc = p.pendingCard;
     // 派遣校验：自己的每个战场都必须派 1 名随从，不能空放
     const myUnfilled = E.unfilledSlots(G).filter(u => u.pid === ME).map(u => u.fieldId);
-    const revealing = d.revealed && revealStep < d.fields.length;
+    const revealing = d.revealed && revealStep < flow.total;
     const aliveCount = G.players.filter(pl => pl.alive).length;
     const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
 
@@ -473,15 +526,16 @@
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
         ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
       </div>
-      <div class="d2-status ${(!d.revealed && myUnfilled.length) || revealing ? 'warn' : ''}">${d.revealed ? (revealing ? `⏳ 正在逐场揭晓结算（${revealStep}/${d.fields.length}）…` : '本小回合已结算，即将自动进入下一小回合…') : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : (p.duelReady ? `✔ 你已准备，等待其他人准备（已准备 ${readyCount}/${aliveCount}）` : `全员点「准备」后自动揭晓结算（已准备 ${readyCount}/${aliveCount}）`)))}</div>
+      <div class="d2-status ${(!d.revealed && myUnfilled.length) || revealing ? 'warn' : ''}">${d.revealed ? (revealing ? `⏳ 正在播放结算流程（${Math.min(revealStep, flow.total)}/${flow.total}）…` : '本小回合已结算，即将自动进入下一小回合…') : (myUnfilled.length ? `⚠ 派遣不能空放：还差 ${esc(myUnfilled.join('、'))} 未派随从` : (pc ? '先处理下方多余的随从' : (p.duelReady ? `✔ 你已准备，等待其他人准备（已准备 ${readyCount}/${aliveCount}）` : `全员点「准备」后自动揭晓结算（已准备 ${readyCount}/${aliveCount}）`)))}</div>
     </header>`;
 
     // ── 右侧战场行 ──
     const fieldsHTML = d.fields.map(f => {
-      const fIdx = revealOrder.indexOf(f.id);
-      const shown = d.revealed && revealStep > fIdx;
-      const just = d.revealed && revealStep === fIdx + 1;
-      const res = shown && d.results ? d.results.find(r => r.field === f.id) : null;
+      const fst = window.CardView.flowFieldState(flow, f.id, revealStep);
+      const shown = d.revealed && fst.shown;
+      const just = d.revealed && fst.justField;
+      const fDone = d.revealed && fst.done;
+      const res = d.revealed && d.results ? (d.results.find(r => r.field === f.id) || null) : null;
       const alivePlayers = f.players.filter(pid => G.players[pid].alive);
       const mineHere = alivePlayers.includes(ME);
       const noOpp = alivePlayers.length < 2;
@@ -501,7 +555,7 @@
             tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${r.dead ? 'dead' : ''}">
               ${card ? `<img src="${Art.url(card)}" alt="" loading="lazy">` : ''}
               <div class="uinfo"><b>${esc(r.name)}</b>
-                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${mn && r.hp < mn.maxHp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div></div>
+                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${mn && r.hp < mn.maxHp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div>${(card && choiceLabels(card, pk.choice)) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(card, pk.choice))}</span>` : ''}</div>
             </div>`;
           } else {
             tile = `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
@@ -511,7 +565,7 @@
             ? `<div class="d2-unit mine">
                 <img src="${Art.url(window.CARD_BY_ID[mn.cardId])}" alt="" loading="lazy">
                 <div class="uinfo"><b>${esc(mn.name)}</b>
-                  <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i></div></div>
+                  <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i></div>${choiceLabels(window.CARD_BY_ID[mn.cardId], pk.choice) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(window.CARD_BY_ID[mn.cardId], pk.choice))}</span>` : ''}</div>
               </div>`
             : `<div class="d2-unit unknown empty-slot"><span class="q">＋</span><span><i class="d2-owner">${esc(pl.name)}</i>点击派遣</span></div>`;
         } else {
@@ -541,22 +595,34 @@
         const mine = pid === ME;
         if (!d.revealed && !mine) continue;
         if (d.revealed && !shown) continue;
-        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i></span>`);
+        const chTxt = choiceLabels(window.CARD_BY_ID[sp.cardId], pk.spellChoice);
+        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i>${chTxt ? `<i class="d2-ctag">抉择：${esc(chTxt)}</i>` : ''}</span>`);
       }
 
-      let badge = `<span class="badge wait">${d.revealed ? '结算中…' : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;
-      let rep = `<div class="wait">${d.revealed ? '结算中…' : (mineHere ? '已暗置 · 揭晓后显示攻击 / 受击明细' : '非我方战场 · 等待揭晓')}</div>`;
-      if (res) {
-        if (noOpp) {
-          badge = `<span class="badge draw">无对手 · 不结算</span>`;
-          rep = `<div class="wait">本场不足 2 名存活玩家</div>`;
-        } else {
+      const evAll = (res && res.events) ? res.events : [];
+      let badge = `<span class="badge wait">${d.revealed ? (shown && !fDone ? `结算中 ${fst.lines}/${Math.max(1, evAll.length)}` : '结算中…') : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;
+      let rep = `<div class="wait">${d.revealed ? '⏳ 正在结算本场…' : (mineHere ? '已暗置 · 揭晓后显示攻击 / 受击明细' : '非我方战场 · 等待揭晓')}</div>`;
+      if (d.revealed && res && noOpp) {
+        badge = `<span class="badge draw">无对手 · 不结算</span>`;
+        rep = `<div class="wait">本场不足 2 名存活玩家</div>`;
+      } else if (d.revealed && res) {
+        const linesAll = E.fieldDamageLines(G, res);
+        const evHTML = idx => {
+          const ev = evAll[idx] || null;
+          const ico = ev ? (ev.kind === 'base' ? '🏰' : /法术/.test(ev.fn || '') ? '✦' : '⚔') : '•';
+          const cls = ['rl']; if (ev && ev.kind === 'base') cls.push('rl-base');
+          if (idx === fst.newLine) cls.push('line-in');
+          return `<div class="${cls.join(' ')}"><span class="rl-i">${ico}</span><span class="rl-t">${esc(linesAll[idx] || '')}</span></div>`;
+        };
+        if (fDone) {
           const cls = res.winner === ME ? 'win' : (res.winner != null ? 'lose' : 'draw');
           const label = res.winner != null && res.winner !== ME ? E.fieldResultText(G, res) + '（对方）' : E.fieldResultText(G, res);
           badge = `<span class="badge ${cls}">${esc(label)}</span>`;
-          const lines = E.fieldDamageLines(G, res);
           const rwTxt = E.fieldRewardText ? E.fieldRewardText(G, res) : '';
-          rep = (lines.length ? lines.map(t => `<div class="rl">${esc(t)}</div>`).join('') : `<div class="wait">本场无伤害</div>`) + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+          rep = (linesAll.length ? linesAll.map((_, i) => evHTML(i)).join('') : `<div class="wait">本场无伤害</div>`) + (rwTxt ? `<div class="rl reward">${esc(rwTxt)}</div>` : '');
+        } else if (shown) {
+          const upto = Math.max(0, Math.min(linesAll.length, fst.lines));
+          rep = (upto ? linesAll.slice(0, upto).map((_, i) => evHTML(i)).join('') : '') + `<div class="rl rl-wait">⏳ 正在结算本场…</div>`;
         }
       }
 
@@ -692,6 +758,15 @@
       const pk = (d.picks[fid] || {})[ME] || {};
       if (sel.minion) {
         const uidv = sel.minion; sel.minion = null;
+        const mn = p.minions.find(x => x.uid === uidv);
+        const cd = mn ? window.CARD_BY_ID[mn.cardId] : null;
+        if (cd && cd.choices && cd.choices.length) {
+          askDuelChoice(cd, fid).then(picked => {
+            if (picked) act('assign', { fieldId: fid, minionUid: uidv, choices: picked });
+            else render();
+          });
+          return;
+        }
         act('assign', { fieldId: fid, minionUid: uidv });
         return;
       }
@@ -700,6 +775,14 @@
         const sp = p.spells.find(x => x.uid === uidv);
         const mode = askSpellMode(sp);
         if (mode === null) { render(); return; }
+        const cd = sp ? window.CARD_BY_ID[sp.cardId] : null;
+        if (cd && cd.choices && cd.choices.length) {
+          askDuelChoice(cd, fid).then(picked => {
+            if (picked) act('cast', { fieldId: fid, spellUid: uidv, mode, choices: picked });
+            else render();
+          });
+          return;
+        }
         act('cast', { fieldId: fid, spellUid: uidv, mode });
         return;
       }

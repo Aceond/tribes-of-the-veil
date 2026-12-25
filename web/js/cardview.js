@@ -55,5 +55,91 @@ window.CardView = (function () {
 </div>`;
   }
 
-  return { esc, cardHTML, indexCards };
+  // ───────── 决斗「结算流程」时间线（与 engine 的 flowPlanFor 规则一致；FLOW_MS 与 engine FLOW_STEP_MS 保持相同） ─────────
+  const FLOW_MS = 380;
+  function flowPlan(d) {
+    const order = (d && Array.isArray(d.fields) ? d.fields.map(f => f.id) : []).slice().sort();
+    let cursor = 1; const list = []; const map = {};
+    for (const id of order) {
+      const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;
+      const evCount = res && Array.isArray(res.events) ? res.events.length : 0;
+      const span = 1 + Math.max(1, evCount);
+      const item = { fieldId: id, start: cursor, span, evCount, res };
+      list.push(item); map[id] = item; cursor += span;
+    }
+    return { list, map, total: cursor - 1 };
+  }
+  // 第 step 步时，某战场的播放状态：
+  //   shown       战场是否已亮出（第 start+1 步）
+  //   justField   是否刚亮出（入场动画）
+  //   lines       已播出的伤害事件条数（逐条推进）
+  //   done        该场是否已播完（显示胜负徽标与完整结果）
+  //   newLine     本次新出现的事件索引（加逐条高亮动画）
+  function flowFieldState(plan, fieldId, step) {
+    const p = plan && plan.map ? plan.map[fieldId] : null;
+    if (!p) return { shown: false, lines: 0, done: false, justField: false, newLine: -1, plan: null };
+    const rel = step - p.start;   // 0 = 亮出该场；1.. = 依次出事件（每拍一条）
+    const shown = rel >= 0;
+    const lines = Math.max(0, Math.min(p.evCount, rel));
+    const done = rel >= p.span - 1;
+    const newLine = (rel >= 1 && rel <= p.evCount) ? rel - 1 : -1;
+    return { shown, lines, done, justField: rel === 0, newLine, plan: p };
+  }
+
+  // 卡牌「抉择」弹窗：单选 / 多选（可选重复）。返回 Promise<number[]|null>（null = 取消本次派遣/施法）
+  // opts: { title, note, choices:[{label,when}], count, repeat, whenOk(when)->bool }
+  function openChoiceDialog(opts) {
+    return new Promise(resolve => {
+      const choices = (opts && opts.choices) || [];
+      const count = Math.max(1, (opts && opts.count) || 1);
+      const repeat = !!(opts && opts.repeat);
+      const whenOk = (opts && opts.whenOk) || (() => true);
+      let picked = [];
+      const mask = document.createElement('div');
+      mask.className = 'choice-mask';
+      if (opts && opts.themeRace) mask.setAttribute('data-faction', opts.themeRace);
+      function draw() {
+        mask.innerHTML = `<div class="choice-box">
+          <div class="choice-head"><b>抉择 · ${esc(opts.title || '')}</b>
+            <span class="choice-sub">${count > 1 ? `选择 ${count} 项${repeat ? '（可重复选择）' : '（不可重复）'}` : '选择一项'}${opts.note ? ' · ' + esc(opts.note) : ''}</span></div>
+          <div class="choice-opts">${choices.map((c, i) => {
+            const n = picked.filter(x => x === i).length;
+            const usable = whenOk(c && c.when);
+            return `<button type="button" class="choice-opt ${n ? 'on' : ''}" data-ci="${i}" ${usable ? '' : 'disabled'}>
+              <span class="ci">${i + 1}</span><span class="cl">${esc((c && c.label) || ('选项 ' + (i + 1)))}</span>
+              ${usable ? '' : '<em class="cx">条件未满足</em>'}${n ? `<em class="cn">×${n}</em>` : ''}
+            </button>`;
+          }).join('')}</div>
+          <div class="choice-foot"><span class="choice-hint">已选 ${picked.length}/${count}</span>
+            <button type="button" class="btn sm" data-cancel="1">取消</button>
+            ${(count > 1 || repeat) ? `<button type="button" class="btn primary sm" data-ok="1" ${picked.length === count ? '' : 'disabled'}>确认抉择</button>` : ''}
+          </div></div>`;
+      }
+      function close(val) { try { mask.remove(); } catch (e) { } resolve(val); }
+      mask.addEventListener('click', e => {
+        const opt = e.target.closest && e.target.closest('[data-ci]');
+        if (opt) {
+          if (opt.disabled) return;
+          const i = +opt.dataset.ci;
+          if (!whenOk(choices[i] && choices[i].when)) return;
+          if (count === 1 && !repeat) { close([i]); return; }
+          if (repeat) { if (picked.length < count) picked.push(i); }
+          else {
+            const k = picked.indexOf(i);
+            if (k >= 0) picked.splice(k, 1);
+            else if (picked.length < count) picked.push(i);
+          }
+          draw();
+          return;
+        }
+        if (e.target.closest && e.target.closest('[data-ok]')) { if (picked.length === count) close(picked.slice()); return; }
+        if (e.target.closest && e.target.closest('[data-cancel]')) { close(null); return; }
+        if (e.target === mask) close(null);
+      });
+      draw();
+      document.body.appendChild(mask);
+    });
+  }
+
+  return { esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS };
 })();

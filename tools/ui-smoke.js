@@ -144,7 +144,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   await page.waitForFunction(() => {
     const fs = document.querySelectorAll('#hMain .d2-field');
     return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
-  }, { timeout: 10000 }).catch(() => { });
+  }, { timeout: 25000 }).catch(() => { });
   await page.waitForTimeout(700);   // 等最后一场入场动画播完
   await page.screenshot({ path: path.join(OUT, 'smoke-7-resolved.png') });
 

@@ -129,7 +129,7 @@ function assignAll(G) {
     env: Object.assign({}, process.env, {
       ROOMS_DIR: ROOM_DIR, ROOM_FILE: LEGACY, CUSTOM_GROUPS_FILE: LEGACY + '.g', CUSTOM_CARDS_FILE: LEGACY + '.c',
       ROOM_TTL_HOURS: '999', LOBBY_TTL_HOURS: '999',
-      WOW_REVEAL_MS: '120', WOW_AUTO_NEXT_EXTRA: '450',
+      WOW_FLOW_MS: '40', WOW_AUTO_NEXT_EXTRA: '60',
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });

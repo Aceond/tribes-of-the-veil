@@ -1202,7 +1202,7 @@ window.Engine = (function () {
     return g.duel.fields.filter(f => f.players.includes(pid));
   }
 
-  function assign(g, pid, fieldId, minionUid) {
+  function assign(g, pid, fieldId, minionUid, choice) {
     const d = g.duel;
     if (d.revealed) return { ok: false, msg: '本小回合已揭晓' };
     const f = d.fields.find(x => x.id === fieldId);
@@ -1218,11 +1218,15 @@ window.Engine = (function () {
         if (pk && pk.minion === minionUid && fid !== fieldId) return { ok: false, msg: '该随从已派往其他战场' };
       }
     }
-    d.picks[fieldId][pid] = Object.assign(d.picks[fieldId][pid] || {}, { minion: minionUid || null });
+    const nextPk = Object.assign(d.picks[fieldId][pid] || {}, { minion: minionUid || null });
+    // 带「抉择」的随从：记录玩家在派遣时选好的选项（索引数组，可重复时允许相同索引）
+    if (minionUid && Array.isArray(choice) && choice.length) nextPk.choice = choice.slice(0, 8).map(x => Math.max(0, parseInt(x, 10) || 0));
+    else delete nextPk.choice;
+    d.picks[fieldId][pid] = nextPk;
     return { ok: true };
   }
 
-  function cast(g, pid, fieldId, spellUid, modeIdx) {
+  function cast(g, pid, fieldId, spellUid, modeIdx, choice) {
     const d = g.duel;
     if (d.revealed) return { ok: false, msg: '本小回合已揭晓' };
     const f = d.fields.find(x => x.id === fieldId);
@@ -1253,6 +1257,9 @@ window.Engine = (function () {
     cur.spell = spellUid || null;
     if (spellUid && sp.modes && sp.modes.length > 1) cur.spellMode = modeIdx;
     else delete cur.spellMode;
+    // 带「抉择」的法术：记录玩家施法时选好的选项（与随从的 choice 分开存）
+    if (spellUid && Array.isArray(choice) && choice.length) cur.spellChoice = choice.slice(0, 8).map(x => Math.max(0, parseInt(x, 10) || 0));
+    else delete cur.spellChoice;
     d.picks[fieldId][pid] = cur;
     return { ok: true };
   }
@@ -1667,12 +1674,43 @@ window.Engine = (function () {
     return true;
   }
   // 自动执行多选一：选项按排列顺序取（带 when 的不满足则跳过；可重复选择则循环选取）
-  function runChoices(g, m, owner, ctx) {
+  // 取玩家在派遣 / 施法时做出的抉择（picks 里记录的索引数组）
+  function pickChoice(g, ctx, owner, kind, uid) {
+    const d = g && g.duel;
+    if (!d || !d.picks || !ctx || !ctx.field || !owner) return null;
+    const pk = d.picks[ctx.field.id] ? d.picks[ctx.field.id][owner.id] : null;
+    if (!pk) return null;
+    if (kind === 'minion') return (pk.minion === uid && Array.isArray(pk.choice)) ? pk.choice : null;
+    return (pk.spell === uid && Array.isArray(pk.spellChoice)) ? pk.spellChoice : null;
+  }
+  function runChoices(g, m, owner, ctx, picked) {
     const list = (m.choices || []).slice();
     if (!list.length) return;
     const valid = list.filter(c => choiceWhenMet(g, m, owner, ctx, c.when));
-    const pool = valid.length ? valid : list;
     const count = Math.max(1, m.choiceCount || 1);
+    // 优先使用玩家明确选择的选项；非法（长度不符 / 索引越界 / 不可重复却重复）时退回自动选择，保证流程不卡
+    const sel = [];
+    if (Array.isArray(picked) && picked.length === count) {
+      let okSel = true;
+      for (const raw of picked) {
+        const i = Number(raw);
+        if (!Number.isInteger(i) || i < 0 || i >= list.length) { okSel = false; break; }
+        sel.push(i);
+      }
+      if (okSel && !m.choiceRepeat && new Set(sel).size !== sel.length) okSel = false;
+      if (!okSel) sel.length = 0;
+    }
+    if (sel.length) {
+      for (const i of sel) {
+        const c = list[i];
+        if (!choiceWhenMet(g, m, owner, ctx, c.when)) { log(g, `「${m.name}」抉择：${c.label || '效果'}（条件未满足，未生效）`); continue; }
+        log(g, `「${m.name}」抉择：${c.label || '效果'}`);
+        for (const f0 of c.fx || []) applyUnitFx(g, m, owner, Object.assign({ trigger: 'choice', cond: null }, f0), ctx);
+      }
+      return;
+    }
+    // 未选择 / 旧数据：沿用自动按顺序取（带 when 的跳过不满足项）
+    const pool = valid.length ? valid : list;
     for (let i = 0; i < count; i++) {
       const c = m.choiceRepeat ? pool[i % pool.length] : pool[i];
       if (!c) break;
@@ -1707,7 +1745,7 @@ window.Engine = (function () {
         applyUnitFx(g, m, owner, f, ctx, true);
       }
     }
-    if (m.choices && m.choices.length) runChoices(g, m, owner, ctx);
+    if (m.choices && m.choices.length) runChoices(g, m, owner, ctx, pickChoice(g, ctx, owner, 'minion', m.uid));
   }
 
   function summonToken(g, owner, tokenName, ctx, tokenDef) {
@@ -2772,10 +2810,10 @@ window.Engine = (function () {
     if (sp.choices && sp.choices.length) {
       const unit = ctx.units[owner.id];
       const chooser = unit
-        ? Object.assign({}, unit, { choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat })
+        ? Object.assign({}, unit, { name: sp.name, cardId: sp.cardId, uid: sp.uid, choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat })
         : { name: sp.name, cardId: sp.cardId, uid: sp.uid, atk: 0, _atkNow: 0, choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat };
       ctx._spellMode = true;
-      runChoices(g, chooser, owner, ctx);
+      runChoices(g, chooser, owner, ctx, pickChoice(g, ctx, owner, 'spell', sp.uid));
       ctx._spellMode = false;
     }
     if (fxList.some(f => f.grow)) sp.uses = (sp.uses || 0) + 1;
@@ -3318,6 +3356,25 @@ window.Engine = (function () {
     });
   }
 
+  // 结算流程时间线（前端逐条播放 / 服务器自动进入下一小回合的延时都以此为准）：
+  // 每场 1 步「亮出该战场」+ 每条伤害事件 1 步（无事件也占 1 步用于显示结果）；FLOW_STEP_MS 与 web/js/cardview.js 的 FLOW_MS 保持一致
+  const FLOW_STEP_MS = 380;
+  function flowPlanFor(g) {
+    const d = g && g.duel;
+    const order = d && Array.isArray(d.fields) ? d.fields.map(f => f.id).slice().sort() : [];
+    let cursor = 1; const list = []; const map = {};
+    for (const id of order) {
+      const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;
+      const evCount = res && Array.isArray(res.events) ? res.events.length : 0;
+      const span = 1 + Math.max(1, evCount);
+      const item = { fieldId: id, start: cursor, span, evCount };
+      list.push(item); map[id] = item; cursor += span;
+    }
+    return { list, map, total: cursor - 1 };
+  }
+  function duelFlowSteps(g) { return flowPlanFor(g).total; }
+  function duelFlowMs(g) { return duelFlowSteps(g) * FLOW_STEP_MS; }
+
   // 战场结算标题（结果徽标用）：只写谁赢 / 平局，具体伤害由 fieldDamageLines 逐条列出
   function fieldResultText(g, res) {
     if (!res) return '';
@@ -3337,7 +3394,7 @@ window.Engine = (function () {
 
   return {
     RARITY_CN, TYPE_CN, KW_CN, FACTION_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
-    fieldResultText, fieldDamageLines, fieldRewardText, fxText,
+    fieldResultText, fieldDamageLines, fieldRewardText, fxText, FLOW_STEP_MS, flowPlanFor, duelFlowSteps, duelFlowMs,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
     startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, sellPending, discardPending, equip, unequip, discardMinion, replaceDraw,
     minionSlotCount, removalFreesSlot, synthGroups, combine,

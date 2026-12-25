@@ -250,11 +250,11 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await host.waitForFunction(() => {
       const fs = document.querySelectorAll('#hMain .d2-field');
       return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
-    }, { timeout: 10000 }).catch(() => { });
+    }, { timeout: 25000 }).catch(() => { });
     await p1.waitForFunction(() => {
       const fs = document.querySelectorAll('#pMain .d2-field');
       return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
-    }, { timeout: 10000 }).catch(() => { });
+    }, { timeout: 25000 }).catch(() => { });
     await sleep(350);
     await host.screenshot({ path: path.join(OUT, 'net-11-host-resolved.png') });
     await p1.screenshot({ path: path.join(OUT, 'net-12-player-resolved.png') });

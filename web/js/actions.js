@@ -220,11 +220,11 @@
     },
     assign: {
       phase: 'duel',
-      run(E, G, pid, a) { return E.assign(G, pid, a.fieldId, a.minionUid || null); },
+      run(E, G, pid, a) { return E.assign(G, pid, a.fieldId, a.minionUid || null, Array.isArray(a.choices) ? a.choices : null); },
     },
     cast: {
       phase: 'duel',
-      run(E, G, pid, a) { return E.cast(G, pid, a.fieldId, a.spellUid || null, a.mode); },
+      run(E, G, pid, a) { return E.cast(G, pid, a.fieldId, a.spellUid || null, a.mode, Array.isArray(a.choices) ? a.choices : null); },
     },
   };
 

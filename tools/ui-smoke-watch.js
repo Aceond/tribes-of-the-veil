@@ -214,7 +214,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await w1.waitForFunction(() => {
       const fs = document.querySelectorAll('#pMain .d2-watch .d2-field');
       return fs.length > 0 && Array.from(fs).every(f => !f.querySelector('.badge.wait'));
-    }, { timeout: 10000 });
+    }, { timeout: 25000 });
     await sleep(300);
     const wDuelTxt = await w1.textContent('#pMain');
     ok(/胜|平局/.test(wDuelTxt) && !/暗置中/.test(wDuelTxt), '观战端揭晓后应显示胜负 / 伤害明细（不再显示暗置中）');
