@@ -93,7 +93,7 @@ function playGame(playerCount, cooldownMode, minMinions) {
         if (sp && Math.random() < 0.5) E.cast(G, pid, f.id, sp.uid);
       }
     }
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     if (G.phase === 'duel') E.nextSub(G);
   }
   ok(G.phase === 'over', `对局应在 40 大回合内结束（实际停在 ${G.phase}，回合 ${G.duel.round}）`);
@@ -156,7 +156,7 @@ console.log('· 战场重排');
   ok(G.duel.fields.length === 5, '4 人开局应有 5 个战场，实际 ' + G.duel.fields.length);
   // 干掉玩家 4
   G.players[3].hp = 0; G.players[3].alive = false;
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   ok(G.duel.results.length > 0, '结算应产生结果');
   E.nextSub(G);
   ok(G.duel.fields.length === 4, '剩 3 人应重排为 4 个战场，实际 ' + G.duel.fields.length);
@@ -195,15 +195,15 @@ console.log('· 三人 F 统一结算');
   p1.hp = 20; p2.hp = 20;
   G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid }, 2: { minion: m2.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rF = G.duel.results.find(r => r.field === 'F');
   ok(rF && rF.units[1] && rF.units[1].dead, 'F：乙应被击杀');
   ok(rF && rF.units[2] && rF.units[2].dead, 'F：混战应一直打到只剩一人——丙 5 血被甲持续打到阵亡，实际 ' + (rF && rF.units[2] && rF.units[2].hp));
   // 甲 99 血：第 1 轮吃乙 1 + 丙 1，第 2 轮吃丙 1 = 96（乙虽被击杀仍对甲、丙出手）
   ok(rF && rF.units[0] && rF.units[0].hp === 96, 'F：被击杀的乙这一轮照样出手（甲 99 → 96），实际 ' + (rF && rF.units[0] && rF.units[0].hp));
   ok(rF && rF.winner === 0, 'F：活到最后的甲应获胜，实际 ' + (rF && rF.winner));
-  ok(rF && rF.hits && rF.hits.length === 2 && rF.hits.every(h => h.dmg === 2), 'F：混战胜者应对其余两家基地各打 2，实际 ' + JSON.stringify(rF && rF.hits));
-  ok(p1.hp === 18 && p2.hp === 18, 'F：乙、丙基地应各 -2，实际 ' + p1.hp + '/' + p2.hp);
+  ok(rF && rF.hits && rF.hits.length === 2 && rF.hits.every(h => h.dmg === 1), 'F：混战胜者 2 攻均分给两家各 1，实际 ' + JSON.stringify(rF && rF.hits));
+  ok(p1.hp === 19 && p2.hp === 19, 'F：乙、丙基地应各 -1，实际 ' + p1.hp + '/' + p2.hp);
   // 战场结算顺序：按字母 A → B → C → F，F 最后
   ok(G.duel.results.map(r => r.field).join('') === 'ABCF', '3 人结算顺序应为 A/B/C/F，实际 ' + G.duel.results.map(r => r.field).join('/'));
 }
@@ -220,16 +220,16 @@ console.log('· F 杀死一方后继续结算，不重置生命值');
   ma.atk = 6; ma.hp = ma.maxHp = 20;
   mb.atk = 1; mb.hp = mb.maxHp = 1;
   mc.atk = 1; mc.hp = mc.maxHp = 1;
-  pa.hp = 20; pb.hp = 5; pc.hp = 20;   // 乙基地 5 血会被 F 胜者一击打死；丙基地应继续吃满伤害
+  pa.hp = 20; pb.hp = 5; pc.hp = 20;   // 乙基地 5 血均分吃 3 后剩 2；丙基地同吃 3
   G.duel.picks.F = { 0: { minion: ma.uid }, 1: { minion: mb.uid }, 2: { minion: mc.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rF = G.duel.results.find(r => r.field === 'F');
   ok(rF && rF.winner === 0, 'F：甲应击杀两家随从获胜');
   ok(rF && rF.units[0] && rF.units[0].hp === 18, 'F：击杀过程中甲生命值不重置（20 吃乙丙各 1 → 18），实际 ' + (rF && rF.units[0] && rF.units[0].hp));
-  ok(pb.hp === 0 && pb.alive === false, 'F：乙基地 5 血被击杀后出局，实际 hp=' + pb.hp);
-  ok(pc.hp === 14 && pc.alive === true, 'F：杀死乙后应继续结算丙基地（20 - 6 = 14），实际 ' + pc.hp);
-  ok(rF && rF.hits && rF.hits.length === 2 && rF.hits.find(h => h.pid === 1).dmg === 6 && rF.hits.find(h => h.pid === 2).dmg === 6, 'F：两家基地应各自结算（乙丙各记 6 点，乙基地 5 血归零出局），实际 ' + JSON.stringify(rF && rF.hits));
+  ok(pb.hp === 2 && pb.alive === true, 'F：乙基地 5 血均分受 3 后剩 2 未出局，实际 hp=' + pb.hp);
+  ok(pc.hp === 17 && pc.alive === true, 'F：丙基地应受均分 3 点伤害（20 - 3 = 17），实际 ' + pc.hp);
+  ok(rF && rF.hits && rF.hits.length === 2 && rF.hits.find(h => h.pid === 1).dmg === 3 && rF.hits.find(h => h.pid === 2).dmg === 3, 'F：两家基地应各自结算（乙丙各记 3 点），实际 ' + JSON.stringify(rF && rF.hits));
 }
 
 // F 持续混战：每轮同时出手无先后手，一轮分不出胜负就继续打，直到只剩一人/全灭
@@ -255,7 +255,7 @@ console.log('· F 持续混战，无先后手');
     m2.atk = 2; m2.hp = m2.maxHp = 1;
     G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid }, 2: { minion: m2.uid } };
     ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     return G.duel.results.find(r => r.field === 'F');
   };
   const r1 = run(1);
@@ -283,7 +283,7 @@ console.log('· 双重攻击只在第一次出手生效');
   pa.hp = 50; pb.hp = 50; pc.hp = 50;
   G.duel.picks.F = { 0: { minion: ma.uid }, 1: { minion: mb.uid }, 2: { minion: mc.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rF = G.duel.results.find(r => r.field === 'F');
   ok(rF && rF.winner === 0, '双重攻击混战：甲应获胜');
   // 只有第一次打乙双打（8 伤，乙剩 4），打丙仅 4 伤（剩 8）；之后每轮各 4 伤：2 轮杀乙、3 轮杀丙 → 共 3 轮
@@ -305,7 +305,7 @@ console.log('· F 混战击杀后残局不再触发双重攻击');
   pa.hp = 50; pb.hp = 50; pc.hp = 50;
   G.duel.picks.F = { 0: { minion: ma.uid }, 1: { minion: mb.uid }, 2: { minion: mc.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rF = G.duel.results.find(r => r.field === 'F');
   ok(rF && rF.winner === 0, 'F 混战击杀残局：甲应获胜');
   // 第 1 轮甲双打打死乙（8×2），此后全场关闭双打：丙(50 血)被 8 攻每轮打一次，共 7 轮结束
@@ -342,7 +342,7 @@ console.log('· F 持续混战：全灭与复活');
   a0.hp = 20; a1.hp = 20;
   G1.duel.picks.F = { 0: { minion: x0.uid }, 1: { minion: x1.uid } };
   ['A', 'B', 'C'].forEach(id => { G1.duel.picks[id] = {}; });
-  E.revealAndResolve(G1);
+  E.revealAndResolve(G1, { autoChoice: true });
   const f1 = G1.duel.results.find(r => r.field === 'F');
   ok(f1 && f1.units[0] && f1.units[0].dead && f1.units[1] && f1.units[1].dead, 'F 全灭：甲、乙应同时阵亡');
   ok(f1 && f1.winner === null, 'F 全灭：无人胜出应为平局，实际 ' + (f1 && f1.winner));
@@ -356,7 +356,7 @@ console.log('· F 持续混战：全灭与复活');
   y1.atk = 3; y1.hp = y1.maxHp = 1; y1.revive = false; y1.revived = false;
   G2.duel.picks.F = { 0: { minion: y0.uid }, 1: { minion: y1.uid } };
   ['A', 'B', 'C'].forEach(id => { G2.duel.picks[id] = {}; });
-  E.revealAndResolve(G2);
+  E.revealAndResolve(G2, { autoChoice: true });
   const f2 = G2.duel.results.find(r => r.field === 'F');
   ok(f2 && f2.units[1] && f2.units[1].dead, 'F 复活：乙应阵亡');
   ok(f2 && f2.units[0] && !f2.units[0].dead && f2.units[0].hp === 1, 'F 复活：甲应复活站起（1 血），实际 ' + JSON.stringify(f2 && f2.units[0]));
@@ -385,7 +385,7 @@ console.log('· F 里出局后下一小回合收缩（保留 F）');
   // 甲有兵、丙有兵、乙空场 —— F 结算后只剩甲存活，甲胜并对丙基地造成伤害
   G.duel.picks.F = { 0: { minion: m0.uid }, 2: { minion: m2.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   ok(!p2.alive, 'F 结算中丙基地应被打到 0 出局');
   ok(G.duel.results.map(r => r.field).join('') === 'ABCF', '本小回合仍按 A/B/C/F 结算完');
   E.nextSub(G);
@@ -400,7 +400,7 @@ console.log('· F 里出局后下一小回合收缩（保留 F）');
   const p1HpBefore = p1.hp;
   G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1.uid } };
   G.duel.picks.A = {};
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rF2 = G.duel.results.find(r => r.field === 'F');
   ok(rF2 && rF2.units[1] && rF2.units[1].dead, '2 人 F 1v1：应持续打到乙的随从阵亡（3 血被 2 攻两轮打死），实际 ' + JSON.stringify(rF2 && rF2.units[1]));
   ok(rF2 && rF2.units[0] && rF2.units[0].hp === 97, '2 人 F 1v1：甲连吃两轮各 1 点（99 → 97），实际 ' + (rF2 && rF2.units[0] && rF2.units[0].hp));
@@ -431,7 +431,7 @@ console.log('· 四人 F 里出局后下一小回合收缩');
   // 只有丙、丁有兵：统一结算，丙 2 攻打掉 1 血丁，丁同时也会还手
   G.duel.picks.F = { 2: { minion: m2.uid }, 3: { minion: m3.uid } };
   ['A', 'B', 'C', 'D'].forEach(id => { G.duel.picks[id] = {}; });
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   ok(!p3.alive, '四人 F 结算中丁基地应被打到 0 出局');
   ok(G.duel.results.map(r => r.field).join('') === 'ABCDF', '4 人结算顺序应为 A/B/C/D/F，实际 ' + G.duel.results.map(r => r.field).join('/'));
   E.nextSub(G);
@@ -484,7 +484,7 @@ console.log('· 冷却与装备');
   ok(E.cast(G, 0, fids[0], sp.uid).ok, '第一次派法术应成功');
   ok(!E.cast(G, 0, fids[1], sp.uid).ok, '同一小回合不能把同一法术派两处');
   E.assign(G, 0, fids[0], m0.uid);
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   ok(p.spells.some(s => s.uid === sp.uid), '法术用后不应被消耗，仍留在手牌');
   ok(sp.cdRound === 1, '法术应记下本大回合冷却');
   E.nextSub(G);   // 第 2 小回合，仍在同一大回合
@@ -589,7 +589,7 @@ console.log('· 法术速度');
   const fid = G.duel.fields[0].id;
   G.duel.picks[fid] = { 0: { spell: f0.uid }, 1: { spell: s1.uid } };
   const before = G.log.length;
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const lines = G.log.slice(before).filter(l => l.includes('施放'));
   ok(lines.length === 2, '两张法术都应施放，实际 ' + lines.length);
   if (lines.length === 2) {
@@ -616,7 +616,7 @@ console.log('· 法术速度');
     const fid2 = G2.duel.fields[0].id;
     G2.duel.picks[fid2] = { 0: { spell: n0.uid }, 1: { spell: g1.uid } };
     const before2 = G2.log.length;
-    E.revealAndResolve(G2);
+    E.revealAndResolve(G2, { autoChoice: true });
     const cast2 = G2.log.slice(before2).filter(l => l.includes('施放'));
     ok(cast2.some(l => l.includes(nullSp.name)), '无效化应成功施放');
     ok(!cast2.some(l => l.includes(goldSp.name)), '被无效化的慢法术不应结算');
@@ -738,12 +738,12 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     const a0 = m0.atk;
     ok(E.cast(G, 0, 'A', sr.uid).ok, '临时法术可以派遣');
     G.duel.picks.A = { 0: { minion: m0.uid, spell: sr.uid }, 1: { minion: m1.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(m0.atk === a0 + n, `临时法术应使攻击力 ${a0} → ${a0 + n}，实际 ${m0.atk}`);
     E.nextSub(G);
     ok(m0.atk === a0 + n, '同一大回合下一个小回合仍保持（跨战场）');
     G.duel.picks.B = { 0: { minion: m0.uid }, 1: { minion: m1.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(m0.atk === a0 + n, '跨到另一个战场结算时临时属性层仍生效');
     E.nextSub(G); E.nextSub(G); E.nextSub(G);
     ok(G.duel.round === 2, '应进入第 2 大回合');
@@ -760,7 +760,7 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     const f0 = mc.modes[0].fx[0];
     const a0 = m0.atk;
     G.duel.picks.A = { 0: { minion: m0.uid, spell: ms.uid, spellMode: 0 }, 1: { minion: m1.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(m0.atk === a0 + f0.n, `永久法术应永久加攻 ${f0.n}，实际 ${m0.atk}（应 ${a0 + f0.n}）`);
     ok(ms.active === true && p0.activeSpells.length === 1, '永久法术应进入生效中状态');
     ok(!E.cast(G, 0, 'B', ms.uid, 1).ok, '生效中的持续法术不应重复释放');
@@ -771,7 +771,7 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     const ns = E.makeInstance(nc); p1.spells.push(ns);
     m0.cdRound = -99; m1.cdRound = -99;
     G.duel.picks.B = { 0: { minion: m0.uid }, 1: { minion: m1.uid, spell: ns.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(ms.active === false && p0.activeSpells.length === 0, '永久法术应被无效化否决');
     ok(m0.atk === a0, `被否决后永久加成应撤销，实际 ${m0.atk}（应 ${a0}）`);
     ok(ms.cdRound !== G.duel.round, '被否决的法术应恢复可重新释放');
@@ -782,7 +782,7 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     const f1 = mc.modes[1].fx[0];
     const h0 = m0.maxHp;
     G.duel.picks.A = { 0: { minion: m0.uid, spell: ms.uid, spellMode: 1 }, 1: { minion: m1.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     if (f1.op === 'hp') ok(m0.maxHp === h0 + f1.n, `重新释放第 2 项应永久加生命 ${f1.n}`);
     else ok(m0.atk === a0 + f0.n, '重新释放按所选效果生效');
   }
@@ -829,7 +829,7 @@ console.log('· 属性层（临时跨战场 / 永久 / 装备耐久 / 槽位 / �
     const origN = statF.n;
     const stat0 = statF.op === 'atk' ? rm.atk : rm.maxHp;
     G3.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: en.uid } };
-    E.revealAndResolve(G3);
+    E.revealAndResolve(G3, { autoChoice: true });
     const stat1 = statF.op === 'atk' ? rm.atk : rm.maxHp;
     ok(stat1 === stat0 - 1, `耐久装备参战一次后加成应 -1，实际 ${stat0} → ${stat1}`);
     ok(de.fx.find(f => f.op === statF.op).n === origN - 1, '装备当前加值应扣 1');
@@ -935,7 +935,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     G.duel.picks.A = { 0: { minion: ms[0].uid }, 1: {} };
     G.duel.picks.B = { 0: { minion: ms[1].uid }, 2: {} };
     G.duel.picks.F = { 0: { minion: ms[2].uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(p0.tech === 3, '3 个科技 1 参战应累积科技 3，实际 ' + p0.tech);
     ok(p0.techTier === 1, '科技 3 应解锁第 1 档，实际 ' + p0.techTier);
     ok(ms.every((m, i) => m.atk === baseAtk[i] + 1), '科技第 1 档应使全族攻击力 +1');
@@ -980,7 +980,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     const a0 = m.atk, h0 = m.maxHp;
     G.players[1].minions = [];
     G.duel.picks.A = { 0: { minion: m.uid }, 1: {} };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(m.wins === 1 && m.atk === a0 + dcard.grow.a && m.maxHp === h0 + dcard.grow.h,
       `成长获胜后应 +${dcard.grow.a}/+${dcard.grow.h}，实际胜 ${m.wins} ${m.atk}/${m.maxHp}（原本 ${a0}/${h0}）`);
     const growCount = window.CARDS.filter(c => c.race === 'dragon' && c.grow).length;
@@ -1015,7 +1015,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     killer.atk = 5; killer.hp = killer.maxHp = 5;
     p0.minions.push(rm); p1.minions.push(killer);
     G.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: killer.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const r1 = G.duel.results.find(r => r.field === 'A');
     ok(r1.units[0] && r1.units[0].hp === 1 && !r1.units[0].dead, '首次阵亡应以 1 点生命复活，实际 ' + JSON.stringify(r1.units[0]));
     ok(rm.revived === true, '复活应标记已用一次');
@@ -1023,7 +1023,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     rm.cdRound = -99; killer.cdRound = -99;
     rm.hp = rm.maxHp = 1; killer.hp = killer.maxHp = 5;
     G.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: killer.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const r2 = G.duel.results.find(r => r.field === 'A');
     ok(r2.units[0] && r2.units[0].dead, '第二次阵亡不应再复活');
   }
@@ -1045,7 +1045,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     G.duel.picks.A = { 0: { minion: cm.uid }, 1: { minion: m1a.uid } };
     G.duel.picks.B = { 0: {}, 2: {} };
     G.duel.picks.C = { 1: { minion: m1c.uid }, 2: { minion: m2c.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const rA = G.duel.results.find(r => r.field === 'A');
     const rC = G.duel.results.find(r => r.field === 'C');
     ok(rA.units[1].atk === 3, '同战场敌方不应被控场削减，实际 ' + rA.units[1].atk);
@@ -1080,7 +1080,7 @@ console.log('· 下一回合生效（临时·挂起→下回合生效）');
     const a0 = m0.atk;
     ok(E.cast(G, 0, 'A', sp.uid).ok, '下一回合法术应可派遣');
     G.duel.picks.A = { 0: { minion: m0.uid, spell: sp.uid }, 1: { minion: m1.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(m0.atk === a0, `下一回合法术不应立刻生效，实际攻击力 ${m0.atk}（应仍 ${a0}）`);
     ok((m0.pendingMods || []).length === 1 && m0.pendingMods[0].applyRound === 2, '应挂起到第 2 大回合');
     E.nextSub(G); E.nextSub(G); E.nextSub(G);
@@ -1124,21 +1124,21 @@ console.log('· 混战胜者基地伤害逐目标显示（不把多目标合计�
   const [p0, p1, p2] = G.players;
   const m0 = p0.minions[0];
   m0.atk = 2; m0.hp = m0.maxHp = 10;
-  // 只有甲在 F 混战派了 2 攻随从，乙、丙都没派 → 甲不战而胜，各自基地 -2（不是某个基地 -4）
+  // 只有甲在 F 混战派了 2 攻随从，乙、丙都没派 → 甲不战而胜，2 点均分给两家各 -1
   G.duel.picks.F = { 0: { minion: m0.uid } };
   ['A', 'B', 'C'].forEach(id => { G.duel.picks[id] = {}; });
   const hp1 = p1.hp, hp2 = p2.hp;
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rF = G.duel.results.find(r => r.field === 'F');
   ok(rF && rF.winner === 0, 'F：仅甲派兵应判甲胜，实际 ' + JSON.stringify(rF && rF.winner));
   ok(rF && Array.isArray(rF.hits) && rF.hits.length === 2, 'F：混战胜者应记录 2 个受击基地，实际 ' + JSON.stringify(rF && rF.hits));
-  ok(rF && rF.hits.every(h => h.dmg === 2), 'F：2 攻随从对每个对手基地各造成 2 点伤害，实际 ' + JSON.stringify(rF && rF.hits));
-  ok(p1.hp === hp1 - 2 && p2.hp === hp2 - 2, `F：乙、丙基地应各 -2，实际 ${hp1}→${p1.hp}、${hp2}→${p2.hp}`);
+  ok(rF && rF.hits.every(h => h.dmg === 1), 'F：2 攻随从均分给每个对手基地各 1 点伤害，实际 ' + JSON.stringify(rF && rF.hits));
+  ok(p1.hp === hp1 - 1 && p2.hp === hp2 - 1, `F：乙、丙基地应各 -1，实际 ${hp1}→${p1.hp}、${hp2}→${p2.hp}`);
   ok(E.fieldResultText(G, rF) === '玩家1 胜', 'F：结果徽标只写「玩家1 胜」，实际「' + E.fieldResultText(G, rF) + '」');
   const lines = E.fieldDamageLines(G, rF);
   ok(lines.length === 2, 'F：应逐条列出 2 条基地伤害（不是合计 1 条），实际 ' + JSON.stringify(lines));
-  ok(lines.some(s => /玩家1「.+」对 玩家2 基地造成 2 点伤害/.test(s)), 'F：应写明谁对玩家2基地造成 2 点伤害，实际 ' + JSON.stringify(lines));
-  ok(lines.some(s => /玩家1「.+」对 玩家3 基地造成 2 点伤害/.test(s)), 'F：应写明谁对玩家3基地造成 2 点伤害，实际 ' + JSON.stringify(lines));
+  ok(lines.some(s => /玩家1「.+」对 玩家2 基地造成 1 点伤害/.test(s)), 'F：应写明谁对玩家2基地造成 1 点伤害，实际 ' + JSON.stringify(lines));
+  ok(lines.some(s => /玩家1「.+」对 玩家3 基地造成 1 点伤害/.test(s)), 'F：应写明谁对玩家3基地造成 1 点伤害，实际 ' + JSON.stringify(lines));
   ok(lines.every(s => !/-4/.test(s)), 'F：不应出现合计的 -4');
   ok(E.fieldResultText(G, { winner: 0, dmg: 3, hits: [{ pid: 1, dmg: 3 }] }) === '玩家1 胜', '单人战场结果徽标也应为「玩家1 胜」');
 }
@@ -1168,7 +1168,7 @@ console.log('· 结算明细写清「谁对谁造成多少伤害」+ 亡语灼�
   G.duel.picks.A = { 0: { minion: weak.uid }, 1: { minion: strong.uid } };
   G.duel.picks.B = {}; G.duel.picks.C = {}; G.duel.picks.F = {};
   const ha = p0.hp, hb = p1.hp, hc = p2.hp;
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rA = G.duel.results.find(r => r.field === 'A');
   ok(p0.hp === ha - 5, `A：甲基地只应承受乙 5 攻随从的一击（-${5}），实际 ${ha}→${p0.hp}`);
   ok(p1.hp === hb - 1, `A：乙基地只应承受血斧手亡语 1 点（不是额外被反击/自家亡语误伤），实际 ${hb}→${p1.hp}`);
@@ -1194,7 +1194,7 @@ console.log('· 战后生命值：结果不出现负数、参战随从复原');
   p0.minions = [a]; p1.minions = [b]; G.players[2].minions = [];
   G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } };
   G.duel.picks.B = {}; G.duel.picks.C = {}; G.duel.picks.F = {};
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const rA = G.duel.results.find(r => r.field === 'A');
   ok(rA.units[0] && rA.units[0].dead && rA.units[0].hp === 0, '阵亡随从结算结果应为 0 血（不能是负数），实际 ' + JSON.stringify(rA.units[0]));
   ok(rA.units[1] && rA.units[1].dead && rA.units[1].hp === 0, '双方互杀都应显示 0 血，实际 ' + JSON.stringify(rA.units[1]));
@@ -1279,7 +1279,7 @@ console.log('· F 战场奇遇：每隔 X 轮唯一获胜者随机奖励');
     {
       const G = mkF(); const p0 = G.players[0]; const g0 = p0.gold;
       Math.random = () => 0;
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       let rF = G.duel.results.find(r => r.field === 'F');
       ok(rF && rF.winner === 0, 'F：甲应为唯一胜者');
       ok(!rF.fReward && p0.gold === g0, '每隔 2 轮：第 1 轮不发奇遇奖励');
@@ -1291,7 +1291,7 @@ console.log('· F 战场奇遇：每隔 X 轮唯一获胜者随机奖励');
       m1b.kw = []; m1b.fx = []; m1b.atk = 1; m1b.hp = m1b.maxHp = 1; p1.minions = [m1b];
       G.duel.picks.F = { 0: { minion: m0.uid }, 1: { minion: m1b.uid } };
       G.duel.picks.A = {}; G.duel.picks.B = {}; G.duel.picks.C = {};
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       rF = G.duel.results.find(r => r.field === 'F');
       ok(G.duel.fRound === 2, 'F 战斗轮数应为 2，实际 ' + G.duel.fRound);
       ok(rF && rF.fReward && rF.fReward.pid === 0 && rF.fReward.kind === 'gold', '第 2 轮唯一胜者甲应获得奇遇金币奖励，实际 ' + JSON.stringify(rF && rF.fReward));
@@ -1303,7 +1303,7 @@ console.log('· F 战场奇遇：每隔 X 轮唯一获胜者随机奖励');
     {
       const G = mkF({ fRewardEvery: 1 }); const p0 = G.players[0]; const hp0 = p0.hp;
       Math.random = () => 0.4;
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       const rF = G.duel.results.find(r => r.field === 'F');
       ok(rF && rF.fReward && rF.fReward.kind === 'heal' && rF.fReward.pid === 0, 'fRewardEvery=1：第 1 轮唯一胜者应获得回血奖励，实际 ' + JSON.stringify(rF && rF.fReward));
       ok(p0.hp === hp0 + 3 && /基地生命 \+3/.test(rF.fReward.text), '基地回血应为 +3（无上限），实际 ' + p0.hp + ' / ' + (rF.fReward && rF.fReward.text));
@@ -1312,7 +1312,7 @@ console.log('· F 战场奇遇：每隔 X 轮唯一获胜者随机奖励');
     {
       const G = mkF({ fRewardEvery: 1 }); const p0 = G.players[0];
       Math.random = () => 0.7;
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       const rF = G.duel.results.find(r => r.field === 'F');
       const rw = rF && rF.fReward;
       ok(rw && rw.kind === 'support', '应触发种族支援奇遇，实际 ' + JSON.stringify(rw));
@@ -1332,14 +1332,14 @@ console.log('· F 战场奇遇：每隔 X 轮唯一获胜者随机奖励');
       a.atk = 3; a.hp = a.maxHp = 1; b.atk = 3; b.hp = b.maxHp = 1;
       p0.gold = 0; p1.gold = 0;
       Math.random = () => 0;
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       const rF = G.duel.results.find(r => r.field === 'F');
       ok(rF && rF.winner === null && !rF.fReward, 'F 平局无唯一获胜者时不应发奇遇奖励，实际 ' + JSON.stringify(rF && rF.fReward));
       ok(p0.gold === 0 && p1.gold === 0, '平局不发奖');
       const G2 = mkF({ fRewardEvery: 1 });
       G2.duel.picks.F = { 0: { minion: G2.players[0].minions[0].uid } };
       Math.random = () => 0.4;
-      E.revealAndResolve(G2);
+      E.revealAndResolve(G2, { autoChoice: true });
       const rF2 = G2.duel.results.find(r => r.field === 'F');
       ok(rF2 && rF2.winner === 0 && !rF2.fReward && !G2.duel.fRound, 'F 空场不战而胜不计轮也不发奖，实际 fRound=' + G2.duel.fRound);
     }

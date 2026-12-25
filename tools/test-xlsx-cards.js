@@ -95,7 +95,7 @@ function fight(A, B, opts) {
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
   G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } };
   G.duel.picks.B = {};
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const r = G.duel.results.find(x => x.field === 'A');
   return { G, r, a, b, p0: G.players[0], p1: G.players[1] };
 }
@@ -140,7 +140,7 @@ function fight(A, B, opts) {
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } };
     G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.players[1].hp === 49, '法术：榴弹炮应对敌方基地造成 1 点伤害（50→49），实际 ' + G.players[1].hp);
   }
   // 法术：神圣祝福（选择一个随从 +1/+1）→ 己方战场随从 +1/+1
@@ -151,7 +151,7 @@ function fight(A, B, opts) {
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } };
     G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const rA = G.duel.results.find(x => x.field === 'A');
     ok(a.atk === 3 && a.maxHp === 4 && rA.units[0] && rA.units[0].atk === 3 && rA.units[0].hp === 2, '法术：神圣祝福使己方步兵 2/3→3/4（战后 hp 回到 4，战报内 2），实际 ' + JSON.stringify(rA && rA.units[0]) + '/' + a.atk + '/' + a.maxHp);
   }

@@ -90,6 +90,7 @@
       host: true, phase: 'duel',
       run(E, G) {
         if (!G.duel.revealed) return { ok: false, msg: '请先结算本小回合' };
+        if (G.duel.resolving || G.duel.pendingChoice) return { ok: false, msg: '本场还有玩家抉择未完成，不能跳过结算' };
         E.nextSub(G);
         return ok();
       },
@@ -205,7 +206,13 @@
           return ok();
         }
         if (G.phase === 'duel') {
-          if (G.duel.revealed) return { ok: false, msg: '本小回合已结算，稍后自动进入下一小回合' };
+          if (G.duel.revealed) {
+            // 结算后阶段：setReady 等同「确认本场结果」
+            if (G.duel.resolving || G.duel.pendingChoice) return { ok: false, msg: '结算尚未完成，请先处理当前抉择' };
+            if (!p.alive) return { ok: false, msg: '已出局玩家无需确认' };
+            p.duelConfirm = ready;
+            return ok();
+          }
           if (!p.alive) return { ok: false, msg: '已出局玩家不能准备' };
           if (ready) {
             const blk = blockedByPending(G, pid); if (blk) return { ok: false, msg: blk };
@@ -226,6 +233,34 @@
       phase: 'duel',
       run(E, G, pid, a) { return E.cast(G, pid, a.fieldId, a.spellUid || null, a.mode, Array.isArray(a.choices) ? a.choices : null); },
     },
+    // #7 战斗结算过程中触发抉择时，由对应玩家当场提交选择（主持台可代为兜底）
+    battleChoice: {
+      phase: 'duel',
+      run(E, G, pid, a, opts) {
+        const targetPid = (opts && opts.host && a && a.pid !== undefined && a.pid !== null) ? (a.pid | 0) : pid;
+        return E.submitBattleChoice(G, targetPid, a && (a.choices || a.sel), { host: !!(opts && opts.host) });
+      },
+    },
+    // #6 战斗结算后等待全员确认再进入下一小回合
+    confirmSettle: {
+      phase: 'duel',
+      run(E, G, pid, a) {
+        if (!G.duel.revealed) return { ok: false, msg: '本小回合尚未结算' };
+        if (G.duel.resolving || G.duel.pendingChoice) return { ok: false, msg: '结算尚未完成，请先处理当前抉择' };
+        const p = G.players[pid];
+        if (!p || !p.alive) return { ok: false, msg: '已出局玩家无需确认' };
+        p.duelConfirm = !a || a.ready !== false;
+        return ok();
+      },
+    },
+    // #3 战斗/备战中整理手牌：按稀有度从高到低排序
+    sortHand: {
+      phase: null,
+      run(E, G, pid) {
+        if (!['prep', 'duel'].includes(G.phase)) return { ok: false, msg: '当前阶段不能整理卡牌' };
+        return E.sortHand(G, pid);
+      },
+    },
   };
 
   // 全员准备即自动推进（无需主持台手动点下一步）：
@@ -243,11 +278,19 @@
       return 'startDuel';
     }
     if (G.phase === 'duel' && G.duel && !G.duel.revealed) {
+      if (G.duel.resolving || G.duel.pendingChoice) return null;
       if (!alive.every(p => p.duelReady)) return null;
       const miss = E.blockingSlots ? E.blockingSlots(G) : (E.unfilledSlots ? E.unfilledSlots(G) : []);
       if (miss.length) return null;
       E.revealAndResolve(G);
       return 'resolve';
+    }
+    // #6 结算完成且抉择都处理完后：等所有存活玩家确认本场结果才进入下一小回合
+    if (G.phase === 'duel' && G.duel && G.duel.revealed) {
+      if (G.duel.resolving || G.duel.pendingChoice) return null;
+      if (!alive.every(p => p.duelConfirm)) return null;
+      E.nextSub(G);
+      return 'nextSub';
     }
     return null;
   }
@@ -262,11 +305,11 @@
       if (err) return { ok: false, msg: err };
     }
     try {
-      const r = def.run(E, G, pid, args || {});
+      const r = def.run(E, G, pid, args || {}, opts);
       const res = r && typeof r === 'object' ? r : ok();
       if (res.ok === false) return res;
       // 玩家在已准备后继续操作（抽卡 / 派遣 / 装备 / 升级等）→ 撤销其准备标记，避免“已准备”状态下悄悄改动
-      if (G && G.phase && pid != null && name !== 'setReady' && !def.host) {
+      if (G && G.phase && pid != null && name !== 'setReady' && name !== 'confirmSettle' && name !== 'sortHand' && name !== 'battleChoice' && !def.host) {
         const pp = G.players && G.players[pid];
         if (pp) {
           if (G.phase === 'prep' && pp.ready) pp.ready = false;
@@ -342,7 +385,8 @@
       });
       d.picks = picks;
       if (!d.revealed) d.results = null;
-      // history 里是已揭晓的结果，保留
+      // #7 结算中的抉择：选项文字来自已公开卡面，所有视角都能看到当前在等谁做抉择（提交权限仍严格限定本人）
+      // history 里是已揭晓的结果，保留（全部公开）
     }
 
     // 战报：私有条目只给归属玩家（与允许查看的席位）

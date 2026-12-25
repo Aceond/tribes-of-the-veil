@@ -246,6 +246,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     const rb = await host.$('#btnResolve');
     ok(rb && !(await host.$eval('#btnResolve', el => el.disabled)), '全员派满后揭晓按钮应可用');
     if (rb) await host.click('#btnResolve');
+    await require('./ui-smoke-util').drainChoices(host, 15000);
     // 逐场揭晓 1s 一战场：等主持台与玩家端全部战场亮完再截图
     await host.waitForFunction(() => {
       const fs = document.querySelectorAll('#hMain .d2-field');

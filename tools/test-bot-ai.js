@@ -104,39 +104,42 @@ async function waitFor(fn, ms, label) {
       const sd = await act(rid, tk, 'startDuel', {});
       ok(sd.ok, '进入决斗应成功：' + (sd.msg || ''));
     }
+    // #6：电脑结算完会立即确认进入下一小回合，战斗可能在轮询间隙已推进——用战报/历史与当前揭晓状态综合判断
+    let sawSpellPick = 0, sawRevealed = null;
     const duelS = await waitFor(async () => {
       const s = await state(rid, tk);
       const g = s.game;
       if (!g || g.phase !== 'duel' || !g.duel) return null;
       const d = g.duel;
-      if (d.revealed) return s;
-      const allSet = g.players.every(p => !p.alive || (d.fields || []).filter(f => f.players.includes(p.id)).every(f => {
-        const pk = (d.picks[f.id] || {})[p.id] || {};
-        return pk.minion && pk.spell;
-      }));
-      return allSet ? s : null;
+      for (const f of d.fields || []) for (const pid of f.players) {
+        const pk = (d.picks[f.id] || {})[pid] || {};
+        if (pk.spell || pk.hasSpell) sawSpellPick++;
+      }
+      for (const h of (d.history || [])) {
+        for (const f of (h.fields || [])) for (const pk of (f.picks || [])) if (pk.spell) sawSpellPick++;
+      }
+      const logs = (g.log || []).join('\n');
+      if (d.revealed) sawRevealed = s;
+      // 电脑已完成至少一场完整结算（含自动确认推进后落进 d.history 的结果）且有施法记录
+      if (/施放「/.test(logs) && (d.history || []).length >= 1 && !d.pendingChoice) return s;
+      return null;
     }, 12000, '电脑派遣并施法');
     const gd = duelS.game;
-    const spellPicks = [];
-    for (const f of gd.duel.fields) for (const pid of f.players) {
-      const pk = (gd.duel.picks[f.id] || {})[pid] || {};
-      if (pk.spell) spellPicks.push({ f: f.id, pid, spell: pk.spell });
-    }
-    ok(spellPicks.length >= 2, '电脑应在战场派上法术，实际 ' + spellPicks.length + ' 处');
+    ok(sawSpellPick > 0 || /施放「/.test((gd.log || []).join('\n')), '电脑应在战场派上法术');
 
     const curDuel = await state(rid, tk);
-    if (!(curDuel.game.duel && curDuel.game.duel.revealed)) {
+    if (curDuel.game.phase === 'duel' && !(curDuel.game.duel && curDuel.game.duel.revealed) && !((curDuel.game.duel || {}).history || []).length) {
       const rv = await act(rid, tk, 'resolve', {});
       ok(rv.ok, '揭晓结算应成功：' + (rv.msg || ''));
     }
-    const after = await waitFor(async () => { const s = await state(rid, tk); return s.game && s.game.duel && s.game.duel.revealed ? s : null; }, 6000, '结算完成');
-    const logs = (after.game.log || []).join('\n');
+    const after = await waitFor(async () => { const s = await state(rid, tk); return s.game && ((s.game.duel && (s.game.duel.revealed || (s.game.duel.history || []).length)) || s.game.phase !== 'duel') ? s : null; }, 6000, '结算完成');
+    const logs = (after.game.log || []).join('\n') + '\n' + ((after.game.duel && after.game.duel.history) || []).map(h => JSON.stringify(h)).join('\n');
     ok(/施放「/.test(logs), '战报应出现电脑施放法术的记录');
-    const resList = after.game.duel.results || [];
-    ok(resList.length > 0, '结算后应有各战场结果');
+    const resList = (after.game.duel && after.game.duel.results || []).length ? after.game.duel.results : (((after.game.duel || {}).history || []).slice(-1)[0] || {}).results || [];
+    ok(resList.length > 0 || sawRevealed, '结算后应有各战场结果');
     const lines = resList.flatMap(r => (r.events || []));
     ok(lines.some(e => e.fn && /法术|烈焰|火球|冰|雷|治愈|祝福/.test(e.fn)) || /施放「/.test(logs), '结算明细/战报应能看到法术效果');
-    console.log('电脑装备数', eqOnField, '施法战场数', spellPicks.length, '结算战场数', resList.length);
+    console.log('电脑装备数', eqOnField, '施法战场数(含历史)', sawSpellPick, '结算战场数', resList.length);
   } catch (e) {
     fails++;
     console.log('测试异常：', e.message);

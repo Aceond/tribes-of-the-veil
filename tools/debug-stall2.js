@@ -28,7 +28,7 @@ for (let k = 0; k < 20; k++) {
       const m = p.minions.find(x => E.minionUsable(G, pid, x) && !used.has(x.uid));
       if (m) E.assign(G, pid, f.id, m.uid);
     }
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     if (G.phase === 'duel') E.nextSub(G);
   }
   if (G.phase !== 'over') {

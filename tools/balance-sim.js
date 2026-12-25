@@ -53,7 +53,7 @@ function sim(n, cfg, prepDraw) {
         const sp = p.spells.find(s => !Object.values(d.picks).some(o => o[pid] && o[pid].spell === s.uid));
         if (sp && Math.random() < 0.4) E.cast(G, pid, f.id, sp.uid);
       }
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       if (G.phase === 'duel') E.nextSub(G);
     }
     if (G.phase !== 'over') none++;

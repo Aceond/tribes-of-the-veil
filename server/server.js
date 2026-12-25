@@ -380,30 +380,30 @@ function broadcast(room) {
   scheduleAgents(room);
   scheduleAutoNext(room);
 }
-// 全员揭晓结算后自动进入下一小回合（不用主持台手动点“下一步”）：
-// 等逐场揭晓动画播完（每战场 1s + 缓冲）后自动 nextSub；手动 nextSub 或对局结束会自然取消。
+// #6 结算后不再按定时器自动 nextSub：必须等所有存活玩家确认本场结果（confirmSettle）后才进入下一小回合。
+// 保留函数名以兼容调用处：只清理历史遗留的自动推进计时器。
 function scheduleAutoNext(room) {
-  if (!room || !rooms.has(room.id)) return;
-  const g = room.game;
-  const active = !!(g && g.phase === 'duel' && g.duel && g.duel.revealed);
-  if (!active) {
-    if (room._autoNextTimer) { clearTimeout(room._autoNextTimer); room._autoNextTimer = null; }
-    return;
+  if (!room) return;
+  if (room._autoNextTimer) { clearTimeout(room._autoNextTimer); room._autoNextTimer = null; }
+}
+
+// 服务端兜底：电脑席位或已离开席位的结算抉择立即自动选好，避免真人等其他电脑/挂机玩家而卡死
+function autoResolveBotChoices(room) {
+  const g = room && room.game;
+  let guard = 0;
+  while (g && g.duel && g.duel.pendingChoice && guard++ < 64) {
+    const pc = g.duel.pendingChoice;
+    const seat = room.seats && room.seats[pc.pid];
+    const isBot = !!(seat && (seat.controller === 'server' || seat.leftAt));
+    if (!isBot) break;
+    const enabled = pc.choices.filter(c => c.enabled !== false).map(c => c.index);
+    const allIdx = pc.choices.map(c => c.index);
+    const pool = enabled.concat(allIdx.filter(i => !enabled.includes(i)));
+    const sel = [];
+    if (pool.length) for (let i = 0; i < pc.count; i++) sel.push(pc.repeat ? pool[i % pool.length] : pool[i]);
+    const r = Actions.run(E, g, 'battleChoice', pc.pid, { choices: sel }, { host: true });
+    if (!r.ok) break;
   }
-  if (room._autoNextTimer) return;
-  // 延时与前端结算流程动画一致：每条事件约一个节拍，播完后留 2s 展示结果
-  const step = Math.max(10, +process.env.WOW_FLOW_MS || E.FLOW_STEP_MS || 380);
-  const extra = Math.max(10, +process.env.WOW_AUTO_NEXT_EXTRA || 2600);
-  const steps = E.duelFlowSteps ? E.duelFlowSteps(g) : ((g.duel.fields ? g.duel.fields.length : 4) * 2);
-  const delay = Math.max(120, steps * step + extra);
-  room._autoNextTimer = setTimeout(() => {
-    room._autoNextTimer = null;
-    if (!rooms.has(room.id) || !room.game || room.game.phase !== 'duel') return;
-    if (!room.game.duel || !room.game.duel.revealed) return;
-    const r = Actions.run(E, room.game, 'nextSub', null, {}, { host: true });
-    if (r && r.ok) { broadcast(room); saveRoomNow(room); }
-  }, delay);
-  if (room._autoNextTimer.unref) room._autoNextTimer.unref();
 }
 
 function closeConnForPid(room, pid, notice) {
@@ -606,6 +606,7 @@ function dispatch(room, actor, type, args) {
     if (!isHost) return { ok: false, msg: '只有主持台能执行此操作', code: 'FORBIDDEN' };
     const r = Actions.run(E, room.game, type, null, args, { host: true });
     if (!r.ok) return r;
+    autoResolveBotChoices(room);
     broadcast(room); saveRoomNow(room);
     return { ok: true };
   }
@@ -613,9 +614,13 @@ function dispatch(room, actor, type, args) {
   let pid;
   if (isHost) {
     pid = args.pid !== undefined && args.pid !== null ? (args.pid | 0) : room.host.seatPid;
+    // battleChoice 允许主持台在有人挂机卡结算时兜底代选：目标默认取当前 pendingChoice 的归属玩家
+    if ((pid === null || pid === undefined || (type === 'battleChoice' && args.pid == null)) && type === 'battleChoice' && room.game.duel && room.game.duel.pendingChoice) {
+      pid = room.game.duel.pendingChoice.pid;
+    }
     if (pid === null || pid === undefined) return { ok: false, msg: '请选择玩家', code: 'INVALID' };
-    // 房主不能看其他玩家的手牌，因此也不能替正在游戏中的其他玩家操作（无设备 / 已离开托管席位除外）
-    if (pid !== room.host.seatPid && !(room.opts && room.opts.hostSeeAll)) {
+    // 房主不能看其他玩家的手牌，因此也不能替正在游戏中的其他玩家操作（无设备 / 已离开托管席位除外）；battleChoice 仅对当前结算抉择兜底放开
+    if (pid !== room.host.seatPid && !(room.opts && room.opts.hostSeeAll) && type !== 'battleChoice') {
       const ps = room.seats[pid];
       const canProxy = ps && !ps.isServer && (ps.controller === 'host' || !!ps.leftAt);
       if (!canProxy) return { ok: false, msg: '房主不能查看/操作其他玩家的手牌，请让该玩家在自己的设备上操作（无设备或已离开的席位除外）', code: 'FORBIDDEN' };
@@ -630,6 +635,7 @@ function dispatch(room, actor, type, args) {
   }
   const r = Actions.run(E, room.game, type, pid, args, { host: isHost });
   if (!r.ok) return r;
+  autoResolveBotChoices(room);
   if (room.game.phase === 'over' && !room.game.winnerNotified) {
     room.game.winnerNotified = true;
   }
@@ -747,7 +753,19 @@ function runAgents(room) {
     } else if (pg.phase === 'duel') {
       const d = pg.duel;
       const pp = pg.players[pid];
-      if (d && !d.revealed && pp && pp.pendingCard) {
+      if (d && d.revealed && d.pendingChoice && d.pendingChoice.pid === pid && Array.isArray(d.pendingChoice.choices)) {
+        // 结算触发抉择：电脑当场随机选满足条件的项
+        const pc = d.pendingChoice;
+        const en = (pc.choices || []).filter(c => c.enabled !== false).map(c => c.index);
+        const allIdx = (pc.choices || []).map(c => c.index);
+        const pool = en.concat(allIdx.filter(i => !en.includes(i)));
+        const sel = [];
+        if (pool.length) for (let i = 0; i < (pc.count || 1); i++) sel.push(pc.repeat ? pool[i % pool.length] : pool[i]);
+        type = 'battleChoice'; args = { choices: sel };
+      } else if (d && d.revealed && !d.resolving && !d.pendingChoice && pp && pp.alive && !pp.duelConfirm) {
+        // #6 结算完成后电脑直接确认结果，等真人玩家确认即可进入下一小回合
+        type = 'confirmSettle'; args = { ready: true };
+      } else if (d && !d.revealed && pp && pp.pendingCard) {
         // 效果赠卡在随从格已满时挂起：电脑直接卖掉新卡，避免卡住自动流程
         type = 'sellPending'; args = {};
       } else if (d && !d.revealed && pp && pp.alive) {
@@ -775,6 +793,7 @@ function runAgents(room) {
     if (!type) continue;
     const res = dispatch(room, actor, type, args);
     if (!res || !res.ok) {
+      if (process.env.WOW_DEBUG_AGENT) console.log('[agent-fail]', pid, type, JSON.stringify(args), res && res.msg);
       if (seat.agent) seat.agent._stuckRev = room.rev;
     }
     return; // 一次只推进一步；后续由成功动作触发的广播继续驱动

@@ -443,6 +443,39 @@ function compileRow(line, idx, isToken, tokenIdx) {
 lines.forEach((line, idx) => compileRow(line, idx, false, 0));
 tokenLines.forEach((line, idx) => compileRow(line, idx, true, idx));
 
+// 稀释普通卡浓度（issue #4）：在自动生成的补齐普通卡里挑一部分升为稀有并小幅加强，配合抽卡稀有度权重上调。
+// 只挑 generated 补齐卡（不碰原表 505 张与覆盖表卡，避免影响平衡/词条测试基准），确定性按排序后索引挑选。
+function diluteCommons() {
+  const byRarity = c => c.rarity === 'common' && c.generated && !c.token;
+  const pickEvery = (list, mod, offset) => list.filter((_, i) => i % mod === offset);
+  const minCands = cards.filter(c => byRarity(c) && c.type === 'minion' && !c.grow && !c.synth && !c.evo);
+  const spellCands = cards.filter(c => byRarity(c) && c.type === 'spell');
+  const eqCands = cards.filter(c => byRarity(c) && c.type === 'equip');
+  const promoted = [];
+  const promote = c => {
+    c.rarity = 'rare';
+    c.promotedFromCommon = true;
+    const ar = analysisRows.find(r => r.row === c.row);
+    if (ar) ar.rarity = '稀有';
+    promoted.push(c);
+  };
+  for (const m of pickEvery(minCands, 10, 2).concat(pickEvery(minCands, 10, 7))) {
+    m.atk = (m.atk || 0) + 1; m.hp = (m.hp || 0) + 1;
+    promote(m);
+  }
+  for (const s of pickEvery(spellCands, 4, 1).concat(pickEvery(eqCands, 4, 3))) {
+    // 简单数值效果同步 +1 并更新文案对应数字（找不到原文数字则只升稀有度不改数值）
+    const f = (s.fx || []).find(x => typeof x.n === 'number' && x.n >= 1 && ['dmg', 'heal', 'atk', 'hp', 'weak', 'siege', 'gold'].includes(x.op));
+    if (f && s.text && s.text.includes(String(f.n))) {
+      const old = f.n; f.n = old + 1;
+      s.text = s.text.replace(String(old), String(f.n));
+    }
+    promote(s);
+  }
+  return promoted.length;
+}
+const promotedN = diluteCommons();
+
 fs.mkdirSync(WEB, { recursive: true });
 fs.writeFileSync(path.join(WEB, 'cards.json'), JSON.stringify(cards));
 fs.writeFileSync(path.join(WEB, 'cards.js'), 'window.CARDS=' + JSON.stringify(cards) + ';');
@@ -484,7 +517,7 @@ console.log('—— 构建统计 ——');
 console.log('收集卡总数:', collect.length, '随从', collect.filter(c => c.type === 'minion').length, '法术', collect.filter(c => c.type === 'spell').length, '装备', collect.filter(c => c.type === 'equip').length, '｜召唤物/衍生卡:', cards.length - collect.length);
 if (dups.length) console.warn('提示：同名收集卡（多版本/同批重复）共', dups.length, '个：', dups.slice(0, 12).join('、'));
 console.log('自动结算:', stat.auto, '含需裁定条款:', stat.manual);
-const byR = {}; cards.forEach(c => byR[c.rarity] = (byR[c.rarity] || 0) + 1); console.log('稀有度:', JSON.stringify(byR));
+const byR = {}; cards.forEach(c => byR[c.rarity] = (byR[c.rarity] || 0) + 1); console.log('稀有度:', JSON.stringify(byR), `（普通升稀有 ${promotedN} 张）`);
 console.log('解析报告 → docs/卡牌表分析.md');
 const kwCount = {}; cards.forEach(c => (c.kw || []).forEach(k => kwCount[k] = (kwCount[k] || 0) + 1)); console.log('关键字分布:', JSON.stringify(kwCount));
 if (errs.length) { console.error('✗ 校验失败：\n' + errs.slice(0, 20).join('\n')); process.exit(1); }

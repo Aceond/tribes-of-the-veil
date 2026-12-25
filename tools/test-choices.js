@@ -1,5 +1,6 @@
-// tools/test-choices.js —— 卡牌「抉择」由玩家选择（不再一律自动按顺序选）
-// 覆盖：随从派遣时选（单选 / 多选 / 可重复）、法术施法时选、条件不满足跳过、非法选择兜底自动、脱敏不泄露、旧行为兼容
+// tools/test-choices.js —— #7 抉择改到「战斗结算触发到效果时」由玩家当场选择
+// 覆盖：结算触发暂停、本人校验、严格选项校验（数量/越界/不可重复/条件禁用）、连续多张依次暂停、
+//       快照重放确定性（不重复叠加随机/资源副作用）、显式预选兼容、法术抉择、脱敏可见性。
 const fs = require('fs');
 const path = require('path');
 const WEB = path.join(__dirname, '..', 'web');
@@ -19,9 +20,9 @@ const byId = id => CARDS.find(c => c.id === id);
 const byName = n => CARDS.find(c => c.name === n);
 const card = id => { if (!byId(id)) throw new Error('no card ' + id); return byId(id); };
 
-function mkDuel(p0, p1) {
+function mkDuel(p0, p1, threeLanes) {
   Math.random = () => 0.5;
-  const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, twoPlayerThreeLanes: false, startHp: 40 });
+  const G = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, twoPlayerThreeLanes: !!threeLanes, startHp: 40 });
   E.setRace(G, 0, 'human'); E.setRace(G, 1, 'human');
   G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
   G.players[0].hp = 40; G.players[1].hp = 40; G.players[0].gold = 10; G.players[1].gold = 10;
@@ -30,166 +31,173 @@ function mkDuel(p0, p1) {
   E.startDuel(G);
   return G;
 }
-function runDuel(G, pickFn) {
+function basicPick(G) {
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
   G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-  if (pickFn) pickFn(G, a, b);
-  E.revealAndResolve(G);
-  return { G, a, b, r: G.duel.results.find(x => x.field === 'A'), p0: G.players[0], p1: G.players[1] };
+  return { a, b };
 }
 
-console.log('· 随从抉择：玩家选定后按所选生效（不再一律选第 1 项）');
+console.log('· 结算触发抉择才暂停：未触发前不弹、不在派遣时预选');
 {
-  // 安度因 牧师（x023）：选第 2 项「基地回复 4 血」而不是自动的 +2 攻
-  const c = card('x023');
-  const base = { atk: c.atk, hp: c.hp };
-  // 场景：双方 0 攻对打，避免基地伤害干扰
-  const G = mkDuel([c, '步兵'], ['步兵']);
+  const c = card('x023'); // 安度因 牧师：0 +2攻 / 1 基地回4 / 2 成长
+  const G = mkDuel([c], ['步兵']);
   G.players[0].minions[0].atk = 0; G.players[1].minions[0].atk = 0;
   G.players[0].hp = 30;
-  const a = G.players[0].minions[0], b = G.players[1].minions[0];
-  E.assign(G, 0, 'A', a.uid, [1]);
-  E.assign(G, 1, 'A', b.uid);
-  ok(G.duel.picks.A[0].choice && G.duel.picks.A[0].choice[0] === 1, 'assign 应把抉择选择存入 picks.A[0].choice');
-  E.revealAndResolve(G);
-  ok(G.players[0].hp === 34, '安度因 牧师：选第 2 项应回复基地 4 血（30→34），实际 ' + G.players[0].hp);
-  ok(G.log.some(l => /安度因 牧师」抉择：基地回复 4 血/.test(l)), '战报应记录玩家所选的抉择项');
-  ok(!G.log.some(l => /安度因 牧师」抉择：\+2 攻击/.test(l)), '不应再自动追加第 1 项');
+  const { a, b } = basicPick(G);
+  ok(E.assign(G, 0, 'A', a.uid).ok && E.assign(G, 1, 'A', b.uid).ok, '派遣时不带 choice 应成功且不报错');
+  ok(!G.duel.pendingChoice && G.duel.picks.A[0].choice === undefined, '派遣时不应立刻要求抉择（等结算触发）');
+  const rv = E.revealAndResolve(G);
+  ok(rv.ok && rv.done === false && G.duel.pendingChoice, 'revealAndResolve 触发到抉择卡时应暂停并给出 pendingChoice');
+  const pc = G.duel.pendingChoice;
+  ok(pc.pid === 0 && pc.kind === 'minion' && pc.cardName.includes('安度因') && pc.fieldId === 'A', 'pendingChoice 应标明归属玩家/类型/卡牌/战场');
+  ok(pc.choices.length >= 3 && pc.choices.every(x => typeof x.label === 'string' && typeof x.enabled === 'boolean'), 'pendingChoice 应带全部选项文案与可用状态');
+  ok(G.players[0].hp === 30 && G.duel.resolving === true, '暂停时本卡效果尚未执行（基地仍 30 血、仍在结算中）');
+  ok(E.nextSub(G) === undefined && G.duel.pendingChoice, '引擎 nextSub 在抉择未完成时不推进');
+  ok(A.run(E, G, 'nextSub', null, {}, { host: true }).ok === false, '主持 nextSub 也不能跳过未完成抉择');
 
-  // 同一张卡选第 1 项：+2 攻（本场）
-  const G2 = mkDuel([c], ['步兵']);
-  G2.players[0].minions[0].atk = 0; G2.players[1].minions[0].atk = 0; G2.players[0].hp = 30;
-  const a2 = G2.players[0].minions[0], b2 = G2.players[1].minions[0];
-  E.assign(G2, 0, 'A', a2.uid, [0]); E.assign(G2, 1, 'A', b2.uid);
-  E.revealAndResolve(G2);
-  ok(G2.duel.results[0].units[0].atk === 2, '安度因 牧师：选第 1 项应 +2 攻（0→2），实际 ' + G2.duel.results[0].units[0].atk);
-  ok(G2.players[0].hp === 30, '选第 1 项不应回血');
-  // 选第 3 项：成长
-  const G3 = mkDuel([c], ['步兵']);
-  G3.players[0].minions[0].atk = 0; G3.players[1].minions[0].atk = 0;
-  const a3 = G3.players[0].minions[0], b3 = G3.players[1].minions[0];
-  E.assign(G3, 0, 'A', a3.uid, [2]); E.assign(G3, 1, 'A', b3.uid);
-  E.revealAndResolve(G3);
-  ok(a3.grow && a3.grow.a === 2 && a3.grow.h === 2, '安度因 牧师：选第 3 项应叠加成长（原 +1/+1 → +2/+2），实际 ' + JSON.stringify(a3.grow));
+  // 权限与合法性
+  ok(E.submitBattleChoice(G, 1, [1]).ok === false, '对手不能替本人提交抉择');
+  ok(A.run(E, G, 'battleChoice', 1, { choices: [1] }, { host: false }).ok === false, 'Actions 层对手提交 battleChoice 被拒绝');
+  ok(E.submitBattleChoice(G, 0, [99]).ok === false, '越界索引被拒绝');
+  ok(E.submitBattleChoice(G, 0, [1, 2]).ok === false, '单选给 2 项被拒绝');
+  ok(E.submitBattleChoice(G, 0, []).ok === false, '空数组被拒绝');
+  ok(G.duel.pendingChoice && G.players[0].hp === 30, '非法提交后仍处于原抉择暂停状态，不擅自乱选');
+
+  // 本人提交第 2 项：回血 4（30→34）
+  const sub = A.run(E, G, 'battleChoice', 0, { choices: [1] }, { host: false });
+  ok(sub.ok && sub.done === true && !G.duel.pendingChoice && !G.duel.resolving, '本人提交合法选项后结算继续跑完，不残留暂停');
+  ok(G.players[0].hp === 34, '选「基地回复 4 血」后 30→34，实际 ' + G.players[0].hp);
+  ok(G.log.some(l => /安度因 牧师」抉择：基地回复 4 血/.test(l)), '战报记录结算中选择的选项');
+  ok(!G.log.some(l => /安度因 牧师」抉择：\+2 攻击/.test(l)), '未选 +2 攻时不生效');
+  ok(a.atk === 0, '未选 +2 攻时随从攻击不增加');
+  ok(E.submitBattleChoice(G, 0, [0]).ok === false, '结算完成后不能再提交抉择');
 }
 
-console.log('· 多选 / 可重复 / 条件不满足');
+console.log('· 显式预选兼容 / 多选 / 可重复');
 {
-  // 联盟领袖 安度因（x040）：选两项：第 2 项 +2 永久血、第 3 项 回 6 血
-  const c5 = card('x040');
-  const G = mkDuel([c5], ['步兵']);
+  const c = card('x023');
+  const G = mkDuel([c], ['步兵']);
   G.players[0].minions[0].atk = 0; G.players[1].minions[0].atk = 0; G.players[0].hp = 30;
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
-  E.assign(G, 0, 'A', a.uid, [1, 2]); E.assign(G, 1, 'A', b.uid);
+  E.assign(G, 0, 'A', a.uid, [0]); E.assign(G, 1, 'A', b.uid);
   E.revealAndResolve(G);
-  ok(a.atk === 0 && a.maxHp === c5.hp + 2 && G.players[0].hp === 36, '联盟领袖 安度因：选血+回血 → 攻保持 0（未 +2 攻）、血 +2、基地 30→36，实际 ' + a.atk + '/' + a.maxHp + ' 基地 ' + G.players[0].hp);
-  ok(!G.log.some(l => /联盟领袖 安度因」抉择：永久 \+2 攻击/.test(l)), '未选 +2 攻击时不应生效');
+  ok(!G.duel.pendingChoice && G.duel.results[0].units[0].atk === 2 && G.players[0].hp === 30, '显式合法预选仍直接执行，不重复暂停');
 
-  // x041：三次可重复，选 [2,2,2] → 每次回 6 血共 18
-  const c6 = card('x041');
-  const G2 = mkDuel([c6], ['步兵']);
+  const c5 = card('x040');
+  const G2 = mkDuel([c5], ['步兵']);
   G2.players[0].minions[0].atk = 0; G2.players[1].minions[0].atk = 0; G2.players[0].hp = 30;
-  const a2 = G2.players[0].minions[0], b2 = G2.players[1].minions[0];
-  E.assign(G2, 0, 'A', a2.uid, [2, 2, 2]); E.assign(G2, 1, 'A', b2.uid);
+  basicPick(G2);
   E.revealAndResolve(G2);
-  ok(G2.players[0].hp === 48, '联盟领袖（可重复三次）：选三次回血应回 18（30→48），实际 ' + G2.players[0].hp);
+  ok(G2.duel.pendingChoice && G2.duel.pendingChoice.count === 2 && G2.duel.pendingChoice.repeat === false, '多选卡暂停时 count/repeat 正确');
+  ok(E.submitBattleChoice(G2, 0, [0, 0]).ok === false, '不可重复的多选传重复索引被拒绝');
+  ok(E.submitBattleChoice(G2, 0, [1, 2]).ok === true, '不可重复多选合法提交成功');
+  const a2 = G2.players[0].minions[0];
+  ok(a2.atk === 0 && a2.maxHp === c5.hp + 2 && G2.players[0].hp === 36, '多选选血+回血生效且未加攻，实际 ' + a2.atk + '/' + a2.maxHp + ' 基地 ' + G2.players[0].hp);
 
-  // 吉安娜 x038：敌方有随从时选暴风雪（0）→ 敌方随从受 6 伤阵亡
-  const c7 = card('x038');
-  const G3 = mkDuel([c7], ['骑士']);
-  const a3 = G3.players[0].minions[0], b3 = G3.players[1].minions[0];
-  E.assign(G3, 0, 'A', a3.uid, [0]); E.assign(G3, 1, 'A', b3.uid);
+  const c6 = card('x041');
+  const G3 = mkDuel([c6], ['步兵']);
+  G3.players[0].minions[0].atk = 0; G3.players[1].minions[0].atk = 0; G3.players[0].hp = 30;
+  basicPick(G3);
   E.revealAndResolve(G3);
-  ok(G3.duel.results[0].units[1].dead, '吉安娜：选暴风雪应令敌方随从（4 血）受 6 伤阵亡');
-  // 选水元素（1）：召唤水元素
-  const G4 = mkDuel([c7], ['步兵']);
-  const a4 = G4.players[0].minions[0], b4 = G4.players[1].minions[0];
-  E.assign(G4, 0, 'A', a4.uid, [1]); E.assign(G4, 1, 'A', b4.uid);
-  E.revealAndResolve(G4);
-  ok(G4.log.some(l => /召唤「水元素」/.test(l)), '吉安娜：选水元素应召唤水元素率先攻击');
-
-  // 阿莱克斯塔萨 x285：选第 2 项把敌方基地变 15（敌方 40>15 满足 when）
-  const c8 = card('x285');
-  const G5 = mkDuel([c8], ['步兵']);
-  const a5 = G5.players[0].minions[0], b5 = G5.players[1].minions[0];
-  E.assign(G5, 0, 'A', a5.uid, [1]); E.assign(G5, 1, 'A', b5.uid);
-  E.revealAndResolve(G5);
-  ok(G5.players[1].hp <= 15, '阿莱克斯塔萨：选第 2 项后敌方基地应变为 15（再吃本次战斗伤害），实际 ' + G5.players[1].hp);
-
-  // 选择不满足条件的项：应记录未生效，不执行效果
-  const G6 = mkDuel([c8], ['步兵']);
-  G6.players[0].hp = 40; G6.players[1].hp = 10;   // selfBaseLt15 不满足、enemyBaseGt15 也不满足
-  const a6 = G6.players[0].minions[0], b6 = G6.players[1].minions[0];
-  E.assign(G6, 0, 'A', a6.uid, [0]); E.assign(G6, 1, 'A', b6.uid);
-  E.revealAndResolve(G6);
-  ok(G6.log.some(l => /条件未满足/.test(l)), '选择条件不满足的选项时应提示未生效');
-  ok(G6.players[0].hp <= 40, '条件不满足的选择不应生效');
-
-  // 非法选择（越界）→ 退回自动选择（选第 1 项），不卡流程、不报错
-  const c9 = card('x023');
-  const G7 = mkDuel([c9], ['步兵']);
-  G7.players[0].minions[0].atk = 0; G7.players[1].minions[0].atk = 0;
-  const a7 = G7.players[0].minions[0], b7 = G7.players[1].minions[0];
-  E.assign(G7, 0, 'A', a7.uid, [99]); E.assign(G7, 1, 'A', b7.uid);
-  E.revealAndResolve(G7);
-  ok(G7.duel.results[0].units[0].atk === 2, '非法选择索引应退回自动选择第 1 项（+2 攻），实际 ' + G7.duel.results[0].units[0].atk);
-  // 不可重复却重复选：退回自动
-  const c10 = card('x040');
-  const G8 = mkDuel([c10], ['步兵']);
-  G8.players[0].minions[0].atk = 0; G8.players[1].minions[0].atk = 0; G8.players[0].hp = 30;
-  const a8 = G8.players[0].minions[0], b8 = G8.players[1].minions[0];
-  E.assign(G8, 0, 'A', a8.uid, [0, 0]); E.assign(G8, 1, 'A', b8.uid);
-  E.realAndResolve ? null : E.revealAndResolve(G8);
-  ok(a8.atk === 2 && a8.maxHp === c10.hp + 2, '不可重复的多选出现重复索引应退回自动（+2/+2，基础攻 0），实际 ' + a8.atk + '/' + a8.maxHp);
+  ok(E.submitBattleChoice(G3, 0, [2, 2, 2]).ok === true, '可重复三次多选提交 [2,2,2] 成功');
+  ok(G3.players[0].hp === 48, '三次回血共 18（30→48），实际 ' + G3.players[0].hp);
 }
 
-console.log('· 法术抉择：施法时由玩家选择（燃烧一切）');
+console.log('· 条件不满足选项：标记 enabled=false，可用项足够时禁止误选');
+{
+  const c8 = card('x285'); // 阿莱克斯塔萨
+  const G = mkDuel([c8], ['步兵']);
+  G.players[0].hp = 40; G.players[1].hp = 10;
+  basicPick(G);
+  E.revealAndResolve(G);
+  const pc = G.duel.pendingChoice;
+  ok(pc, '阿莱克斯塔萨结算时暂停');
+  ok(pc.choices.some(x => x.enabled === false), '条件未满足的选项 enabled=false');
+  const enCount = pc.choices.filter(x => x.enabled !== false).length;
+  if (enCount >= pc.count) {
+    const badIdx = pc.choices.find(x => x.enabled === false).index;
+    ok(E.submitBattleChoice(G, 0, [badIdx]).ok === false && G.duel.pendingChoice, '可用项足够时选择禁用项被拒绝且继续等待');
+  }
+  const en = pc.choices.filter(x => x.enabled !== false).map(x => x.index);
+  const pool = en.length ? en : pc.choices.map(x => x.index);
+  ok(E.submitBattleChoice(G, 0, [pool[0]]).ok === true && !G.duel.pendingChoice, '改选可用（或兜底首项）选项后完成结算');
+}
+
+console.log('· 多张抉择卡依次暂停 + 快照重放确定性（随机/资源不重复结算）');
+{
+  // A 场 吉安娜 + B 场 安度因（三线模式），两张抉择依次暂停
+  const G = mkDuel([card('x038'), card('x023')], ['步兵', '步兵'], true);
+  G.duel.picks.A = { 0: { minion: G.players[0].minions[0].uid }, 1: { minion: G.players[1].minions[0].uid } };
+  G.duel.picks.B = { 0: { minion: G.players[0].minions[1].uid }, 1: { minion: G.players[1].minions[1].uid } };
+  G.duel.picks.C = {};
+  E.revealAndResolve(G);
+  ok(G.duel.pendingChoice && G.duel.pendingChoice.fieldId === 'A' && G.duel.results.length === 0, '第一张抉择（A 场）暂停时尚无已完成战场结果');
+  const firstTok = G.duel.pendingChoice.token;
+  E.submitBattleChoice(G, 0, [1]); // 水元素
+  ok(G.duel.pendingChoice && G.duel.pendingChoice.token !== firstTok && G.duel.pendingChoice.fieldId === 'B', '提交 A 场抉择后推进到 B 场下一张抉择再暂停，已完成 A 场结果保留 1 条');
+  ok(G.duel.results.length === 1 && G.duel.results[0].field === 'A', '已完成 A 场结果可在等待下一张抉择时查看');
+  E.submitBattleChoice(G, 0, [0]);
+  ok(!G.duel.pendingChoice && G.duel.resolving === false && G.duel.results.length === G.duel.fields.length, '两张抉择都提交后完成整场结算');
+  const ra = G.duel.results.find(r => r.field === 'A');
+  ok(ra && ra.units && (ra.units[0] || Object.keys(ra.units).length) && G.players[1].hp !== undefined, '结果包含参战单位与基地伤害');
+
+  // 确定性对照：autoChoice（首项）与逐个提交首项重放结果一致
+  const G1 = mkDuel([card('x038'), card('x023')], ['步兵', '步兵'], true);
+  G1.duel.picks.A = { 0: { minion: G1.players[0].minions[0].uid }, 1: { minion: G1.players[1].minions[0].uid } };
+  G1.duel.picks.B = { 0: { minion: G1.players[0].minions[1].uid }, 1: { minion: G1.players[1].minions[1].uid } };
+  G1.duel.picks.C = {};
+  E.revealAndResolve(G1, { autoChoice: true });
+  const G2 = mkDuel([card('x038'), card('x023')], ['步兵', '步兵'], true);
+  G2.duel.picks.A = { 0: { minion: G2.players[0].minions[0].uid }, 1: { minion: G2.players[1].minions[0].uid } };
+  G2.duel.picks.B = { 0: { minion: G2.players[0].minions[1].uid }, 1: { minion: G2.players[1].minions[1].uid } };
+  G2.duel.picks.C = {};
+  E.revealAndResolve(G2);
+  while (G2.duel.pendingChoice) {
+    const pc = G2.duel.pendingChoice;
+    const en = pc.choices.filter(x => x.enabled !== false).map(x => x.index);
+    const pool = en.length ? en : pc.choices.map(x => x.index);
+    E.submitBattleChoice(G2, pc.pid, Array.from({ length: pc.count }, (_, i) => pool[pc.repeat ? i % pool.length : i]), { host: true });
+  }
+  ok(JSON.stringify(G1.duel.results) === JSON.stringify(G2.duel.results), 'autoChoice 与「逐个提交首项」确定性重放结果完全一致');
+  ok(G1.players[0].gold === G2.players[0].gold && G1.players[1].hp === G2.players[1].hp, '重放不重复结算金币与基地血量');
+}
+
+console.log('· 法术抉择：结算施放到法术时暂停选择（燃烧一切）');
 {
   const c430 = card('x430');
-  // 选第 2 项：该战场持续使敌方随从每场 -1/-1
   const G = mkDuel(['步兵'], ['步兵']);
   const sp = E.makeInstance(c430); G.players[0].spells.push(sp);
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
-  ok(E.cast(G, 0, 'A', sp.uid, undefined, [1]).ok, '燃烧一切：带 choices 施法应成功');
-  ok(Array.isArray(G.duel.picks.A[0].spellChoice) && G.duel.picks.A[0].spellChoice[0] === 1, 'cast 应把法术抉择存入 picks.A[0].spellChoice');
   E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
-  E.cast(G, 0, 'A', sp.uid, undefined, [1]);
+  E.cast(G, 0, 'A', sp.uid); // 不预选
   E.revealAndResolve(G);
-  ok((G.players[0].fieldAuras || []).some(x => x.kind === 'drain' && x.fieldId === 'A'), '燃烧一切：选第 2 项应登记 A 场持续 -1/-1 光环');
-  ok(!G.players[0].perRoundGold, '选第 2 项不应获得「每大回合金币 +1」');
-  ok(G.log.some(l => /燃烧一切」抉择：每回合敌方随从 -1\/-1/.test(l)), '战报应记录所选的持续触发项');
-  // 选第 1 项：每大回合金币 +1
-  const G2 = mkDuel(['步兵'], ['步兵']);
-  const sp2 = E.makeInstance(c430); G2.players[0].spells.push(sp2);
-  const a2 = G2.players[0].minions[0], b2 = G2.players[1].minions[0];
-  E.assign(G2, 0, 'A', a2.uid); E.assign(G2, 1, 'A', b2.uid);
-  ok(E.cast(G2, 0, 'A', sp2.uid, undefined, [0]).ok, '燃烧一切：选第 1 项施法应成功');
-  E.revealAndResolve(G2);
-  ok(G2.players[0].perRoundGold === 1, '燃烧一切：选第 1 项应登记每大回合金币 +1');
-  G2.duel.sub = G2.cfg.subRounds;
-  const g0 = G2.players[0].gold;
-  E.nextSub(G2);
-  ok(G2.players[0].gold === g0 + 1, '燃烧一切：新大回合开始应 +1 金币（' + g0 + '→' + (g0 + 1) + '），实际 ' + G2.players[0].gold);
+  ok(G.duel.pendingChoice && G.duel.pendingChoice.kind === 'spell', '法术未预选时，结算施放触发处暂停并标记 kind=spell');
+  ok(E.submitBattleChoice(G, 0, [1]).ok && !G.duel.pendingChoice, '提交法术抉择第 2 项后结算完成');
+  ok((G.players[0].fieldAuras || []).some(x => x.kind === 'drain' && x.fieldId === 'A'), '法术抉择第 2 项（持续 -1/-1 光环）生效');
+  ok(!G.players[0].perRoundGold, '未选每回合金币项则不获得');
 }
 
-console.log('· 脱敏与兼容');
+console.log('· 脱敏与自动兜底');
 {
-  // 他人视角看不到 picks 里的抉择选择
   const c = card('x040');
   const G = mkDuel([c], ['步兵']);
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
   E.assign(G, 0, 'A', a.uid, [1, 2]); E.assign(G, 1, 'A', b.uid);
   const v1 = A.mask(G, 1);
-  ok(v1.duel.picks.A[0].choice === undefined && v1.duel.picks.A[0].hidden === true, '对手视角的派遣应隐藏，不泄露抉择选择');
-  const v0 = A.mask(G, 0);
-  ok(JSON.stringify(v0.duel.picks.A[0].choice) === '[1,2]', '自己的视角应保留已选抉择');
-  // 未带 choices 调用（旧接口）仍能走自动抉择，不报错
+  ok(v1.duel.picks.A[0].choice === undefined && v1.duel.picks.A[0].hidden === true, '未揭晓时对手看不到预选 choices');
+  // 另开一局不预选 → 结算暂停时 pendingChoice 对双方可见
+  const Gm = mkDuel([c], ['步兵']);
+  E.assign(Gm, 0, 'A', Gm.players[0].minions[0].uid); E.assign(Gm, 1, 'A', Gm.players[1].minions[0].uid);
+  E.revealAndResolve(Gm);
+  const vm = A.mask(Gm, 1);
+  ok(vm.duel.pendingChoice && vm.duel.pendingChoice.pid === 0, '暂停时双方都能看到当前在等谁抉择（公开卡面选项）');
+  E.autoResolveDuelChoices(Gm);
+  ok(!Gm.duel.pendingChoice && E.autoResolveDuelChoices(G).ok && !G.duel.pendingChoice, 'autoResolveDuelChoices 兜底清空全部待决');
   const G2 = mkDuel([card('x023')], ['步兵']);
   G2.players[0].minions[0].atk = 0; G2.players[1].minions[0].atk = 0;
-  const a2 = G2.players[0].minions[0], b2 = G2.players[1].minions[0];
-  E.assign(G2, 0, 'A', a2.uid); E.assign(G2, 1, 'A', b2.uid);
-  E.revealAndResolve(G2);
-  ok(G2.duel.results[0].units[0].atk === 2, '未传 choices 的旧调用仍按自动抉择（第 1 项 +2 攻）生效');
+  basicPick(G2);
+  E.revealAndResolve(G2, { autoChoice: true });
+  ok(G2.duel.results[0].units[0].atk === 2 && !G2.duel.pendingChoice, 'autoChoice:true 模式按第 1 项直接结算不暂停');
 }
 
 console.log(fails ? `✗ ${fails} 项失败` : '✓ 全部通过');

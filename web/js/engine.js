@@ -4,7 +4,8 @@
 window.Engine = (function () {
   'use strict';
 
-  const RARITY_W = { common: 60, rare: 25, epic: 10, legend: 4, mythic: 1 };
+  // 抽卡稀有度权重（#4 稀释普通卡浓度）：普通 45% / 稀有 32% / 史诗 15% / 传说 6% / 神话 2%（稀有及以上由 40% 提升至 55%）
+  const RARITY_W = { common: 45, rare: 32, epic: 15, legend: 6, mythic: 2 };
   const SELL = { common: 1, rare: 2, epic: 3, legend: 5, mythic: 8 };
   // 每名随从一生只能升一次「一级」。所有稀有度统一 4 金；传说 / 神话额外强化技能。
   const UPGRADE_COST = { common: 4, rare: 4, epic: 4, legend: 4, mythic: 4 };
@@ -54,7 +55,17 @@ window.Engine = (function () {
   const uid = () => 'u' + (uidSeq++);
 
   // ───────── 工具 ─────────
-  function R() { return Math.random(); }
+  // 随机带：战斗结算遇到未决抉择暂停重放时，重放过程用随机带保证前半段结果完全一致
+  let rngTape = null, rngPos = 0, rngRecord = false;
+  let battleSession = null;   // 当前正在跑的一轮决斗结算会话（同步单线程，跑完即清）
+  const duelSessions = new WeakMap(); // g.duel -> { snap, uidSeq, modSeq, tape, decisions, auto }
+  function R() {
+    if (!rngTape) return Math.random();
+    if (!rngRecord && rngPos < rngTape.length) return rngTape[rngPos++];
+    const v = Math.random();
+    rngTape[rngPos++] = v;   // 超出已录段时补录，保证下一次重放依然确定
+    return v;
+  }
   function pick(arr) { return arr[Math.floor(R() * arr.length)]; }
   function shuffle(arr) {
     const a = arr.slice();
@@ -85,7 +96,7 @@ window.Engine = (function () {
       uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race,
       atk: card.atk, hp: card.hp, maxHp: card.hp, level: 0, wins: 0,
       kw: (card.kw || []).slice(), fx: (card.fx || []).map(f => ({ ...f })),
-      grow: card.grow || null, evo: card.evo || null, text: card.text || '',
+      grow: card.grow || null, evo: card.evo || null, text: card.text || '', baseText: card.text || '',
       equips: [], cdRound: -99,
       mods: [],   // 属性增减层：{ id, tag: perm|round|equip, atk, hp, source }
       synth: card.synth ? { ...card.synth } : null,
@@ -593,6 +604,7 @@ window.Engine = (function () {
         case 'lvl': {
           const ms = p.minions.filter(m => m.level < 1);
           if (ms.length) { const m = pick(ms); upgradeMinion(m); if (isSkillRarity(m)) upgradeSkill(m); out.push(`「${m.name}」已升级`); }
+          // 升级只提升原技能数值或身材（不新增技能）
           break;
         }
         case 'free':
@@ -647,9 +659,21 @@ window.Engine = (function () {
   }
   // 效果赠卡（战后抽卡 / 法术抽卡等）：随从格已满时不超上限——空位挂到 pendingCard 等玩家处理；
   // 若已有待处理新卡，则按稀有度折成金币
+  // 随从栏腾出空位后自动落位已挂起的新卡（例如同场吞噬/弃置减少随从后），避免空位挂着待处理卡
+  function settlePendingCards(g) {
+    for (const p of (g.players || [])) {
+      if (p.pendingCard && minionSlotCount(p.minions) < MINION_CAP) {
+        const inst = p.pendingCard;
+        p.pendingCard = null;
+        insertInstance(p, inst, 'minion');
+        log(g, `${p.name} 随从栏腾出空位，挂起的「${inst.name}」自动进入手牌`, p.id);
+      }
+    }
+  }
   function grantCard(g, p, card, verb) {
     if (!card) return null;
     verb = verb || '获得';
+    settlePendingCards(g);
     const inst = makeInstance(card);
     if (card.type === 'minion') {
       const mergeSynth = card.synth && p.minions.some(x => x.synth && x.synth.type === card.synth.type);
@@ -846,8 +870,7 @@ window.Engine = (function () {
   function upgradeCost(m) { return m.level >= 1 ? null : (UPGRADE_COST[m.rarity] || 4); }
   function isSkillRarity(m) { return m.rarity === 'legend' || m.rarity === 'mythic'; }
 
-  // 只升一级。所有稀有度都是 +2/+2；传说 / 神话多付 2 金换技能强化。
-  // 如果给它们减半属性，每金收益只有普通的 1/3，高稀有度随从反而没人愿意升。
+  // 只升一级。所有稀有度都是 +2/+2；传说 / 神话额外基于原有技能数值做提升（不新增/替换技能）。
   function upgradeMinion(m) {
     if (m.level >= 1) return false;
     m.level = 1;
@@ -856,22 +879,36 @@ window.Engine = (function () {
     return true;
   }
 
-  // 传说 / 神话的技能强化：战吼、亡语、激怒、光环、成长三类都抬一档。
-  // 没有任何数值技能的，补一条「战吼：对敌方随从造成 1 点伤害」，保证「升了就变强」。
+  // 传说 / 神话技能强化（#2）：绝不新增 fx / 关键词，不改变触发时机与效果类型（op），
+  // 只在原有卡牌效果基础上提升数值参数；卡面文案保留原文并附「（强化：…）」说明新数值。
   function upgradeSkill(m) {
-    const bumpable = ['atk', 'hp', 'heal', 'gold', 'draw', 'free', 'siege', 'dmg', 'weak', 'enrage'];
+    const nBumpable = ['atk', 'hp', 'heal', 'gold', 'draw', 'free', 'siege', 'dmg', 'weak', 'enrage', 'stealGold'];
+    const notes = [];
     let touched = false;
-    for (const fx of m.fx) {
-      if (!bumpable.includes(fx.op)) continue;
-      fx.n += 1;
-      touched = true;
+    for (const fx of (m.fx || [])) {
+      if (nBumpable.includes(fx.op) && typeof fx.n === 'number' && fx.n > 0) {
+        const d = Math.max(1, Math.round(fx.n * 0.25));
+        fx.n += d;
+        touched = true;
+        const label = (OP_TEXT[fx.op] && OP_TEXT[fx.op](fx.n)) || `原有效果数值提升至 ${fx.n}`;
+        notes.push(`${fx.trigger === 'deathrattle' ? '亡语：' : fx.trigger === 'battlecry' ? '战吼：' : ''}${label}`);
+      } else if (fx.op === 'nextBuff') {
+        // nextBuff 的 n 是「后续几张卡」次数，不改次数；提升的是 a / h 增幅
+        const da = fx.a > 0 ? Math.max(1, Math.round(fx.a * 0.2)) : 0;
+        const dh = fx.h > 0 ? Math.max(1, Math.round(fx.h * 0.2)) : 0;
+        if (da || dh) { fx.a = (fx.a || 0) + da; fx.h = (fx.h || 0) + dh; touched = true; notes.push(`下一张卡牌 +${fx.a}/+${fx.h}`); }
+      }
     }
-    if (!touched && m.grow) { m.grow.a += 1; m.grow.h += 1; touched = true; }
-    if (!touched) {
-      m.fx.push({ trigger: 'battlecry', op: 'dmg', n: 1 });
-      if (!m.kw.includes('battlecry')) m.kw.push('battlecry');
+    if (m.grow && (m.grow.a || m.grow.h)) {
+      m.grow.a += 1; m.grow.h += 1; touched = true;
+      notes.push(`成长每胜 +${m.grow.a}/+${m.grow.h}`);
     }
-    m.text = skillText(m);
+    if (notes.length) {
+      const base = m.baseText || (cardDefOf(m.cardId).text || m.text || '').replace(/（强化：.*）$/, '');
+      m.baseText = base;
+      m.text = base + `（强化：${notes.join('；')}）`;
+    }
+    return touched;
   }
 
   // 按当前 fx / kw / grow / evo 重新生成卡面文案。
@@ -923,9 +960,22 @@ window.Engine = (function () {
     if (p.gold < cost) return { ok: false, msg: '金币不足' };
     p.gold -= cost;
     upgradeMinion(m);
-    if (isSkillRarity(m)) upgradeSkill(m);
-    log(g, `${p.name} 将「${m.name}」升级${isSkillRarity(m) ? '，技能同步强化' : ''}（${cost} 金）`, pid);
-    return { ok: true, skill: isSkillRarity(m), cost };
+    const skillUp = isSkillRarity(m) ? upgradeSkill(m) : false;
+    log(g, `${p.name} 将「${m.name}」升级${skillUp ? '（基于原技能数值强化，技能类型不变）' : ''}（${cost} 金）`, pid);
+    return { ok: true, skill: skillUp, cost };
+  }
+
+  // 整理手牌（#3）：随从 / 法术 / 装备各自按稀有度从高到低排序（同稀有度保持原有先后顺序，稳定排序）
+  function sortHand(g, pid) {
+    const p = g.players[pid];
+    if (!p) return { ok: false, msg: '玩家不存在' };
+    const rank = r => (RAR_RANK[r] !== undefined ? RAR_RANK[r] : 0);
+    for (const arr of [p.minions, p.spells, p.equips]) {
+      if (!Array.isArray(arr)) continue;
+      arr.sort((a, b) => rank(b.rarity) - rank(a.rarity));
+    }
+    log(g, `${p.name} 整理了手牌（按稀有度从高到低）`, pid);
+    return { ok: true };
   }
 
   function sell(g, pid, uidStr) {
@@ -1215,8 +1265,8 @@ window.Engine = (function () {
   }
   function startDuel(g) {
     applyDeckStartEffects(g);
-    // 进入决斗：清空备战准备标记，并初始化决斗准备标记
-    g.players.forEach(p => { p.ready = false; p.duelReady = false; });
+    // 进入决斗：清空备战准备标记，并初始化决斗准备与结算确认标记
+    g.players.forEach(p => { p.ready = false; p.duelReady = false; p.duelConfirm = false; });
     g.phase = 'duel';
     g.duel = { round: 1, sub: 1, fields: buildFields(g, false), picks: {}, revealed: false, results: null, history: [] };
     g.duel.picks = {};
@@ -1581,11 +1631,12 @@ window.Engine = (function () {
   function checkDeath(g, m, owner, ctx) {
     if (m.hp > 0) return false;
     // 复活：首次阵亡时以 1 点生命站起来（每名随从整局一次，不触发亡语）
-    // 净化黑暗：处于召唤封锁的玩家无法复活
+    // 净化黑暗：处于召唤封锁的玩家无法复活；装备复活（_equipRevive）只在装备有效且本场内生效
     const reviveBlocked = !!(ctx && ctx.noSummon && ctx.noSummon.has(owner.id));
-    const canRevive = !reviveBlocked && ((m.revive && !m.revived) || (m._reviveP > 0 && !m.revived && R() < m._reviveP));
-    if (reviveBlocked && !m.revived && (m.revive || m._reviveP > 0)) log(g, `${owner.name} 处于召唤封锁，「${m.name}」无法复活`);
-    if (canRevive && !m._silenced) {
+    const hasRevive = !!m.revive || (!m._disarmed && !!m._equipRevive);
+    const canRevive = !reviveBlocked && hasRevive && !m.revived;
+    if (reviveBlocked && !m.revived && (hasRevive || m._reviveP > 0)) log(g, `${owner.name} 处于召唤封锁，「${m.name}」无法复活`);
+    if ((canRevive || (!reviveBlocked && m._reviveP > 0 && !m.revived && R() < m._reviveP)) && !m._silenced) {
       m.revived = true; m.hp = 1;
       // 不死勇士：以对敌方基地造成自身攻击力伤害为代价复活
       if (m.reviveBaseDmg) {
@@ -1605,6 +1656,25 @@ window.Engine = (function () {
     }
     log(g, `「${m.name}」阵亡`);
     return true;
+  }
+
+  // 统一死亡结算（#8）：被法术 / 战吼 / 延时伤害 / 亡语波及的随从也必须走 checkDeath（复活 + 亡语），
+  // 不能只在对打 strike 后判定。ctx._deadDone 记录本场已结算亡语的随从 uid，避免重复触发；复活站起后移出可再次触发。
+  function settleDeaths(g, ctx, doneSet) {
+    const done = doneSet || (ctx._deadDone = ctx._deadDone || new Set());
+    const pool = ctx.fieldPlayers.map(pid => ctx.units[pid]).filter(Boolean);
+    let again = true, guard = 0;
+    while (again && guard++ < 60) {
+      again = false;
+      for (const m of pool) {
+        if (!m || m.hp > 0) continue;
+        const key = m.uid || (m.name + ':' + m._owner);
+        if (done.has(key)) continue;
+        done.add(key);
+        if (checkDeath(g, m, g.players[m._owner], ctx)) again = true;
+        else done.delete(key); // 复活站起来了：之后若再次阵亡仍要正常结算亡语
+      }
+    }
   }
 
   function prepareUnit(g, m, owner, enemyPlayers, field) {
@@ -1743,7 +1813,7 @@ window.Engine = (function () {
       flags.immuneHits += ec.immuneHits || 0; if (ec.immuneLethal) flags.immuneLethal = true; if (ec.immuneLethalP) flags.immuneLethalP = Math.max(flags.immuneLethalP, ec.immuneLethalP);
       flags.reflect = Math.max(flags.reflect, ec.reflect || 0); flags.reflectN = Math.max(flags.reflectN, ec.reflectN || 0);
       if (ec.pierce) flags.pierce = true;
-      if (ec.revive) m.revive = true;
+      if (ec.revive) flags.equipRevive = true;   // 装备给的复活按本场标记，不永久改写随从自身词条（#8）
       if (ec.reviveP) flags.reviveP = Math.max(flags.reviveP, ec.reviveP);
       flags.critP = Math.max(flags.critP, ec.critP || 0);
       flags.healOnHurt += ec.healOnHurt || 0;
@@ -1760,6 +1830,7 @@ window.Engine = (function () {
     m._firstStrike = !!flags.firstStrike; m._double = !!flags.doubleAttack;
     m._immuneHits = flags.immuneHits || 0; m._immuneLethal = !!flags.immuneLethal; m._immuneLethalP = flags.immuneLethalP || 0;
     m._reflect = flags.reflect || 0; m._reflectN = flags.reflectN || 0; m._pierce = !!flags.pierce;
+    m._equipRevive = m._silenced || m._disarmed ? false : !!flags.equipRevive;
     if (flags.reviveP) m._reviveP = Math.max(m._reviveP || 0, flags.reviveP);
     m._critP = flags.critP || 0; m._healOnHit = !!flags.healOnHit; m._healOnHurt = flags.healOnHurt || 0;
     m._firstHitReduce = flags.firstHitReduce || 0; m._firstAttackBase = !!flags.firstAttackBase;
@@ -1793,25 +1864,25 @@ window.Engine = (function () {
     if (kind === 'minion') return (pk.minion === uid && Array.isArray(pk.choice)) ? pk.choice : null;
     return (pk.spell === uid && Array.isArray(pk.spellChoice)) ? pk.spellChoice : null;
   }
-  function runChoices(g, m, owner, ctx, picked) {
+  function validChoiceIndices(list, count, repeat, arr) {
+    if (!Array.isArray(arr) || arr.length !== count) return null;
+    const sel = [];
+    for (const raw of arr) {
+      const i = Number(raw);
+      if (!Number.isInteger(i) || i < 0 || i >= list.length) return null;
+      sel.push(i);
+    }
+    if (!repeat && new Set(sel).size !== sel.length) return null;
+    return sel;
+  }
+  function runChoices(g, m, owner, ctx, picked, kindHint) {
     const list = (m.choices || []).slice();
     if (!list.length) return;
-    const valid = list.filter(c => choiceWhenMet(g, m, owner, ctx, c.when));
     const count = Math.max(1, m.choiceCount || 1);
-    // 优先使用玩家明确选择的选项；非法（长度不符 / 索引越界 / 不可重复却重复）时退回自动选择，保证流程不卡
-    const sel = [];
-    if (Array.isArray(picked) && picked.length === count) {
-      let okSel = true;
-      for (const raw of picked) {
-        const i = Number(raw);
-        if (!Number.isInteger(i) || i < 0 || i >= list.length) { okSel = false; break; }
-        sel.push(i);
-      }
-      if (okSel && !m.choiceRepeat && new Set(sel).size !== sel.length) okSel = false;
-      if (!okSel) sel.length = 0;
-    }
-    if (sel.length) {
-      for (const i of sel) {
+    // 1) 显式传入且合法的预选（API / 测试 / 旧调用）：直接使用，不打断结算
+    const pre = validChoiceIndices(list, count, !!m.choiceRepeat, picked);
+    if (pre) {
+      for (const i of pre) {
         const c = list[i];
         if (!choiceWhenMet(g, m, owner, ctx, c.when)) { log(g, `「${m.name}」抉择：${c.label || '效果'}（条件未满足，未生效）`); continue; }
         log(g, `「${m.name}」抉择：${c.label || '效果'}`);
@@ -1819,10 +1890,39 @@ window.Engine = (function () {
       }
       return;
     }
-    // 未选择 / 旧数据：沿用自动按顺序取（带 when 的跳过不满足项）
-    const pool = valid.length ? valid : list;
+    // 2) 战斗结算中的抉择（#7）：默认在结算触发到该卡时暂停，等玩家当场选，不再悄悄自动选第 1 项
+    if (battleSession && !battleSession.auto) {
+      const fieldId = ctx.field ? ctx.field.id : '';
+      const token = `${fieldId}:${owner.id}:${m.cardId || m.uid || m.name}:${battleSession.tokenOrd++}`;
+      const decided = battleSession.decisions[token];
+      const dsel = decided && validChoiceIndices(list, count, !!m.choiceRepeat, decided);
+      if (dsel) {
+        for (const i of dsel) {
+          const c = list[i];
+          if (!choiceWhenMet(g, m, owner, ctx, c.when)) { log(g, `「${m.name}」抉择：${c.label || '效果'}（条件未满足，未生效）`); continue; }
+          log(g, `「${m.name}」抉择：${c.label || '效果'}`);
+          for (const f0 of c.fx || []) applyUnitFx(g, m, owner, Object.assign({ trigger: 'choice', cond: null }, f0), ctx);
+        }
+        return;
+      }
+      // 抛出暂停信号，由 revealAndResolve 捕获并保存快照现场（整个战场状态在下次重放前回滚）
+      const enabledArr = list.map(c => !!choiceWhenMet(g, m, owner, ctx, c.when));
+      throw {
+        __battleChoicePause: true,
+        req: {
+          token, pid: owner.id, kind: kindHint || 'minion',
+          cardId: m.cardId || null, cardName: m.name || '卡牌',
+          fieldId: fieldId || null,
+          count, repeat: !!m.choiceRepeat,
+          choices: list.map((c, i) => ({ index: i, label: (c && c.label) || ('选项 ' + (i + 1)), enabled: enabledArr[i] })),
+        },
+      };
+    }
+    // 3) 非交互 / 自动模式兜底：沿用按顺序自动选择（跳过不满足条件项）
+    const pool = list.filter(c => choiceWhenMet(g, m, owner, ctx, c.when));
+    const use = pool.length ? pool : list;
     for (let i = 0; i < count; i++) {
-      const c = m.choiceRepeat ? pool[i % pool.length] : pool[i];
+      const c = m.choiceRepeat ? use[i % use.length] : use[i];
       if (!c) break;
       log(g, `「${m.name}」抉择：${c.label || '效果'}`);
       for (const f0 of c.fx || []) applyUnitFx(g, m, owner, Object.assign({ trigger: 'choice', cond: null }, f0), ctx);
@@ -1855,7 +1955,7 @@ window.Engine = (function () {
         applyUnitFx(g, m, owner, f, ctx, true);
       }
     }
-    if (m.choices && m.choices.length) runChoices(g, m, owner, ctx, pickChoice(g, ctx, owner, 'minion', m.uid));
+    if (m.choices && m.choices.length) runChoices(g, m, owner, ctx, pickChoice(g, ctx, owner, 'minion', m.uid), 'minion');
   }
 
   function summonToken(g, owner, tokenName, ctx, tokenDef) {
@@ -2656,16 +2756,21 @@ window.Engine = (function () {
         return;
       }
       case 'swapUnits': {
-        const cur = ctx.field ? ctx.field.id : null;
         const tid = opps.find(t => ctx.units[t] && ctx.units[t].hp > 0);
         if (tid == null) return;
-        const em = ctx.units[tid], ep = g.players[tid];
-        const im = owner.minions.find(x => x.uid === m.uid); if (!im) return;
-        const i2 = ep.minions.find(x => x.uid === em.uid);
-        owner.minions.splice(owner.minions.indexOf(im), 1); im.cdRound = -99;
-        if (i2 >= 0) ep.minions.splice(i2, 1); em.cdRound = -99;
-        ep.minions.push(im); owner.minions.push(em);
-        log(g, `${owner.name}「${m.name}」与 ${ep.name}「${em.name}」交换控制权`);
+        // 按 uid 找到两只随从当前实际所在的随从栏（避免同场多次交换后 ctx.units 指向旧归属导致重复入栏）
+        let im = null, imHolder = null, em = null, emHolder = null;
+        for (const p of g.players) {
+          for (const x of p.minions || []) {
+            if (x.uid === m.uid && !im) { im = x; imHolder = p; }
+            if (ctx.units[tid] && x.uid === ctx.units[tid].uid && !em) { em = x; emHolder = p; }
+          }
+        }
+        if (!im || !em || im === em || imHolder === emHolder) return;
+        imHolder.minions.splice(imHolder.minions.indexOf(im), 1); im.cdRound = -99;
+        emHolder.minions.splice(emHolder.minions.indexOf(em), 1); em.cdRound = -99;
+        emHolder.minions.push(im); imHolder.minions.push(em);
+        log(g, `${imHolder.name}「${im.name}」与 ${emHolder.name}「${em.name}」交换控制权`);
         return;
       }
       case 'reviveLastAlly': {
@@ -2956,7 +3061,7 @@ window.Engine = (function () {
         ? Object.assign({}, unit, { name: sp.name, cardId: sp.cardId, uid: sp.uid, choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat })
         : { name: sp.name, cardId: sp.cardId, uid: sp.uid, atk: 0, _atkNow: 0, choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat };
       ctx._spellMode = true;
-      runChoices(g, chooser, owner, ctx, pickChoice(g, ctx, owner, 'spell', sp.uid));
+      runChoices(g, chooser, owner, ctx, pickChoice(g, ctx, owner, 'spell', sp.uid), 'spell');
       ctx._spellMode = false;
     }
     if (fxList.some(f => f.grow)) sp.uses = (sp.uses || 0) + 1;
@@ -3099,6 +3204,7 @@ window.Engine = (function () {
           if (!hit) log(g, `「${rec.name}」延时触发：战场 ${f.id} 没有敌方随从受到伤害`);
         }
         g._delayedFieldDmg = keep;
+        settleDeaths(g, ctx);   // 延时伤害击杀也要触发复活/亡语
       }
       // 法术：同战场按速度从低到高依次结算。同速双方一起结算，
       // 所以「无效化」这类先手牌必须速度更低，才真的抢在对手前面。
@@ -3132,6 +3238,8 @@ window.Engine = (function () {
           runSpell(g, c.sp, p, ctx, c.mode);
           ctx._spellMode = false;
           c.sp.cdRound = d.round;   // 不消耗：本大回合锁定，下个大回合刷新
+          // 每个法术结算后立即处理死亡：带复活/亡语的随从被法术击倒时当场复活/触发亡语（#8）
+          settleDeaths(g, ctx);
         }
         i = j;
       }
@@ -3139,6 +3247,7 @@ window.Engine = (function () {
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
         if (g.players[pid].alive && m && m.hp > 0) runBattlecry(g, m, g.players[pid], ctx);
+        settleDeaths(g, ctx);   // 战吼击杀（及亡语连锁）立即结算，被复活者仍可继续战吼/战斗
       }
       // 战斗
       const alive = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0);
@@ -3147,7 +3256,7 @@ window.Engine = (function () {
           // 混战（中央 F）：每轮统一结算、没有先后手 —— 所有存活随从同时出手，各对其余所有随从造成一次攻击伤害，
           // 再统一判定死亡（被击杀的随从这一轮照样出手）。只要场上还有 2 名及以上玩家存活就继续下一轮，
           // 一直打到全员阵亡、或只剩一名玩家单独存活为止。
-          const done = new Set();   // 已做过阵亡结算的玩家（避免重复触发亡语）
+          const done = new Set();   // 兼容保留：已阵亡的玩家集合（实际以生命与 _deadDone 判定）
           let cur = alive.slice();
           let rounds = 0;
           while (cur.length >= 2 && rounds < 200) {
@@ -3180,21 +3289,13 @@ window.Engine = (function () {
               }
             }
             // 统一判死亡：循环到没有新的阵亡为止（亡语伤害可能继续击倒本轮已出手过的随从；复活只触发一次）
-            let again = true;
-            while (again) {
-              again = false;
-              for (const pid of snap) {
-                if (done.has(pid)) continue;
-                const m = ctx.units[pid];
-                if (!m || m.hp > 0) continue;
-                if (checkDeath(g, m, g.players[pid], ctx)) { done.add(pid); again = true; }
-              }
-            }
+            const deadBefore = ctx._deadDone ? ctx._deadDone.size : 0;
+            settleDeaths(g, ctx);
             const hpChanged = snap.some((pid, i) => ctx.units[pid].hp !== hpBefore[i]);
-            const died = snap.some(pid => done.has(pid));
+            const died = (ctx._deadDone ? ctx._deadDone.size : 0) > deadBefore;
             // 本轮没有任何生命变化（全员 0 攻）→ 再打也不会有结果，按平局收场
             if (!hpChanged && !died) break;
-            cur = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0 && !done.has(pid));
+            cur = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0);
           }
           if (rounds > 1) log(g, `战场 ${f.id}：混战共进行 ${rounds} 轮，打到${cur.length ? '只剩 ' + g.players[cur[0]].name + ' 存活' : '全员阵亡'}`);
         } else {
@@ -3211,8 +3312,7 @@ window.Engine = (function () {
             strike(g, A, B);
             strike(g, B, A);
           }
-          checkDeath(g, A, g.players[p1], ctx);
-          checkDeath(g, B, g.players[p2], ctx);
+          settleDeaths(g, ctx);
         }
       }
       // 胜者：只有「击杀对方」才算赢；双方都存活视为平局（低攻击力下很常见）
@@ -3251,11 +3351,28 @@ window.Engine = (function () {
           if (healN > 0) { healBase(wp, healN); res.hits.push({ pid: winner, heal: healN }); }
           log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜，放弃攻击基地${healN ? `，己方基地回复 ${healN}` : ''}</b>`);
         } else {
-          targets.forEach(tid => {
+          // #5 F 战场胜者伤害均分给其余败者（多人落败时）：向下取整均分，余数优先加给循环顺序中排在前面的对手。
+          // 循环顺序以胜者之后在 f.players 中的下家为第一个目标（如 A→B→C→A、B 胜、7 攻 → 打 C 4、打 A 3）。
+          // 单人落败时均分即全额，非 F 的普通 1v1 战场不受影响。
+          const ring = Array.isArray(f.players) && f.players.length ? f.players : ctx.fieldPlayers.slice();
+          let orderedTargets = targets.slice();
+          if (targets.length > 1) {
+            const wi = ring.indexOf(winner);
+            orderedTargets = [];
+            for (let k = 1; k <= ring.length; k++) {
+              const cand = ring[(wi + k) % ring.length];
+              if (cand !== winner && targets.includes(cand) && !orderedTargets.includes(cand)) orderedTargets.push(cand);
+            }
+            for (const t of targets) if (!orderedTargets.includes(t)) orderedTargets.push(t);
+          }
+          const nT = orderedTargets.length;
+          const shareBase = nT ? Math.floor(dmg / nT) : dmg;
+          const rem = nT ? (dmg % nT) : 0;
+          orderedTargets.forEach((tid, tIdx) => {
             const tp = g.players[tid];
             const tu = ctx.units[tid];
             const note = [];
-            let d = dmg;
+            let d = shareBase + (tIdx < rem ? 1 : 0);
             // 诺兹多姆：此战场己方基地不会受到伤害
             if (tu && tu._baseImmune) { log(g, `${tp.name} 的「${tu.name}」保护基地，免受 ${dmg} 点伤害`); res.hits.push({ pid: tid, dmg: 0 }); return; }
             // 泥石傀儡：战败时本次基地伤害 -N
@@ -3277,7 +3394,8 @@ window.Engine = (function () {
               log(g, `${tp.name} 的冰原撞击反弹 ${dealt} 点伤害`);
             }
           });
-          log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜，攻击 ${targets.map(tid => g.players[tid].name + ' 基地（-' + ((res.hits.find(h => h.pid === tid) || {}).dmg || 0) + '）').join('、')}</b>`);
+          const hitName = pid => `${g.players[pid].name} 基地（-${(res.hits.find(h => h.pid === pid) || {}).dmg || 0}）`;
+          log(g, `<b>战场 ${f.id}：${wp.name} 的「${wm.name}」获胜${nT > 1 ? `，伤害 ${dmg} 均分` : ''}，攻击 ${orderedTargets.map(hitName).join('、')}</b>`);
         }
         // 感染：被感染的敌方随从获胜后，感染源基地回复 1 生命
         if (wm._infected != null && g.players[wm._infected] && g.players[wm._infected].alive) { healBase(g.players[wm._infected], 1); log(g, `${g.players[wm._infected].name} 的感染效果触发：基地 +1 生命`); }
@@ -3367,7 +3485,7 @@ window.Engine = (function () {
         m.hp = m.maxHp;
         // 装备耐久：带 decay 的装备每参战一次损耗
         applyEquipDurability(g, pid, m);
-        delete m._atkNow; delete m._enrageNow; delete m._owner;
+        delete m._atkNow; delete m._enrageNow; delete m._owner; delete m._equipRevive;
         delete m._stealOnWin; delete m._winBonusBase; delete m._rage; delete m._firstDodgeP; delete m._infected;
         m._unconfused = m._unconfused || false;
       }
@@ -3442,9 +3560,11 @@ window.Engine = (function () {
     }
   }
 
-  function revealAndResolve(g) {
+  // ───────── 抉择暂停与快照重放结算（#7） ─────────
+  // 触发到没有预选的「抉择」效果时抛内部暂停信号 → 回滚到本小回合结算前快照，记录 pendingChoice 等玩家选择；
+  // 玩家提交后把选择写进 session.decisions，从快照确定性重放（随机带保证重放到暂停点之前的骰子完全一致）。
+  function cleanStalePicks(g) {
     const d = g.duel;
-    // 清理失效派遣：随从 / 法术若已不在手牌（例如被弃置、被吞噬、被偷走），对应的派遣作废，避免结算读到不存在的卡
     for (const f of d.fields) {
       for (const pid of f.players) {
         const pk = (d.picks[f.id] || {})[pid];
@@ -3455,15 +3575,154 @@ window.Engine = (function () {
         if (pk.spell && !p.spells.some(sp => sp.uid === pk.spell)) { delete pk.spell; delete pk.spellMode; delete pk.spellChoice; }
       }
     }
-    d.revealed = true;
-    d.results = [];
-    applyDuelTech(g, d);
-    d._control = computeControl(g, d);
-    const order = d.fields.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    for (const f of order) d.results.push(resolveField(g, f, d));
-    delete d._control;
-    d.history.push({ round: d.round, sub: d.sub, results: d.results });
-    checkWinner(g);
+  }
+  function buildHistoryEntry(g, d) {
+    const players = {};
+    for (const p of g.players) players[p.id] = { name: p.name, hp: p.hp, alive: p.alive };
+    const fields = d.fields.map(f => {
+      const res = (d.results || []).find(r => r.field === f.id) || null;
+      const picks = f.players.map(pid => {
+        const pk = (d.picks[f.id] || {})[pid] || {};
+        const m = pk.minion ? g.players[pid].minions.find(x => x.uid === pk.minion) : null;
+        const sp = pk.spell ? g.players[pid].spells.find(x => x.uid === pk.spell) : null;
+        return { pid, name: g.players[pid].name, minion: m ? m.name : null, spell: sp ? sp.name : null };
+      });
+      return { field: f.id, picks, winner: res ? res.winner : null, dmg: res ? res.dmg : 0, hits: res && res.hits ? res.hits : [], fReward: res ? (res.fReward || null) : null, units: res ? res.units : {} };
+    });
+    return { round: d.round, sub: d.sub, players, fields, results: d.results };
+  }
+  // 原地深度恢复：把 src 的数据写回 dst 现有对象/数组里（保持 g、d、g.duel、玩家与随从实例引用不变）
+  function deepRestore(dst, src) {
+    if (Array.isArray(src)) {
+      if (!Array.isArray(dst)) return JSON.parse(JSON.stringify(src));
+      if (dst.length > src.length) dst.length = src.length;
+      for (let i = 0; i < src.length; i++) {
+        const s = src[i];
+        if (s && typeof s === 'object') dst[i] = deepRestore(dst[i], s);
+        else dst[i] = s;
+      }
+      return dst;
+    }
+    if (src && typeof src === 'object') {
+      if (!dst || typeof dst !== 'object' || Array.isArray(dst)) dst = {};
+      for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k];
+      for (const k of Object.keys(src)) {
+        const s = src[k];
+        if (s && typeof s === 'object') dst[k] = deepRestore(dst[k], s);
+        else dst[k] = s;
+      }
+      return dst;
+    }
+    return src;
+  }
+  function runResolutionPass(g, session) {
+    // 回滚到结算前快照（原位深度恢复，外部持有的 d / 玩家 / 随从引用全部保持有效）
+    deepRestore(g, session.snap);
+    const d = g.duel;
+    d.revealed = true; d.resolving = true; d.results = []; delete d.pendingChoice; delete d.pausedField;
+    duelSessions.set(d, session);
+    uidSeq = session.uidSeq; modSeq = session.modSeq;
+
+    rngTape = session.tape; rngPos = 0; rngRecord = (session.tape.length === 0);
+    session.tokenOrd = 0;
+    battleSession = session;
+    const results = [];
+    let completed = false, pauseReq = null;
+    try {
+      applyDuelTech(g, d);
+      d._control = computeControl(g, d);
+      const order = d.fields.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      for (const f of order) {
+        session.currentFieldId = f.id;
+        results.push(resolveField(g, f, d));
+        settlePendingCards(g);
+      }
+      completed = true;
+    } catch (e) {
+      if (e && e.__battleChoicePause) pauseReq = e.req;
+      else { throw e; }
+    } finally {
+      rngTape = null; rngRecord = false; battleSession = null;
+      delete d._control;
+    }
+    d.results = results;
+    if (completed) {
+      d.resolving = false;
+      delete d.pendingChoice; delete d.pausedField;
+      duelSessions.delete(d);
+      d.history.push(buildHistoryEntry(g, d));
+      checkWinner(g);
+      return { ok: true, done: true };
+    }
+    d.pendingChoice = pauseReq;
+    d.pausedField = session.currentFieldId || (pauseReq && pauseReq.fieldId) || null;
+    return { ok: true, done: false, pendingChoice: pauseReq };
+  }
+  function revealAndResolve(g, opts) {
+    const d = g && g.duel;
+    if (!d) return { ok: false, msg: '当前不在决斗阶段' };
+    // 是否允许重复揭晓由上层（Actions.resolve / setReady）把关；引擎层每次未在处理中调用都视为新的一轮结算
+    // 已在进行中：继续跑当前快照会话（供恢复 / 重入）
+    let session = duelSessions.get(d);
+    if (!d.resolving || !session) {
+      cleanStalePicks(g);
+      session = {
+        snap: JSON.parse(JSON.stringify(g)),
+        uidSeq, modSeq,
+        tape: [], decisions: {},
+        auto: !!(opts && opts.autoChoice),
+        tokenOrd: 0, currentFieldId: null,
+      };
+      duelSessions.set(d, session);
+      // 新一次结算：所有人确认标记清零
+      g.players.forEach(p => { p.duelConfirm = false; });
+    }
+    return runResolutionPass(g, session);
+  }
+  // 玩家在战斗结算触发抉择时提交所选索引数组（严格校验，不合法则拒绝并保持等待，不乱选）
+  function submitBattleChoice(g, pid, choices, opts) {
+    const d = g && g.duel;
+    if (!d || !d.revealed || !d.pendingChoice) return { ok: false, msg: '当前没有等待选择的结算抉择' };
+    const pc = d.pendingChoice;
+    const isHostOverride = !!(opts && opts.host);
+    if (!isHostOverride && pc.pid !== pid) return { ok: false, msg: `该抉择需要由 ${g.players[pc.pid] ? g.players[pc.pid].name : '对应玩家'} 本人选择` };
+    const ownerPid = pc.pid;
+    const sel = validChoiceIndices(pc.choices, pc.count, pc.repeat, choices);
+    if (!sel) return { ok: false, msg: `请选择 ${pc.count} 项有效选项${pc.repeat ? '（可重复）' : '（不可重复）'}` };
+    const enabledCount = pc.choices.filter(c => c.enabled !== false).length;
+    if (enabledCount >= pc.count) {
+      for (const i of sel) {
+        if (!pc.choices[i] || pc.choices[i].enabled === false) return { ok: false, msg: '所选选项当前条件未满足，请换一项' };
+      }
+    }
+    let session = duelSessions.get(d);
+    if (!session) {
+      // 极端恢复（如进程重启丢了内存快照）：无法重放前半段，记录所选效果日志并把剩余未结算战场自动跑完
+      session = { snap: JSON.parse(JSON.stringify(g)), uidSeq, modSeq, tape: [], decisions: {}, auto: true, tokenOrd: 0 };
+    }
+    session.decisions[pc.token] = sel;
+    // 重放前先把 pendingChoice 清掉，防止旧引用残留
+    d.pendingChoice = null;
+    return runResolutionPass(g, session);
+  }
+  // 自动完成当前未决的所有抉择（服务端玩家 / 电脑兜底 / 模拟测试用）：每次挑第一个满足条件的选项
+  function autoResolveDuelChoices(g, maxSteps) {
+    let n = 0;
+    while (g && g.duel && g.duel.pendingChoice && n++ < (maxSteps || 64)) {
+      const pc = g.duel.pendingChoice;
+      const enabled = pc.choices.filter(c => c.enabled !== false).map(c => c.index);
+      const allIdx = pc.choices.map(c => c.index);
+      const pool = enabled.concat(allIdx.filter(i => !enabled.includes(i)));
+      const sel = [];
+      if (pool.length) for (let i = 0; i < pc.count; i++) sel.push(pc.repeat ? pool[i % pool.length] : pool[i]);
+      const r = submitBattleChoice(g, pc.pid, sel, { host: true });
+      if (!r.ok) break;
+    }
+    return { ok: !g.duel || !g.duel.pendingChoice };
+  }
+  function duelAllConfirmed(g) {
+    const alive = (g.players || []).filter(p => p.alive);
+    return alive.length > 0 && alive.every(p => p.duelConfirm) && !(g.duel && (g.duel.resolving || g.duel.pendingChoice));
   }
 
   function applyWin(g, m, owner) {
@@ -3481,7 +3740,7 @@ window.Engine = (function () {
         m.atk = Math.max(0, target.atk + up.a + mods.atk);
         m.maxHp = Math.max(1, target.hp + up.h + mods.hp); m.hp = m.maxHp;
         m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(f => ({ ...f }));
-        m.grow = target.grow || null; m.evo = target.evo || null; m.text = target.text || '';
+        m.grow = target.grow || null; m.evo = target.evo || null; m.text = target.text || ''; m.baseText = target.text || '';
         m.synth = target.synth ? { ...target.synth } : null;
         m.tech = target.tech || 0; m.ctrl = target.ctrl || 0; m.revive = !!target.revive;
         m.equips = keepEquips; m.level = keepLevel; m.wins = 0;
@@ -3504,9 +3763,12 @@ window.Engine = (function () {
   function nextSub(g) {
     const d = g.duel;
     if (g.phase !== 'duel') return;
-    d.revealed = false; d.results = null;
-    // 新小回合：全员重新准备
-    g.players.forEach(p => { p.duelReady = false; });
+    if (d.resolving || d.pendingChoice) return;   // 抉择未完成不允许跳过结算
+    duelSessions.delete(d);
+    d.revealed = false; d.results = null; d.resolving = false;
+    delete d.pendingChoice; delete d.pausedField;
+    // 新小回合：全员重新准备与重新确认结算
+    g.players.forEach(p => { p.duelReady = false; p.duelConfirm = false; });
     syncFields(g);
     for (const f of d.fields) d.picks[f.id] = {};
     if (d.sub >= g.cfg.subRounds) { d.round++; startRound(g); }
@@ -3561,12 +3823,12 @@ window.Engine = (function () {
   }
 
   return {
-    RARITY_CN, TYPE_CN, KW_CN, FACTION_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS,
+    RARITY_CN, TYPE_CN, KW_CN, FACTION_CN, SELL, UPGRADE_COST, MINION_CAP, TECH_TIERS, RARITY_W,
     fieldResultText, fieldDamageLines, fieldRewardText, fxText, FLOW_STEP_MS, flowPlanFor, duelFlowSteps, duelFlowMs,
     newGame, setRace, startAdventure, currentEvent, choose, allChosen, revealEvent, nextEvent,
-    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, sellPending, discardPending, equip, unequip, discardMinion, replaceDraw,
+    startPrep, draw, drawCost, upgrade, upgradeCost, isSkillRarity, sell, sellPending, discardPending, equip, unequip, discardMinion, replaceDraw, sortHand,
     minionSlotCount, removalFreesSlot, synthGroups, combine,
-    startDuel, assign, cast, allAssigned, unfilledSlots, blockingSlots, canFreeRecruit, revealAndResolve, nextSub, fieldsOf, minionUsable,
+    startDuel, assign, cast, allAssigned, unfilledSlots, blockingSlots, canFreeRecruit, revealAndResolve, submitBattleChoice, autoResolveDuelChoices, duelAllConfirmed, nextSub, fieldsOf, minionUsable,
     buildFields, byId, cardsOf, pick, shuffle, makeInstance, removeCard,
     equipSlotsOf, refreshEquipRoundMods, expireRoundMods, addStatMod, removeStatMod,
     applyOverrides, applyEffects, checkWinner, log, syncUidSeq,

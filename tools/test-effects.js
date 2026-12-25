@@ -39,7 +39,7 @@ function duel(opt) {
   E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
   if (opt.before) opt.before(G, p0, p1, a, b);
   const L = G.log.length;
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const res = G.duel.results ? G.duel.results.find(r => r.field === 'A') : null;
   return { G, p0, p1, a, b, res, u0: res && res.units[0], u1: res && res.units[1], logs: G.log.slice(L), text: G.log.slice(L).join('\n') };
 }
@@ -301,7 +301,7 @@ console.log('· 结算修复回归');
     for (let i = 0; i < E.MINION_CAP - 1; i++) p0.minions.push(E.makeInstance(byId('x003')));
     p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
     E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(E.minionSlotCount(p0.minions) === E.MINION_CAP && !!p0.pendingCard, '满格时效果赠卡应挂到待处理而不是超上限，实际格 ' + E.minionSlotCount(p0.minions) + ' / pending=' + (p0.pendingCard && p0.pendingCard.name));
   }
   // 无兵可派（全部冷却）不阻塞结算
@@ -345,7 +345,7 @@ console.log('· 结算修复回归');
       p0.minions = [a, ally]; p1.minions = [foe]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
       E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', foe.uid);
       E.assign(G, 0, 'B', ally.uid); E.assign(G, 1, 'B', foe.uid);
-      E.revealAndResolve(G);
+      E.revealAndResolve(G, { autoChoice: true });
       return { a, ally, text: G.log.join('\n') };
     };
     let r = cross('x135', 'x003');
@@ -370,7 +370,7 @@ console.log('· 结算修复回归');
     const b = E.makeInstance(byId('x003')); b.atk = 0; b.hp = b.maxHp = 1;
     p0.minions = [a]; p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
     E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const got = p0.minions[p0.minions.length - 1];
     ok(p0.minions.length === 2 && ['common', 'rare', 'epic'].includes(got.rarity), '阿克蒙德的前哨：应抽到史诗及以下随从，实际 ' + (got && got.name + '/' + got.rarity));
   }
@@ -385,7 +385,7 @@ console.log('· 结算修复回归');
     const b = E.makeInstance(byId('x003')); b.atk = 0; b.hp = b.maxHp = 1;
     p0.minions = [a]; p1.minions = [b]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
     E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const gained = p0.minions.slice(1);
     ok(gained.length === 3 && gained.every(m => m.rarity === 'common' && (m.tags || []).includes('元素材料')), '元素领主：应获得 3 张低阶元素材料，实际 ' + p0.minions.map(m => m.name + '/' + m.rarity).join(','));
   }
@@ -402,7 +402,7 @@ console.log('· 结算修复回归');
     foe.atk = 0; foe.hp = foe.maxHp = 20;
     p0.minions = [human, ghost]; p1.minions = [foe]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
     E.assign(G, 0, 'A', ghost.uid); E.assign(G, 1, 'A', foe.uid);
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const u = G.duel.results.find(r => r.field === 'A').units[0];
     ok(u.atk === byId('x159').atk + 2, '暴躁鬼：上一张卡牌是人族时应 +2 攻，实际 ' + u.atk);
   }
@@ -416,7 +416,7 @@ console.log('· 结算修复回归');
     const a = E.makeInstance(byId('x239')), weak = E.makeInstance(byId('x003')); weak.atk = 5; weak.hp = weak.maxHp = 20;
     p0.minions = [a]; p1.minions = [weak]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
     E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', weak.uid);
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok((a.mods || []).some(m => m.atk === 1) && (a.mods || []).some(m => m.hp === 1), '纳卡里：敌方 5 攻被减 2 后 ≤4，应永久 +1/+1');
     const G2 = E.newGame({ playerCount: 2, allowEmpty: true, fReward: false, startHp: 40 });
     E.setRace(G2, 0, 'demon'); E.setRace(G2, 1, 'elf'); G2.phase = 'prep'; G2.prep = { active: 0, eventDraws: {} };
@@ -424,7 +424,7 @@ console.log('· 结算修复回归');
     const a2 = E.makeInstance(byId('x239')), strong = E.makeInstance(byId('x003')); strong.atk = 12; strong.hp = strong.maxHp = 20;
     G2.players[0].minions = [a2]; G2.players[1].minions = [strong];
     E.assign(G2, 0, 'A', a2.uid); E.assign(G2, 1, 'A', strong.uid);
-    E.revealAndResolve(G2);
+    E.revealAndResolve(G2, { autoChoice: true });
     ok(!(a2.mods || []).some(m => m.atk === 1 && m.hp === 1), '纳卡里：敌方攻击力仍 >4 时不应 +1/+1');
   }
   {
@@ -438,7 +438,7 @@ console.log('· 结算修复回归');
     p0.minions = [a, E.makeInstance(byId('x292')), E.makeInstance(byId('x293')), E.makeInstance(byId('x294'))];
     p1.minions = [foe]; p0.spells = []; p1.spells = []; p0.equips = []; p1.equips = [];
     E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', foe.uid);
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok((a.mods || []).some(m => m.atk === 2) && (a.mods || []).some(m => m.hp === 2), '元素暴君：手牌 3 张元素材料时应永久 +2/+2');
   }
   // 失效派遣清理：随从已不在手牌时结算不应报错
@@ -453,7 +453,7 @@ console.log('· 结算修复回归');
     E.assign(G, 0, 'A', a.uid); E.assign(G, 1, 'A', b.uid);
     p0.minions = [];   // 模拟随从被弃置
     let threw = null;
-    try { E.revealAndResolve(G); } catch (e) { threw = e; }
+    try { E.revealAndResolve(G, { autoChoice: true }); } catch (e) { threw = e; }
     ok(!threw, '失效派遣应被清理且结算不报错：' + (threw && threw.message));
   }
 }

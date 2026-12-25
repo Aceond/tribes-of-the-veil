@@ -54,7 +54,7 @@ function mk(card, useSpell, opts = {}) {
   const origMi0 = p0.minions.length, origMi1 = p1.minions.length;
   const logFrom = G.log.length;
   if (opts.randSeq) { let ri = 0; Math.random = () => opts.randSeq[Math.min(ri++, opts.randSeq.length - 1)]; }
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   const logs = G.log.slice(logFrom);
   const P0 = G.players[0], P1 = G.players[1];
   const snap = {
@@ -196,7 +196,7 @@ console.log('· 关键法术效果回归');
     ok(!!mm0 && !!mm1, '火焰风暴：下个小回合应有可派出的新随从');
     E.assign(r.G, 0, 'A', mm0.uid); E.assign(r.G, 1, 'A', mm1.uid);
     const L = r.G.log.length;
-    E.revealAndResolve(r.G);
+    E.revealAndResolve(r.G, { autoChoice: true });
     const t2 = r.G.log.slice(L).join('\n');
     ok(/火焰风暴」延时触发：对 玩家2「.*」造成 2 点伤害/.test(t2), '火焰风暴：下个小回合该战场应再次触发 2 点伤害');
   }
@@ -223,7 +223,7 @@ console.log('· 关键法术效果回归');
       r.G.duel.round = round; r.G.duel.revealed = false;
       for (const f of r.G.duel.fields) r.G.duel.picks[f.id] = {};
       E.assign(r.G, 0, 'A', r.m0.uid); E.assign(r.G, 1, 'A', r.m1.uid);
-      E.revealAndResolve(r.G);
+      E.revealAndResolve(r.G, { autoChoice: true });
     };
     fightRound(2);
     ok(r.P0.hp === 14, '骸骨护卫：第 2 大回合仍减伤 1（22→14），实际 ' + r.P0.hp);
@@ -263,7 +263,7 @@ console.log('· 触发修复回归');
     const a2 = r.P0.minions.find(m => E.minionUsable(r.G, 0, m));
     ok(E.assign(r.G, 0, 'A', a2.uid).ok && E.cast(r.G, 0, 'A', sp2.uid).ok, '魔法环绕：下个小回合应能施放榴弹炮');
     const L = r.G.log.length; const hp1 = r.P1.hp;
-    E.revealAndResolve(r.G);
+    E.revealAndResolve(r.G, { autoChoice: true });
     const t2 = r.G.log.slice(L).join('\n');
     ok(/法术·榴弹炮[\s\S]*造成 3 点伤害|法术·榴弹炮']*.*造成 3 点伤害/.test(t2) || r.P1.hp <= hp1 - 3, '魔法环绕：下个小回合 A 场法术伤害 +2（榴弹炮 1→3 伤）');
   }
@@ -275,7 +275,7 @@ console.log('· 触发修复回归');
     const a2 = r.P0.minions.find(m => E.minionUsable(r.G, 0, m));
     E.assign(r.G, 0, 'A', a2.uid); E.assign(r.G, 1, 'A', r.P1.minions.find(m => E.minionUsable(r.G, 1, m)).uid);
     const L = r.G.log.length;
-    E.revealAndResolve(r.G);
+    E.revealAndResolve(r.G, { autoChoice: true });
     const t2 = r.G.log.slice(L).join('\n');
     ok(/「巨龙祝福」持续生效/.test(t2) && /\+1\/\+2/.test(t2), '巨龙祝福：下个小回合该战区友方随从仍 +1/+2');
   }

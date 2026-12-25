@@ -110,6 +110,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
     window.__logTop2 = lg.scrollTop;
   });
   await page.click('#btnResolve');
+  const pDrain = require('./ui-smoke-util').drainChoices(page, 10000);
   let replaced = 0, jumped = 0, samples = 0;
   for (let i = 0; i < 12; i++) {
     await page.waitForTimeout(400);
@@ -122,6 +123,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
     if (!s.same) replaced++;
     if (s.expect > 2 && s.logTop === 0) jumped++;
   }
+  await pDrain;
   ok(replaced === 0, `结算动画期间战场块节点被重建 ${replaced}/${samples} 次`);
   ok(jumped === 0, `结算动画期间战报滚动被重置 ${jumped}/${samples} 次`);
   await page.screenshot({ path: path.join(OUT, 'stable-resolved.png') });

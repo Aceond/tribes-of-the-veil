@@ -579,7 +579,7 @@ console.log('· 完整对局流程（跑团 → 备战 → 决斗）与动作守
   ok(E.allAssigned(G), '所有战场派满后应可结算');
   // 揭晓前抽卡/升级允许，揭晓后必须拒绝
   ok(A.run(E, G, 'draw', 0, { pool: 'equip' }).ok, '决斗揭晓前应能抽装备');
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   ok(d.revealed === true, '结算后应标记已揭晓');
   ok(d.results.length === 4 && d.results.map(r => r.field).join('') === 'ABCF', '结算结果应按 A/B/C/F 顺序产出');
   assertPlayerInvariants(G, '首次结算后');
@@ -610,7 +610,7 @@ console.log('· 完整对局流程（跑团 → 备战 → 决斗）与动作守
       const m = p.minions.find(x => E.minionUsable(G, pid, x) && !used.has(x.uid));
       if (m) E.assign(G, pid, f.id, m.uid);
     }
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     assertPlayerInvariants(G, '回合结算');
     if (G.phase === 'duel') E.nextSub(G);
   }
@@ -762,7 +762,7 @@ console.log('· 随机模糊对局（60 局）');
             if (sp) E.cast(G, pid, f.id, sp.uid, sp.modes && sp.modes.length > 1 ? Math.floor(Math.random() * sp.modes.length) : undefined);
           }
         }
-        E.revealAndResolve(G);
+        E.revealAndResolve(G, { autoChoice: true });
         assertPlayerInvariants(G, `fuzz#${k} 结算`);
         if (d.results) ok(d.results.length === d.fields.length, `fuzz#${k}：结算结果数量应等于战场数`);
         if (G.phase === 'duel') E.nextSub(G);

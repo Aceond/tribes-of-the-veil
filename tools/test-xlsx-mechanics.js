@@ -33,7 +33,7 @@ function fight(A, B, opts, extra) {
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
   G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
   if (extra) extra(G, a, b);
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   return { G, a, b, r: G.duel.results.find(x => x.field === 'A'), p0: G.players[0], p1: G.players[1] };
 }
 function duelSpell(spellName, p0minion, p1minion, setup) {
@@ -43,7 +43,7 @@ function duelSpell(spellName, p0minion, p1minion, setup) {
   if (setup) setup(G, sp);
   const a = G.players[0].minions[0], b = G.players[1].minions[0];
   G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   return { G, a, b, r: G.duel.results.find(x => x.field === 'A'), p0: G.players[0], p1: G.players[1], sp };
 }
 function equipFight(equipName, m0, m1, setup) {
@@ -54,7 +54,7 @@ function equipFight(equipName, m0, m1, setup) {
   if (setup) setup(G, eq, a);
   const b = G.players[1].minions[0];
   G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-  E.revealAndResolve(G);
+  E.revealAndResolve(G, { autoChoice: true });
   return { G, a, b, r: G.duel.results.find(x => x.field === 'A'), p0: G.players[0], p1: G.players[1], er };
 }
 const withRandom = (v, fn) => { const o = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = o; } };
@@ -122,7 +122,7 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
     const a = G.players[0].minions[0];
     // 让敌方不上场：通过允许空放配置 + 只派吉安娜
     G.duel.picks.A = { 0: { minion: a.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.log.some(l => /水元素/.test(l)), '吉安娜：空场时自动选水元素召唤');
   }
   // 联盟领袖 安度因：选两项（永久 +2 攻、永久 +2 血）
@@ -138,7 +138,7 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
     const inst = E.makeInstance(card); G.players[0].minions[0] = inst;
     const b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: inst.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(inst.atk === card.atk + 2 && inst.maxHp === card.hp + 2 && G.log.some(l => /抉择：永久 \+2 攻击/.test(l)) && G.log.some(l => /抉择：永久 \+2 生命/.test(l)), '联盟领袖 安度因（三次可重复）：轮流选攻/血/回血，应 ' + card.atk + '/' + card.hp + ' → ' + (card.atk + 2) + '/' + (card.hp + 2) + '，实际 ' + inst.atk + '/' + inst.maxHp);
   }
   // 阿莱克斯塔萨：己方 50 血（不 <15），敌方 50（>15）→ 选第 2 项把敌方基地变 15
@@ -209,7 +209,7 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
     const G = mkDuel(['暗影猎手', '步兵'], ['步兵', '步兵']);
     const a = G.players[0].minions[0], al = G.players[0].minions[1], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(al.atk === 4 && al.maxHp === 4, '暗影猎手：所有战场友军 +2 攻 +1 血（步兵 2/3 → 4/4），实际 ' + al.atk + '/' + al.maxHp);
   }
   // 狂暴：剑圣类暴击不在此重复；蓄力恶魔：第一回合不攻击，第二回合压敌
@@ -217,7 +217,7 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
     const G = mkDuel(['蓄力恶魔'], ['步兵']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const r1 = G.duel.results.find(x => x.field === 'A');
     ok(r1.units[0] && r1.units[0].atk === 0, '蓄力恶魔：第一回合攻击力为 0（不会攻击），实际 ' + (r1.units[0] && r1.units[0].atk));
     const cCharge = byName('蓄力恶魔');
@@ -238,7 +238,7 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     G.players[0].kills = 3;
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.duel.results[0].units[0].atk === 3, '混沌之子：攻击力 = 本局击杀数 3，实际 ' + G.duel.results[0].units[0].atk);
   }
   // 元素哨兵：攻击力 = 元素材料数量（步兵、水元素、火元素、电元素 + 哨兵自身？不计自身）
@@ -246,7 +246,7 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     const G = mkDuel(['元素哨兵', elem('水元素'), elem('火元素'), elem('电元素')], ['步兵']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.duel.results[0].units[0].atk === 3, '元素哨兵：攻击力 = 手牌元素材料数（水/火/电 = 3），实际 ' + G.duel.results[0].units[0].atk);
   }
   // 炸药矿工：上次在此战场失败 → +1/+1（先打一场输掉）
@@ -255,12 +255,12 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     const a = G.players[0].minions[0];
     let b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     // 第二场：敌方上弱一点的随从，炸药矿工获得 +1/+1
     b = G.players[1].minions[0];
     b.atk = 0; b.hp = b.maxHp = 10;
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } };
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const r2 = G.duel.results.filter(x => x.field === 'A').pop();
     ok(r2.units[0].atk === 4 && r2.units[0].hp === 5, '炸药矿工：上次在此战败 → +1/+1（3/4 → 4/5），实际 ' + r2.units[0].atk + '/' + r2.units[0].hp);
   }
@@ -277,7 +277,7 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     const foe = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: hero.uid }, 1: { minion: foe.uid } };
     G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const rCombo = G.duel.results.find(x => x.field === 'A');
     ok(rCombo && rCombo.winner === 0 && rCombo.units[0].atk === 7, '山岭巨人+夜歌德鲁伊 应为 7 攻，实际 ' + (rCombo && rCombo.units[0] && rCombo.units[0].atk));
     ok(G.players[1].hp === 50 - 7, '山岭巨人+夜歌德鲁伊 对基地只造成 7 点伤害，实际 -' + (50 - G.players[1].hp));
@@ -288,7 +288,7 @@ console.log('· 动态数值：伤害公式 / 击杀数 / 元素数量 / 上次�
     G.players[1].race = 'undead';
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.duel.results[0].units[0].atk === 5, '血色十字军：对手是亡灵 → +1/+1（4/5 → 5/6），实际 ' + G.duel.results[0].units[0].atk);
   }
 }
@@ -308,7 +308,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
     const G4 = mkDuel(['贪吃雏龙', '龙蛋'], ['步兵']);
     const a = G4.players[0].minions[0], b = G4.players[1].minions[0];
     G4.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G4.duel.picks.B = {};
-    E.revealAndResolve(G4);
+    E.revealAndResolve(G4, { autoChoice: true });
     ok(G4.log.some(l => /吞噬/.test(l)) && G4.players[0].minions.length === 1 && a.maxHp === 4, '贪吃雏龙：吞食己方龙蛋（龙蛋离手、+0/+3 → 1/4），实际 ' + G4.players[0].minions.map(m => m.name).join('、') + ' ' + a.maxHp);
   }
   // 血肉傀儡（x185，1/3 吸收型）：吞并 2 张己方随从
@@ -318,7 +318,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
     G5.players[0].minions.unshift(rgb);
     const a = rgb, b = G5.players[1].minions[0];
     G5.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G5.duel.picks.B = {};
-    E.revealAndResolve(G5);
+    E.revealAndResolve(G5, { autoChoice: true });
     ok(G5.players[0].minions.length === 1 && a.atk === 5 && a.maxHp === 9, '血肉傀儡(x185)：吞并 2 张步兵（1/3+2/3+2/3 → 5/9），实际 ' + a.atk + '/' + a.maxHp + '，剩 ' + G5.players[0].minions.length + ' 张');
   }
   // 色孽天选者：回合结束与对面的敌方随从互换控制权（用 1/6 盾兵保证对方存活）
@@ -326,7 +326,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
     const G = mkDuel(['色孽天选者'], ['盾兵']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.players[0].minions.some(m => m.name === '盾兵') && G.players[1].minions.some(m => m.name === '色孽天选者'), '色孽天选者：战后与对面随从交换控制权，实际 我方=' + G.players[0].minions.map(m => m.name).join('、') + ' 敌方=' + G.players[1].minions.map(m => m.name).join('、'));
   }
   // 死亡骑士：死亡后复活上一个在此阵亡的亡灵友军（僵尸）
@@ -335,7 +335,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
     const a = G.players[0].minions[0], z = G.players[0].minions[1], b = G.players[1].minions[0];
     z.cdRound = 1;
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(z.cdRound === -99, '死亡骑士：阵亡后复活亡灵友军（僵尸冷却被清除可用），实际 cdRound=' + z.cdRound);
   }
   // 寄生虫：敌方随从生命 = 5 时直接控制（冰原熊 4/5）
@@ -343,7 +343,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
     const G = mkDuel(['寄生虫'], ['冰原熊']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.log.some(l => /控制/.test(l)) && G.duel.results[0].units[1] && G.duel.results[0].units[1].dead, '寄生虫：生命 5 的敌方随从被控制（离场），实际 ' + JSON.stringify(G.duel.results[0].units[1]));
   }
   // 阴影：复制敌方装备
@@ -353,7 +353,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
     const b = G.players[1].minions[0]; E.equip(G, 1, eq.uid, b.uid);
     const a = G.players[0].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(a.equips.some(e => e.name === '铁剑'), '阴影：复制敌方装备「铁剑」，实际 ' + a.equips.map(e => e.name).join('、'));
   }
   // 墓穴领主 / 斯拉克：偷取攻击/生命
@@ -377,7 +377,7 @@ console.log('· 法术：荣耀决斗 / 力量代价 / 分身术 / 闪电链 / �
     G.players[0].spells.push(sp); G.players[1].spells.push(sp2);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid, spell: sp2.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.players[1].hp === 50, '荣耀决斗：最优先结算，敌方榴弹炮应被无效（基地仍 50），实际 ' + G.players[1].hp);
   }
   // 闪电链：对所有敌方随从 1 伤
@@ -402,7 +402,7 @@ console.log('· 法术：荣耀决斗 / 力量代价 / 分身术 / 闪电链 / �
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     const cnt = G.players[0].minions.filter(m => /黑龙/.test(m.name)).length;
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(a.uid && G.log.some(l => /黑龙火焰/.test(l)) && cnt === 2, '黑龙火焰：按手中黑龙数量（' + cnt + '）造成伤害并记录战报');
   }
   // 元素之母：回复元素材料数量（2）的生命
@@ -410,7 +410,7 @@ console.log('· 法术：荣耀决斗 / 力量代价 / 分身术 / 闪电链 / �
     const G = mkDuel(['元素之母', elem('水元素'), elem('火元素')], ['步兵']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.log.some(l => /回复基地 2 点生命/.test(l)), '元素之母：按元素材料数量 2 回复基地生命');
   }
   // 元素吞噬者：吞噬 2 张元素材料并继承属性
@@ -418,7 +418,7 @@ console.log('· 法术：荣耀决斗 / 力量代价 / 分身术 / 闪电链 / �
     const G = mkDuel(['元素吞噬者', elem('水元素'), elem('火元素')], ['步兵']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(a.atk === 2 + 1 + 2 && a.maxHp === 2 + 2 + 1 && G.players[0].minions.length === 1, '元素吞噬者：吞噬水元素(1/2)+火元素(2/1) → 5/5，实际 ' + a.atk + '/' + a.maxHp + ' 剩 ' + G.players[0].minions.length);
   }
   // 元素始祖：战后分裂 3 张低阶元素材料
@@ -489,7 +489,7 @@ console.log('· 暴风雪延时冻结 / 装备补全（龙鳞护甲 / 法力水�
     const sp = E.makeInstance(byName('暴风雪')); G.players[0].spells.push(sp);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G._freezeNext && G._freezeNext.A && G._freezeNext.A.pids.includes(1), '暴风雪：我方战败后敌方下回合被冻结标记应写入');
   }
   // 法力水晶护腕：任何法术施放时额外 1 点基地伤害
@@ -500,7 +500,7 @@ console.log('· 暴风雪延时冻结 / 装备补全（龙鳞护甲 / 法力水�
     const sp = E.makeInstance(byName('榴弹炮')); G.players[0].spells.push(sp);
     const b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.players[1].hp === 50 - 1 - 1, '法力水晶护腕：榴弹炮 1 伤 + 护腕 1 伤 = 敌方 -2（48），实际 ' + G.players[1].hp);
   }
   // 预言神杖：信息型（观察敌方派遣）
@@ -536,7 +536,7 @@ console.log('· 暴风雪延时冻结 / 装备补全（龙鳞护甲 / 法力水�
     const sp = E.makeInstance(byName('榴弹炮')); G.players[0].spells.push(sp);
     const b = G.players[1].minions[0];
     G.duel.picks.A = { 0: { minion: a.uid, spell: sp.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     ok(G.players[1].hp === 50 - 3, '蓝龙鳞护甲：法术伤害 +2（榴弹炮 1+2=3 → 敌方 47），实际 ' + G.players[1].hp);
   }
 }

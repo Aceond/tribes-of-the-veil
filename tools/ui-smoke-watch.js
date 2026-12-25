@@ -210,6 +210,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     await assignAll(host); await sleep(200);
     await assignAll(p1); await sleep(300);
     await host.click('#btnResolve');
+    await require('./ui-smoke-util').drainChoices(host, 15000);
     // 逐场揭晓 1s 一战场，等观战端所有战场亮完（不再有“结算中…”等待徽标）
     await w1.waitForFunction(() => {
       const fs = document.querySelectorAll('#pMain .d2-watch .d2-field');

@@ -40,7 +40,7 @@ for (let k = 0; k < 40; k++) {
       if (sp && Math.random() < 0.4) E.cast(G, pid, f.id, sp.uid);
     }
     const before = G.log.length;
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     const lines = G.log.slice(before);
     for (let i = 0; i < lines.length; i++) {
       const L = lines[i];

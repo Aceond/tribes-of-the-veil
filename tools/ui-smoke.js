@@ -140,6 +140,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   if (post.disabled) { console.log('✗ 全员派满后揭晓按钮仍禁用：', JSON.stringify(post)); errors.push('派满后按钮仍禁用'); }
   await page.screenshot({ path: path.join(OUT, 'smoke-6-duel.png') });
   await page.click('#btnResolve');
+  await require('./ui-smoke-util').drainChoices(page, 20000);
   // 逐场揭晓：1s 一个战场，等所有战场亮完（无“结算中”等待徽标）再看结果
   await page.waitForFunction(() => {
     const fs = document.querySelectorAll('#hMain .d2-field');

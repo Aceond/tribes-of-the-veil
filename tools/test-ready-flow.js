@@ -112,10 +112,19 @@ function assignAll(G) {
       const r2 = A.run(E, G3, 'setReady', 2, { ready: true });
       ok(r2.ok && r2.auto === 'resolve', '全员派满并准备后应自动揭晓结算（auto=resolve），实际 ' + JSON.stringify(r2));
       ok(G3.duel.revealed === true, '全员准备后应已揭晓，实际 revealed=' + G3.duel.revealed);
-      // 新小回合重置
-      E.nextSub(G3);
-      ok(G3.players.every(p => !p.duelReady), 'nextSub 进入新小回合后应重置所有人的准备标记');
-      ok(G3.duel.revealed === false, 'nextSub 后应回到未揭晓状态');
+      // #6：结算中有抉择先处理；未全员确认前不得进入下一小回合
+      E.autoResolveDuelChoices(G3);
+      ok(G3.players.every(p => !p.duelConfirm), '新揭晓结算后所有人的确认标记应为 false');
+      ok(A.run(E, G3, 'confirmSettle', 0, { ready: true }).ok && G3.players[0].duelConfirm, '玩家 1 确认本场结果成功');
+      ok(A.run(E, G3, 'confirmSettle', 1, { ready: true }).ok && G3.duel.revealed === true, '玩家 2 确认后仍停留在本场');
+      ok(A.run(E, G3, 'nextSub', null, {}, { host: true }).ok === true && G3.duel.revealed === false, '主持台手动 nextSub 作为兜底仍可推进（引擎层未卡死）');
+      // 回到揭晓态重新验证全员确认自动推进
+      G3.duel.revealed = true; G3.players.forEach(p => { p.duelConfirm = false; });
+      A.run(E, G3, 'confirmSettle', 0, { ready: true });
+      A.run(E, G3, 'confirmSettle', 1, { ready: true });
+      const nc = A.run(E, G3, 'confirmSettle', 2, { ready: true });
+      ok(nc.ok && nc.auto === 'nextSub' && G3.duel.revealed === false, '全员 confirmSettle 后自动进入下一小回合（auto=nextSub）');
+      ok(G3.players.every(p => !p.duelReady && !p.duelConfirm), '进入新小回合后准备与确认标记全部重置');
     }
   }
 
@@ -264,23 +273,44 @@ function assignAll(G) {
     }
     ok(resolved, '全员派满并准备后应自动揭晓结算（无需主持台点揭晓）');
     const rvState = await state(rid, host);
-    const startRoundSub = rvState.game.duel ? (rvState.game.duel.round + '-' + rvState.game.duel.sub) : '';
-    // 等自动 nextSub：小回合推进（revealed 变回 false、picks 清空、准备标记重置）
-    let advanced = false;
-    for (let i = 0; i < 80; i++) {
+    // 若结算途中遇到抉择，由归属玩家提交 battleChoice
+    for (let guard = 0; guard < 20; guard++) {
       const st = await state(rid, host);
-      if (!st.game || st.game.phase !== 'duel') { advanced = true; break; }
-      const d = st.game.duel;
-      const key = d.round + '-' + d.sub;
-      if (key !== startRoundSub && !d.revealed) { advanced = true; break; }
-      if (!d.revealed && d.sub !== 1 || d.round > 1) { advanced = true; break; }
-      await sleep(60);
+      const pc = st.game && st.game.duel && st.game.duel.pendingChoice;
+      if (!pc) break;
+      ok(!(await act(rid, T[(pc.pid + 1) % 3], 'battleChoice', { choices: [0] })).ok, '非归属玩家不能提交该抉择');
+      const pc2 = (await state(rid, host)).game.duel.pendingChoice;
+      if (!pc2) break;
+      const en = pc2.choices.filter(c => c.enabled !== false).map(c => c.index);
+      const pool = en.length ? en : pc2.choices.map(c => c.index);
+      const sel = Array.from({ length: pc2.count }, (_, k) => pool[pc2.repeat ? k % pool.length : k]);
+      const r = await act(rid, T[pc2.pid], 'battleChoice', { choices: sel });
+      ok(r.ok, '归属玩家提交 battleChoice 成功：' + (r.msg || ''));
+      await sleep(20);
     }
-    ok(advanced, '揭晓后应自动进入下一小回合（无需主持台点下一步）');
+    const doneSt = await state(rid, host);
+    ok(doneSt.game.duel.revealed && !doneSt.game.duel.pendingChoice && !doneSt.game.duel.resolving, '抉择全部处理完后本场结算完成');
+    // #6：不点确认就不自动进入下一小回合
+    await sleep(400);
+    const still = await state(rid, host);
+    ok(still.game.phase === 'duel' && still.game.duel.revealed === true, '未确认时不会定时自动进入下一小回合');
+    ok((await act(rid, T[0], 'confirmSettle', { ready: true })).ok, '玩家 1 确认本场结果');
+    ok((await act(rid, T[1], 'confirmSettle', { ready: true })).ok, '玩家 2 确认本场结果');
+    await sleep(150);
+    const partial = await state(rid, host);
+    ok(partial.game.duel && partial.game.duel.revealed === true, '仅两人确认时仍等待未确认玩家');
+    ok((await act(rid, T[2], 'confirmSettle', { ready: true })).ok, '玩家 3 确认本场结果');
+    let advanced = false;
+    for (let i = 0; i < 30; i++) {
+      const st = await state(rid, host);
+      if (!st.game || st.game.phase !== 'duel' || st.game.duel.revealed === false) { advanced = true; break; }
+      await sleep(50);
+    }
+    ok(advanced, '全员确认后自动进入下一小回合（无需主持台点下一步）');
     const nx = await state(rid, host);
     if (nx.game && nx.game.phase === 'duel') {
-      ok(nx.game.duel.revealed === false, '自动进入下一小回合后应为未揭晓状态');
-      ok(nx.game.players.every(p => !p.duelReady), '新小回合所有玩家准备标记应重置');
+      ok(nx.game.duel.revealed === false, '全员确认进入下一小回合后应为未揭晓状态');
+      ok(nx.game.players.every(p => !p.duelReady && !p.duelConfirm), '新小回合所有玩家准备与确认标记应重置');
       const anyPick = Object.values(nx.game.duel.picks || {}).some(o => Object.values(o || {}).some(pk => pk && (pk.minion || pk.spell)));
       ok(!anyPick, '新小回合派遣应已清空');
     }

@@ -30,7 +30,7 @@ for (let k = 0; k < 20; k++) {
       if (m) E.assign(G, pid, f.id, m.uid); else empty++;
       total++;
     }
-    E.revealAndResolve(G);
+    E.revealAndResolve(G, { autoChoice: true });
     if (d.results) d.results.forEach(r => { if (r.winner != null) wins++; });
     if (G.phase === 'duel') E.nextSub(G);
   }

@@ -86,22 +86,29 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
       if (el) el.click();
     }, choiceUid);
     await page.click('.d2-mine[data-fid="A"]');
-    await page.waitForSelector('.choice-mask', { timeout: 4000 });
-    ok(true, '带抉择的随从派往战场时应弹出抉择选择框（不再自动选第 1 项）');
-    const optTexts = await page.$$eval('.choice-mask .choice-opt', els => els.map(e => e.textContent.trim()));
-    ok(optTexts.length === 3 && /基地回复 3 血/.test(optTexts.join('|')), '抉择弹窗应列出 3 个选项（包含「基地回复 3 血」），实际 ' + JSON.stringify(optTexts));
-    await page.screenshot({ path: path.join(OUT, 'choice-dialog.png') });
-    // 选第 2 项「基地回复 3 血」
-    await page.click('.choice-mask .choice-opt[data-ci="1"]');
-    await page.waitForFunction(() => !document.querySelector('.choice-mask'), null, { timeout: 4000 });
-    const pk = await page.evaluate(() => window.UI.getGame().duel.picks.A[0]);
-    ok(pk && pk.minion === choiceUid && JSON.stringify(pk.choice) === '[1]', '玩家选择应写入 picks.A[0].choice=[1]，实际 ' + JSON.stringify(pk));
-    const ctagTxt = await page.textContent('#hMain');
-    await sleep(150);
-    ok(/抉择：基地回复 3 血/.test(await page.textContent('#hMain')), '派遣后战场格上应显示已选抉择「基地回复 3 血」');
+    // #7：派遣时不弹窗、不预选；结算触发到该卡才出现内联抉择面板
+    await sleep(250);
+    ok(!(await page.$('.choice-mask')) && !(await page.$('[data-bchoice]')), '派遣抉择卡时不应立刻弹出选择框（改为战斗结算触发时选择）');
+    const pkBefore = await page.evaluate(() => window.UI.getGame().duel.picks.A[0]);
+    ok(pkBefore && pkBefore.minion === choiceUid && !pkBefore.choice, '派遣后只记录随从派遣，不预写 choices 索引');
 
-    // 结算流程逐条动画：揭晓后伤害明细应逐条增加（不是一次性全出），播完才显示胜负徽标
+    // 结算流程逐条动画：揭晓后伤害明细逐条增加；遇到抉择暂停在内联面板
     await page.click('#btnResolve');
+    await page.waitForSelector('[data-bchoice]', { timeout: 8000 });
+    ok(await page.$eval('#btnNextSub', el => el.disabled), '抉择未完成时「下一个小回合」按钮应禁用');
+    const bInfo = await page.evaluate(() => ({
+      mine: !!document.querySelector('[data-bchoice].mine'),
+      opts: Array.from(document.querySelectorAll('[data-bchoice] .bco')).map(e => e.textContent.trim()),
+      fieldABadge: (Array.from(document.querySelectorAll('#hMain .d2-field')).find(f => f.querySelector('.d2-letter') && f.querySelector('.d2-letter').textContent === 'A') || {}).textContent || '',
+      tileText: document.querySelector('#hMain') ? document.querySelector('#hMain').textContent : '',
+    }));
+    ok(bInfo.mine && bInfo.opts.length === 3 && /基地回复 3 血/.test(bInfo.opts.join('|')), '结算触发抉择时内联面板列出 3 个选项，实际 ' + JSON.stringify(bInfo.opts));
+    ok(/等待抉择/.test(bInfo.fieldABadge) && !/未派遣/.test(bInfo.fieldABadge), '暂停战场显示参战随从与「等待抉择」徽标，不误报未派遣');
+    await page.screenshot({ path: path.join(OUT, 'choice-dialog.png') });
+    await page.click('[data-bchoice] .bco[data-bco="1"]');
+    await page.waitForFunction(() => { const d = window.UI.getGame().duel; return d.revealed && !d.pendingChoice && !d.resolving; }, null, { timeout: 8000 });
+    const { drainChoices } = require('./ui-smoke-util');
+    await drainChoices(page, 8000);
     await sleep(120);
     const snap = async () => page.evaluate(() => {
       const g = window.UI.getGame();
@@ -132,6 +139,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     ok(sawLineIn, '逐条出现时应带当前条高亮入场动画（.rl.line-in）');
     const done = await snap();
     ok(done.waitBadges === 0 && done.waits === 0, '播完后所有战场的胜负徽标/明细应完整显示（不再有结算中）');
+    ok(await page.$('#btnConfirmSettle') !== null, '结算完成后出现「确认本场结果」按钮（#6 不再自动推进）');
     await sleep(350);
     await page.screenshot({ path: path.join(OUT, 'choice-flow-resolved.png') });
     const logTxt = await page.evaluate(() => (window.UI.getGame().log || []).join('\n'));

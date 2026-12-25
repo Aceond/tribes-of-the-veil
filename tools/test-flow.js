@@ -265,6 +265,18 @@ function runGame(n, cfg) {
         const rr = host(G, 'resolve', {});
         if (!rr.ok) bad(`${tag}: 揭晓结算失败 ${rr.msg}`);
       }
+      // #7：结算暂停在抉择时，先验证 nextSub 被拦，再由归属玩家提交选择直至跑完
+      for (let cg = 0; G.duel && G.duel.pendingChoice && cg < 40; cg++) {
+        if (host(G, 'nextSub', {}).ok) bad(`${tag}: 有待处理抉择时 nextSub 不应成功`);
+        const pc = G.duel.pendingChoice;
+        if (A.run(E, G, 'battleChoice', (pc.pid + 1) % G.players.length, { choices: [0] }, { host: false }).ok) bad(`${tag}: 非本人提交抉择不应成功`);
+        const en = pc.choices.filter(c => c.enabled !== false).map(c => c.index);
+        const pool = en.length ? en : pc.choices.map(c => c.index);
+        const sel = Array.from({ length: pc.count }, (_, k) => pool[pc.repeat ? k % pool.length : k]);
+        const rb = A.run(E, G, 'battleChoice', pc.pid, { choices: sel }, { host: false });
+        if (!rb.ok) bad(`${tag}: 提交抉择失败 ${rb.msg}`);
+      }
+      if (G.duel.pendingChoice || G.duel.resolving) bad(`${tag}: 抉择循环后结算仍未完成`);
       invariants(G, tag + ' 结算后');
     } else {
       const r = host(G, 'nextSub', {});

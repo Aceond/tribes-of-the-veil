@@ -81,7 +81,7 @@ window.CardView = (function () {
     const rel = step - p.start;   // 0 = 亮出该场；1.. = 依次出事件（每拍一条）
     const shown = rel >= 0;
     const lines = Math.max(0, Math.min(p.evCount, rel));
-    const done = rel >= p.span - 1;
+    const done = !!p.res && rel >= p.span - 1;
     const newLine = (rel >= 1 && rel <= p.evCount) ? rel - 1 : -1;
     return { shown, lines, done, justField: rel === 0, newLine, plan: p };
   }
@@ -220,5 +220,186 @@ window.CardView = (function () {
     if (top > 2) el.scrollTop = top + (el.scrollHeight - h);
   }
 
-  return { esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS, setHTML, morphify, setListHTML };
+  // ───────── #1 备战公开资源栏：所有人可见金币 / 血量，绝不展示他人卡牌 ─────────
+  function publicResHTML(G, mePid) {
+    if (!G || !G.players) return '';
+    return `<div class="pubres" data-pubres="1">
+  <div class="pubres-h"><b>全场资源（公开）</b><small>其他玩家的卡牌内容仍保密，仅公开金币与基地生命</small></div>
+  <div class="pubres-grid">
+    ${G.players.map(pl => `<div class="pubres-card ${pl.id === mePid ? 'me' : ''} ${pl.alive ? '' : 'out'}" data-pubpid="${pl.id}">
+      <div class="pubres-n"><b>${esc(pl.name)}</b>${pl.id === mePid ? '<i>（你）</i>' : ''}${pl.alive ? '' : '<i class="outtag">已出局</i>'}</div>
+      <div class="pubres-v"><span title="金币">🪙 ${pl.gold}</span><span title="基地生命">🏰 ${pl.hp}</span>${pl.ready && G.phase === 'prep' ? '<em class="dim">已准备</em>' : ''}</div>
+    </div>`).join('')}
+  </div>
+</div>`;
+  }
+
+  // ───────── #10 对战历史：往期每个小回合各战场出战、胜负与基地伤害 ─────────
+  function duelHistoryHTML(G) {
+    const hist = (G && G.duel && Array.isArray(G.duel.history)) ? G.duel.history : [];
+    if (!hist.length) return '<div class="hist-empty dim">还没有已结算的决斗回合。完成一次决斗揭晓后，这里会记录每场的参战随从、法术、胜负与基地伤害。</div>';
+    const names = {};
+    (G.players || []).forEach(p => { names[p.id] = p.name; });
+    return hist.slice().reverse().map((h, idx) => {
+      const no = hist.length - idx;
+      const pSum = Object.keys(h.players || {}).map(pid => {
+        const pp = h.players[pid];
+        return `<span class="${pp.alive ? '' : 'out'}">${esc(pp.name || names[pid] || ('玩家' + (+pid + 1)))} 🏰<b>${pp.hp}</b>${pp.alive ? '' : '（出局）'}</span>`;
+      }).join('');
+      const rows = (h.fields || []).map(f => {
+        const ps = (f.picks || []).filter(pk => pk.minion || pk.spell).map(pk =>
+          `<div class="dh-pk ${f.winner === pk.pid ? 'w' : ''}"><b>${esc(pk.name)}</b><span>${pk.minion ? '⚔ ' + esc(pk.minion) : ''}${pk.minion && pk.spell ? ' ＋ ' : ''}${pk.spell ? '✦ ' + esc(pk.spell) : ''}</span></div>`).join('');
+        const wTxt = f.winner != null ? `${esc(names[f.winner] || ('玩家' + (f.winner + 1)))} 胜` : '平局 / 无胜者';
+        const hits = (f.hits || []).map(ht => `${esc(names[ht.pid] || ('玩家' + (ht.pid + 1)))} -${ht.dmg}`).join('，');
+        const rw = f.fReward ? `<div class="dh-rw">🎁 ${esc(typeof f.fReward === 'string' ? f.fReward : (f.fReward.text || JSON.stringify(f.fReward)))}</div>` : '';
+        return `<div class="dh-field">
+          <div class="dh-fh"><b>战场 ${esc(f.field)}</b><span class="dh-w ${f.winner != null ? 'win' : 'draw'}">${wTxt}</span>${hits ? `<span class="dh-hits">基地伤害：${esc(hits)}</span>` : '<span class="dim">无基地伤害</span>'}</div>
+          <div class="dh-pks">${ps || '<div class="dim">无人出战</div>'}</div>${rw}
+        </div>`;
+      }).join('');
+      return `<div class="hist-item dh-item">
+        <div class="hist-head"><b>第 ${no} 场记录 · 大回合 ${h.round} / 小回合 ${h.sub}</b><span class="dh-hps">${pSum}</span></div>
+        ${rows}
+      </div>`;
+    }).join('');
+  }
+  function duelHistoryBtnHTML(G, id) {
+    const n = (G && G.duel && Array.isArray(G.duel.history)) ? G.duel.history.length : 0;
+    return `<button type="button" class="btn sm dh-btn" ${id ? `id="${id}"` : ''} data-duelhist="1">⚔ 对战历史（${n}）</button>`;
+  }
+  function openDuelHistory(G) {
+    const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
+    if (!m || !body) return;
+    m.hidden = false;
+    const n = (G && G.duel && Array.isArray(G.duel.history)) ? G.duel.history.length : 0;
+    body.innerHTML = `<div class="dexhead histhead">
+  <h2>⚔ 对战历史 <small>已结算 ${n} 个小回合 · 往期出战与结果公开可查</small></h2>
+  <button class="btn ghost" id="dhClose">关闭</button>
+</div>
+<div class="histlist dh-list">${duelHistoryHTML(G)}</div>`;
+    const c = body.querySelector('#dhClose');
+    if (c) c.onclick = () => { m.hidden = true; };
+  }
+
+  // ───────── #7 结算触发到抉择卡时：内联抉择面板（不可取消，条件不满足禁用） ─────────
+  let bcState = { token: null, picked: [] };
+  let bcHandler = null;
+  let bcCur = null; // 当前页面正在展示的 pendingChoice（供委托事件读取，避免增量重绘后闭包过期）
+  function setBattleChoiceHandler(fn) { bcHandler = fn; }
+  function battleChoiceHTML(G, pc, canSubmit, hint) {
+    if (!pc) return '';
+    if (bcState.token !== pc.token) bcState = { token: pc.token, picked: [] };
+    bcCur = { pc, canSubmit: !!canSubmit };
+    const count = pc.count || 1;
+    const owner = (G.players[pc.pid] && G.players[pc.pid].name) || ('玩家' + (pc.pid + 1));
+    const needOk = count > 1 || pc.repeat;
+    const pickCount = bcState.picked.length;
+    return `<div class="bchoice ${canSubmit ? 'mine' : 'wait'} ${bcState.picked.length ? 'has-pick' : ''}" data-bchoice="1" data-token="${esc(pc.token)}">
+  <div class="bchoice-head">
+    <b>⚡ 战斗抉择 · ${esc(pc.cardName || '卡牌')}</b>
+    <span>${pc.kind === 'spell' ? '法术' : '随从'} · 战场 ${esc(pc.fieldId || '')} · ${count > 1 ? `请选择 ${count} 项${pc.repeat ? '（可重复）' : '（不可重复）'}` : '请选择 1 项'}</span>
+  </div>
+  <div class="bchoice-sub">${canSubmit
+    ? `<b class="hl">现在轮到你做选择</b>（选择后立即继续结算${hint ? ' · ' + esc(hint) : ''}）`
+    : `正在等待 <b>${esc(owner)}</b> 做出抉择，全桌结算暂停中…`}</div>
+  <div class="bchoice-opts">
+    ${(pc.choices || []).map((c, i) => {
+      const idx = c.index !== undefined ? c.index : i;
+      const times = bcState.picked.filter(x => x === idx).length;
+      const dis = !canSubmit || (c.enabled === false && (pc.choices || []).filter(x => x.enabled !== false).length >= count);
+      return `<button type="button" class="bco ${times ? 'on' : ''}" data-bco="${idx}" ${dis ? 'disabled' : ''}>
+        <span class="ci">${i + 1}</span><span class="cl">${esc(c.label)}</span>
+        ${c.enabled === false ? '<em class="cx">条件未满足</em>' : ''}${times ? `<em class="cn">×${times}</em>` : ''}
+      </button>`;
+    }).join('')}
+  </div>
+  ${needOk && canSubmit ? `<div class="bchoice-foot">
+    <span class="bc-hint" data-bc-hint>已选 ${pickCount}/${count}</span>
+    <button type="button" class="btn primary sm" data-bc-ok="1" ${pickCount === count ? '' : 'disabled'}>确认抉择并继续</button>
+  </div>` : (canSubmit ? '' : `<div class="bchoice-foot dim">无需你操作，请等待对方选择</div>`)}
+</div>`;
+  }
+  // 面板重绘后的视觉同步（不重排 DOM，只改按钮选中态与确认按钮）
+  function refreshBcDom() {
+    const box = document.querySelector('[data-bchoice]');
+    if (!box || !bcCur) return;
+    box.classList.toggle('has-pick', bcState.picked.length > 0);
+    box.querySelectorAll('[data-bco]').forEach(b => {
+      const i = +b.dataset.bco;
+      const n = bcState.picked.filter(x => x === i).length;
+      b.classList.toggle('on', n > 0);
+      const cn = b.querySelector('.cn');
+      if (n) { if (cn) cn.textContent = '×' + n; else { const e = document.createElement('em'); e.className = 'cn'; e.textContent = '×' + n; b.appendChild(e); } }
+      else if (cn) cn.remove();
+    });
+    const hint = box.querySelector('[data-bc-hint]');
+    if (hint) hint.textContent = `已选 ${bcState.picked.length}/${bcCur.pc.count || 1}`;
+    const okBtn = box.querySelector('[data-bc-ok]');
+    if (okBtn) okBtn.disabled = bcState.picked.length !== (bcCur.pc.count || 1);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', e => {
+      const t = e.target && e.target.closest ? e.target : null;
+      if (!t) return;
+      const histBtn = t.closest('[data-duelhist]');
+      if (histBtn) {
+        const G = (window.__getMainGame && window.__getMainGame()) || (window.Player && window.Player.getGame && window.Player.getGame()) || null;
+        if (G) openDuelHistory(G);
+        return;
+      }
+      if (!bcCur || !bcCur.canSubmit || !bcHandler) return;
+      const pc = bcCur.pc;
+      const opt = t.closest('[data-bco]');
+      if (opt && !opt.disabled) {
+        const idx = +opt.dataset.bco;
+        const count = pc.count || 1;
+        if (count === 1 && !pc.repeat) { bcState.picked = []; bcHandler([idx]); return; }
+        if (pc.repeat) { if (bcState.picked.length < count) bcState.picked.push(idx); }
+        else {
+          const k = bcState.picked.indexOf(idx);
+          if (k >= 0) bcState.picked.splice(k, 1);
+          else if (bcState.picked.length < count) bcState.picked.push(idx);
+        }
+        refreshBcDom();
+        return;
+      }
+      if (t.closest('[data-bc-ok]')) {
+        const okBtn = t.closest('[data-bc-ok]');
+        if (okBtn.disabled || bcState.picked.length !== (pc.count || 1)) return;
+        const sel = bcState.picked.slice();
+        bcState.picked = [];
+        bcHandler(sel);
+      }
+    });
+  }
+
+  // ───────── #9 战斗动画：根据当前播放事件生成突进 / 受击抖动 / 飘字 / 法术爆发 HTML ─────────
+  // 使用 fx-a / fx-b 双类名按步交替，确保连续两拍同类动画也能重新触发（增量重绘下属性不变不会重启动画）
+  function unitFx(ev, pid, step) {
+    if (!ev || pid == null || (ev.fp !== pid && ev.tp !== pid)) return { cls: '', html: '' };
+    const par = step % 2 ? 'fx-a' : 'fx-b';
+    if (ev.kind === 'unit' && ev.fp === pid && ev.tp !== pid) {
+      const spell = /法术|吐息|火球|冰|雷|奥术/.test(ev.fn || '');
+      return { cls: `u-lunge ${par}${spell ? ' spell-atk' : ''}`, html: `<i class="fx-slash ${par}">${spell ? '✦' : '⚔'}</i>` };
+    }
+    if (ev.kind === 'unit' && ev.tp === pid) {
+      const spell = /法术|吐息|火球|冰|雷|奥术/.test(ev.fn || '');
+      return { cls: `u-hit ${par}${spell ? ' spell-hit' : ''}`, html: `<span class="dmg-float ${par}">${spell ? '✦ ' : ''}-${ev.n}</span>` };
+    }
+    if (ev.kind === 'base' && ev.fp === pid && ev.tp !== pid) {
+      return { cls: `u-lunge ${par}`, html: `<i class="fx-slash ${par}">🏰</i>` };
+    }
+    return { cls: '', html: '' };
+  }
+  function fieldFx(ev, step) {
+    if (!ev || ev.kind !== 'base') return { cls: '', html: '' };
+    const par = step % 2 ? 'fx-a' : 'fx-b';
+    return { cls: `base-hit ${par}`, html: `<div class="base-float ${par}">🏰 -${ev.n}</div>` };
+  }
+
+  return {
+    esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS, setHTML, morphify, setListHTML,
+    publicResHTML, duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,
+    battleChoiceHTML, setBattleChoiceHandler, unitFx, fieldFx,
+  };
 })();
