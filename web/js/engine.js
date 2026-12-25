@@ -921,6 +921,7 @@ window.Engine = (function () {
       if (f.trigger !== 'aura') continue;
       if (f.op === 'decay') { parts.push(`每次使用后，装备加成 -${f.n}`); continue; }
       if (f.op === 'slot') { parts.push(`特殊：可额外装备 ${f.n} 件`); continue; }
+      if (f.op === 'defense') { parts.push(`防御 +${f.n}（${DUR_CN[f.dur || 'perm']}）`); continue; }
       if (!['atk', 'hp'].includes(f.op)) continue;
       let t = f.op === 'atk' ? `攻击力 ${f.n >= 0 ? '+' : ''}${f.n}` : `生命 ${f.n >= 0 ? '+' : ''}${f.n}`;
       t += `（${DUR_CN[f.dur || 'perm']}）`;
@@ -1061,8 +1062,14 @@ window.Engine = (function () {
       let changed = false;
       for (let i = 0; i < e.fx.length; i++) {
         const f = e.fx[i];
-        if (f.trigger !== 'aura' || !['atk', 'hp'].includes(f.op) || f.n <= 0) continue;
+        if (f.trigger !== 'aura' || !['atk', 'hp', 'defense'].includes(f.op) || f.n <= 0) continue;
         const cut = Math.min(f.n, dec.n);
+        if (f.op === 'defense') {
+          // 黑铁护臂：每次使用防御 -N（防御值直接存在 fx 上，开战时由 armUnit 读取）
+          f.n -= cut; changed = true;
+          if (m._defense > 0) m._defense = Math.max(0, m._defense - cut);
+          continue;
+        }
         const modId = `eq:${e.uid}:${i}`;
         if (!shiftMod(m, modId, f.op === 'atk' ? -cut : 0, f.op === 'hp' ? -cut : 0)) continue;
         f.n -= cut; changed = true;
@@ -1286,6 +1293,15 @@ window.Engine = (function () {
   // 结算期伤害明细：记录「谁（玩家 + 随从/法术/效果名）对谁（随从或基地）造成多少伤害」，
   // 揭晓界面按条展示。非结算期（g._dmgEvents 未开）静默跳过。
   function noteDamage(g, ev) {
+    // 大祭司（nextLifesteal）：己方下一张卡牌造成首次伤害时，按伤害量为基地回血（只触发一次）
+    if (g && ev && ev.fp != null && ev.n > 0 && g.players && g.players[ev.fp]) {
+      const lp = g.players[ev.fp];
+      if (lp.alive && lp.nextLifesteal) {
+        lp.nextLifesteal = false;
+        healBase(lp, ev.n);
+        log(g, `大祭司的祝福：${lp.name} 造成 ${ev.n} 点伤害，基地回复 ${ev.n} 点生命`);
+      }
+    }
     if (!Array.isArray(g._dmgEvents)) return;
     g._dmgEvents.push(ev);
   }
@@ -1554,6 +1570,9 @@ window.Engine = (function () {
       m._firstDodgeP = 0; m._rage = null; m._stealOnWin = 0; m._winBonusBase = 0; m._infected = null;
     });
     // 1) 沉默：敌方随从卡牌效果无效
+    Object.values(ctx.units).forEach(m => { if (m) m._disarmed = false; });
+    ctx.disarmEnemy = false;
+    const disarmers = new Set();
     Object.keys(ctx.units).forEach(k => {
       const m = ctx.units[k]; if (!m) return;
       const pid = +k;
@@ -1562,15 +1581,37 @@ window.Engine = (function () {
       if (sil) ctx.fieldPlayers.filter(x => x !== pid).forEach(t => { if (ctx.units[t]) ctx.units[t]._silenced = true; });
       let dis = !!cardDefOf(m.cardId).disarmEnemy;
       for (const e of m.equips || []) if (cardDefOf(e.cardId).disarmEnemy) dis = true;
-      if (dis) { ctx.disarmEnemy = true; }
+      if (dis) disarmers.add(pid);
     });
+    if (disarmers.size) {
+      ctx.disarmEnemy = true;
+      // 只有敌方（与缴械者不同阵营）随从的装备失效：临时剥离装备带来的攻/血属性层，战场结束再原样恢复
+      ctx._disarmRestore = ctx._disarmRestore || [];
+      for (const pid of ctx.fieldPlayers) {
+        if (disarmers.has(pid)) continue;
+        const u = ctx.units[pid]; if (!u) continue;
+        u._disarmed = true;
+        const mods = (u.mods || []).filter(x => x.tag === 'equip' || String(x.id || '').startsWith('eq:'));
+        if (!mods.length) continue;
+        let atkSum = 0, hpSum = 0;
+        for (const x of mods) { removeStatMod(u, x.id); atkSum += (x.atk || 0); hpSum += (x.hp || 0); }
+        if (u._atkNow != null) u._atkNow = Math.max(0, u._atkNow - atkSum);
+        log(g, `${g.players[pid].name} 的「${u.name}」被缴械：装备效果失效（攻击 ${atkSum >= 0 ? '-' : '+'}${Math.abs(atkSum)}、生命 ${hpSum >= 0 ? '-' : '+'}${Math.abs(hpSum)} 本场不计）`);
+        ctx._disarmRestore.push({ m: u, mods: mods.map(x => ({ id: x.id, tag: x.tag, atk: x.atk, hp: x.hp, source: x.source })) });
+      }
+    }
     // 2) 法术封锁：敌方法术效果无效（战斗开始时生效）；魔法塔记录无效次数
     ctx.spellBlock = new Set(); ctx.nullifier = {};
     Object.keys(ctx.units).forEach(k => {
       const m = ctx.units[k]; if (!m) return;
       const pid = +k;
       let nsp = !!cardDefOf(m.cardId).nullifySpell, allsp = !!cardDefOf(m.cardId).nullifyAllSpell;
-      for (const e of m.equips || []) { const ec = cardDefOf(e.cardId); nsp = nsp || !!ec.nullifySpell; allsp = allsp || !!ec.nullifyAllSpell; }
+      for (const e of m.equips || []) {
+        const ec = cardDefOf(e.cardId);
+        nsp = nsp || !!ec.nullifySpell; allsp = allsp || !!ec.nullifyAllSpell;
+        // 禁魔权杖等装备：aura nullify 在开战准备阶段生效，才能抢在敌方法术结算前封锁
+        if ((e.fx || []).some(f => f.trigger === 'aura' && f.op === 'nullify')) nsp = true;
+      }
       if (m._silenced) { nsp = false; allsp = false; }
       if (allsp) ctx.fieldPlayers.forEach(t => { ctx.spellBlock.add(t); if (t !== pid && m.nullifyLeft) (ctx.nullifier[t] = ctx.nullifier[t] || []).push(m); });
       if (nsp) ctx.fieldPlayers.filter(t => t !== pid).forEach(t => { ctx.spellBlock.add(t); if (m.nullifyLeft) (ctx.nullifier[t] = ctx.nullifier[t] || []).push(m); });
@@ -1624,7 +1665,7 @@ window.Engine = (function () {
       firstHitReduce: m.firstHitReduce || 0, firstAttackBase: !!m.firstAttackBase,
     };
     for (const e of m.equips || []) {
-      if (ctx.disarmEnemy) continue;
+      if (m._disarmed) continue;
       const ec = cardDefOf(e.cardId);
       flags.defense += (ec.defense || 0);
       for (const f of e.fx || []) if (f.op === 'defense') flags.defense += (f.n || 0);
@@ -1736,11 +1777,11 @@ window.Engine = (function () {
       if (!fxCondMet(g, ctx, m, owner, f)) continue;
       applyUnitFx(g, m, owner, f, ctx);
     }
-    // 装备附带的战斗前触发效果（金币/回血/召唤/偷取等非数值型 aura）
+    // 装备附带的战斗前触发效果（aura 非数值型：金币/回血/召唤/偷取等；以及 battlecry 开战前触发）
     for (const e of m.equips || []) {
       for (const f of e.fx || []) {
-        if (f.trigger !== 'aura') continue;
-        if (['atk', 'hp', 'decay', 'slot', 'defense'].includes(f.op)) continue;
+        if (f.trigger !== 'aura' && f.trigger !== 'battlecry') continue;
+        if (['atk', 'hp', 'decay', 'slot', 'defense', 'nullify'].includes(f.op)) continue;
         if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p) continue;
         applyUnitFx(g, m, owner, f, ctx, true);
       }
@@ -2017,7 +2058,11 @@ window.Engine = (function () {
       }
       // ═════════ 新卡池扩展 op（补齐原表 186 张需裁定卡） ═════════
       case 'addGrow': m.grow = { a: (m.grow && m.grow.a || 0) + 1, h: (m.grow && m.grow.h || 0) + 1 }; log(g, `「${m.name}」获得成长（每胜 +1/+1）`); return;
-      case 'insight': log(g, `${owner.name}「${m.name}」${f.text || '观察敌方部署'}`); return;
+      case 'insight': {
+        const seen = oppUnits().map(({ om }) => om.name);
+        log(g, `${owner.name}「${m.name}」${f.text || '观察敌方部署'}：${seen.length ? '敌方派出 ' + seen.join('、') : '敌方本场未派随从'}`);
+        return;
+      }
       case 'predict': {
         const eu = oppUnits()[0];
         const hit = eu && eu.om.rarity === f.rarity;
@@ -3146,6 +3191,11 @@ window.Engine = (function () {
         }
         // 暴力掠夺：该随从获胜时抢夺金币
         if (wm._stealOnWin > 0) targets.forEach(tid => { const tp = g.players[tid]; const take = Math.min(tp.gold || 0, wm._stealOnWin); tp.gold -= take; wp.gold += take; log(g, `${wp.name} 的「${wm.name}」抢夺 ${tp.name} ${take} 金币`); });
+        // 恶魔猎手：获胜后按自身剩余生命为基地回复
+        if (wm._winHealRemain) {
+          const hn = Math.max(0, wm.hp || 0);
+          if (hn > 0) { healBase(wp, hn); res.hits.push({ pid: winner, heal: hn }); log(g, `${wp.name} 的「${wm.name}」获胜，基地回复 ${hn} 点生命`); }
+        }
         applyWin(g, wm, wp);
       } else {
         // 决胜期平局余波：残局里双方同归于尽 / 都打不死对方时，只靠攻击力递增仍可能无限平局。
@@ -3196,6 +3246,15 @@ window.Engine = (function () {
         }
       }
       delete g._probBonus;
+      // 缴械恢复：被缴械随从的装备属性层原样加回（装备本身没有消失，只是本场失效）
+      if (ctx._disarmRestore) {
+        for (const rec of ctx._disarmRestore) {
+          for (const md of rec.mods) {
+            if (!(rec.m.mods || []).some(x => x.id === md.id)) addStatMod(rec.m, md);
+          }
+        }
+        ctx._disarmRestore = null;
+      }
       // 冷却
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];

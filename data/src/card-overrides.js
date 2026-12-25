@@ -153,6 +153,8 @@ module.exports = {
   },
   // 恶魔猎手：如果获胜，按剩余生命回复基地
   x080: { fx: [], flags: { winHealRemain: true } },
+  // 首席建造官：战斗结束后推进建造防御塔进度（0/100，满 100 获得防御塔）
+  x098: { fx: [{ trigger: 'onEnd', op: 'buildTower', times: 100 }] },
 
   // ═════════ 平衡性调整：双重攻击装备（2026-12-24） ═════════
   // 双重攻击本身已只对随从对战生效、对基地不翻倍；这里把附带攻击加成整体 -1，
@@ -231,7 +233,7 @@ module.exports = {
   x104: { fx: [], flags: { firstAttackBase: true } },
   x105: { fx: [{ trigger: 'battlecry', op: 'atk', n: 2, dur: 'perm', cond: 'lastLose' }] },
   // 重甲矮人：可装备两件物品
-  x108: { fx: [], kw: ['extraEquip'], flags: { extraEquipSlots: 1 } },
+  x108: { fx: [], kw: ['extraEquip'], flags: { extraEquipSlots: 99 } },
   // 首席锻造师：战斗结束后锻造装备（≤70 普通，>70 稀有）
   x109: { fx: [{ trigger: 'onEnd', op: 'forgeEquip' }] },
   x112: {
