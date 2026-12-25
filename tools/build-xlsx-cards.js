@@ -425,6 +425,20 @@ function compileRow(line, idx, isToken, tokenIdx) {
     if (ov.tags) card.tags = [...new Set([...(card.tags || []), ...ov.tags])];
     card.overridden = true;
   }
+  // 持续效果：确保卡面 fx 里的大回合时长同步到 text（若覆盖表已写明持续 X 个大回合则保留）
+  if (type === 'spell' && !/持续\s*\d+\s*个?大回合/.test(card.text || '')) {
+    const auraFx = (card.fx || []).concat(card.choices ? card.choices.flatMap(c => c.fx || []) : []).find(f => f.op === 'fieldAura' || f.op === 'perRoundHeal' || f.op === 'perRoundGold');
+    if (auraFx) card.text = `${card.text}（持续 ${auraFx.big || 2} 个大回合）`;
+  }
+  // #14 / #17：法术卡面文本未写「永久」的负向属性减益不得永久残留到后续回合或板凳随从，统一改成本场有效（dur:'battle'）
+  if (type === 'spell' && !(card.text || '').includes('永久')) {
+    const fixNeg = arr => (arr || []).forEach(f => {
+      if ((f.op === 'atk' || f.op === 'hp') && (f.n || 0) < 0 && f.dur === 'perm') f.dur = 'battle';
+      if (f.op === 'enemyStat' && ((f.atk || 0) < 0 || (f.hp || 0) < 0) && f.dur === 'perm') f.dur = 'battle';
+    });
+    fixNeg(card.fx);
+    (card.choices || []).forEach(c => fixNeg(c.fx));
+  }
   if (isToken) { card.token = true; }
   if (idx >= baseLines.length && !isToken) card.generated = true;
   if (type === 'spell') {

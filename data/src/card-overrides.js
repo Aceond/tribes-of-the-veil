@@ -377,12 +377,14 @@ module.exports = {
   x248: { fx: [{ trigger: 'battlecry', op: 'eatAlly', name: '龙蛋' }] },
   // 稚嫩的龙王子 / 白龙王子：获胜 1 次或花 2 金币长大（永久 +2/+2）
   x254: {
+    text: '需要获得1次胜利、或投入2金币让其长大（永久 +2/+2）。可点击手牌上的「投金进化」主动投入金币，或派遣上场触发战吼时自动投金（已成长过的不会重复成长）。',
     fx: [
       { trigger: 'battlecry', op: 'growUp', gold: 2, atk: 2, hp: 2 },
       { trigger: 'onWin', op: 'growUpWin', atk: 2, hp: 2 },
     ],
   },
   x267: {
+    text: '需要获得1次胜利、或投入2金币让其长大（永久 +2/+2）。可点击手牌上的「投金进化」主动投入金币，或派遣上场触发战吼时自动投金（已成长过的不会重复成长）。',
     fx: [
       { trigger: 'battlecry', op: 'growUp', gold: 2, atk: 2, hp: 2 },
       { trigger: 'onWin', op: 'growUpWin', atk: 2, hp: 2 },
@@ -390,16 +392,17 @@ module.exports = {
   },
   // 蓝龙战士：战斗结束后永久获得法术伤害 +1
   x257: { fx: [{ trigger: 'onEnd', op: 'spellDmgPerm', n: 1 }] },
-  // 迷惘的龙王子：攻击 -1；获胜或花 2 金币解除迷惘（+1 攻恢复）
+  // 迷惘的龙王子：迷惘光环；获胜或花 2 金币解除迷惘（+1 攻恢复）
   x258: {
     atk: 1,
+    text: '自身攻击 -1（迷惘期间为 1 攻）。投入 2 金币（点手牌「投金清醒」或上场战吼自动投金）或获胜 1 次可解除迷惘并恢复 +1 攻击（变为 2 攻）。',
     fx: [
       { trigger: 'battlecry', op: 'unconfuse', gold: 2, atk: 1 },
       { trigger: 'onWin', op: 'unconfuse', gold: 0, atk: 1 },
     ],
   },
   // 食龙幼龙：可吞食普通龙族随从
-  x260: { fx: [{ trigger: 'battlecry', op: 'eatAlly', race: 'dragon', rarity: 'common' }] },
+  x260: { text: '可以将普通龙族卡丢给它。可点击手牌上的「投喂龙卡」手动挑选要吞食的普通龙族随从（立即继承身材，被吃者的装备退回装备栏）；未手动投喂时，派遣上场会在战吼阶段自动吞食一只。', fx: [{ trigger: 'battlecry', op: 'eatAlly', race: 'dragon', rarity: 'common' }] },
   // 骸骨龙：若对手是亡灵，获得复活
   x261: { kw: [], fx: [{ trigger: 'battlecry', op: 'grantRevive', cond: 'enemyRace:undead' }], flags: { revive: false } },
   // 黑龙战士：下一个在此战场的友方随从永久 +1 攻击
@@ -410,7 +413,7 @@ module.exports = {
   x269: { fx: [{ trigger: 'onEnd', op: 'gainByEnemyGold' }] },
   x270: { fx: [{ trigger: 'onEnd', op: 'gainByEnemyGold' }] },
   // 食龙巨龙：无视防御 + 可吞食稀有龙族随从
-  x274: { kw: ['pierce'], fx: [{ trigger: 'battlecry', op: 'eatAlly', race: 'dragon', rarity: 'rare' }], flags: { pierce: true } },
+  x274: { kw: ['pierce'], text: '无视敌方防御。可以将稀有龙族卡丢给它：点击手牌「投喂龙卡」手动挑选稀有龙族随从吞噬（继承身材，装备退回）；未手动投喂时上场战吼自动吞食一只。', fx: [{ trigger: 'battlecry', op: 'eatAlly', race: 'dragon', rarity: 'rare' }], flags: { pierce: true } },
   // 五帝龙：每次使用后退化（-1/-1）；战后花 3 金币可免退化
   x279: { fx: [{ trigger: 'onEnd', op: 'degradeUnlessPay', gold: 3, atk: -1, hp: -1 }] },
   // 伊瑟拉：查看两个战场的敌人部署（信息型）
@@ -432,7 +435,7 @@ module.exports = {
   // 死亡之翼：所有战场的敌方随从攻/血 -2（本场）
   x288: { fx: [], flags: { enemyAura: { atk: -2, hp: -2 } } },
   // 腐化巨龙：无视防御 + 敌方法术无效 + 可吞食史诗龙族随从
-  x291: { kw: ['pierce', 'nullify'], fx: [{ trigger: 'battlecry', op: 'eatAlly', race: 'dragon', rarity: 'epic' }], flags: { pierce: true, nullifySpell: true } },
+  x291: { kw: ['pierce', 'nullify'], text: '无视敌方防御，敌方法术效果无效。可以将史诗龙族卡丢给它：点击手牌「投喂龙卡」手动挑选史诗龙族随从吞噬（继承身材，装备退回）；未手动投喂时上场战吼自动吞食一只。', fx: [{ trigger: 'battlecry', op: 'eatAlly', race: 'dragon', rarity: 'epic' }], flags: { pierce: true, nullifySpell: true } },
 
   // ═════════ 元素 ═════════
   // 元素商人 / 配方学者：战斗结束后置换一张低阶元素材料
@@ -528,10 +531,12 @@ module.exports = {
   x427: { fx: [{ trigger: 'cast', op: 'copyEnemySpell' }] },
   // 燃烧一切：选一项持续触发（每大回合金币 +1 / 该战场每场敌方随从 -1/-1 持续生效）
   x430: {
-    kw: ['choice'], fx: [], choiceCount: 1,
+    kw: ['choice'], choiceCount: 1,
+    text: '抉择一项持续触发（持续 3 个大回合）：1. 施放时立即金币 +1，此后每个大回合开始再 +1（共 3 次）；2. 该战区敌方随从每小回合结算时本场攻击 -1、生命 -1（持续 3 个大回合）。',
+    fx: [],
     choices: [
-      { label: '每大回合金币 +1', fx: [{ op: 'perRoundGold', n: 1 }] },
-      { label: '每回合敌方随从 -1/-1', fx: [{ op: 'fieldAura', kind: 'drain', atk: 1, hp: 1, label: '燃烧一切' }] },
+      { label: '每大回合金币 +1（持续 3 大回合，施放先 +1）', fx: [{ op: 'perRoundGold', n: 1, big: 3, label: '燃烧一切' }] },
+      { label: '该战区敌方每小回合 -1/-1（持续 3 大回合）', fx: [{ op: 'fieldAura', kind: 'drain', atk: 1, hp: 1, big: 3, label: '燃烧一切' }] },
     ],
   },
   // 展开双翼：己方随从 -2 攻击（永久），获得闪避一次攻击
@@ -542,18 +547,15 @@ module.exports = {
   x439: { fx: [{ trigger: 'cast', op: 'hp', n: 3, dur: 'perm', p: 0.5 }] },
   // 绿龙环绕：己方基地回复 3 + 手牌中绿龙数量
   x441: { fx: [{ trigger: 'cast', op: 'healByCount', by: 'greenDragon', add: 3 }] },
-  // 魔法涌动：本战场所有概率触发 +20%
-  x442: { fx: [{ trigger: 'cast', op: 'fieldProb', n: 0.2 }] },
-  // 魔法环绕：本战场所有法术伤害 +2
-  x443: { fx: [{ trigger: 'cast', op: 'fieldSpellDmg', n: 2 }] },
-  // 黑龙火焰：对敌方随从造成「手牌中黑龙数量」的伤害
-  x444: { fx: [{ trigger: 'cast', op: 'dmgByCount', by: 'blackDragon' }] },
-  // 巨龙祝福：本战场己方随从攻击 +1、生命 +2
-  x445: { fx: [{ trigger: 'cast', op: 'fieldAllyBuff', atk: 1, hp: 2 }] },
+  // 黑龙火焰：对一个敌方随从造成「手牌中黑龙牌数量」的伤害
+  x444: { text: '对一个敌方随从造成你手中黑龙牌数量的伤害（手牌里名字含「黑龙」或「黑色巨龙」的牌每张计 1 点伤害，不含这张法术本身；未手动指定目标时攻击当前攻击力最高的敌方存活随从）。', fx: [{ trigger: 'cast', op: 'dmgByCount', by: 'blackDragon' }] },
   // 蓝龙吐息：将敌方随从攻击力永久修正为 5
   x446: { fx: [{ trigger: 'cast', op: 'setEnemyAtk', n: 5 }] },
-  // 巨龙传送门：按 40/30/20/9/1% 召唤随机稀有度龙族随从率先攻击
-  x447: { fx: [{ trigger: 'cast', op: 'randomDragonSummon' }] },
+  // 巨龙传送门：施放召唤 1 只，并在持续 3 个大回合内每个大回合首次结算再召唤 1 只
+  x447: {
+    text: '持续触发（持续 3 个大回合）：施放时立即随机召唤 1 只巨龙率先发起攻击；在持续 3 个大回合内，每个大回合该战区首次结算战斗时，再召唤 1 只巨龙率先发起攻击。（稀有度概率：普通 40% / 稀有 30% / 史诗 20% / 传说 9% / 神话 1%）',
+    fx: [{ trigger: 'cast', op: 'randomDragonSummon' }, { trigger: 'cast', op: 'fieldAura', kind: 'summonDragon', big: 3, label: '巨龙传送门' }],
+  },
   // 元素浮现：获得一张低阶元素材料
   x448: { fx: [{ trigger: 'cast', op: 'drawElement', n: 1 }] },
   // 冰原撞击：本回合己方基地受伤时敌方基地受到同量伤害
@@ -622,15 +624,15 @@ module.exports = {
   x457: { fx: [{ trigger: 'cast', op: 'hp', n: 2, dur: 'perm' }, { trigger: 'cast', op: 'heal', n: 4 }] },
 
   // ───────── 法术触发修复与卡牌平衡（2026-12-25） ─────────
-  // 持续触发类法术：改为持久战场光环 / 每回合触发（此前只结算一次或只本场一次性生效）
-  // 修缮营地：持续触发——每大回合开始己方基地 +3 生命
-  x438: { fx: [{ trigger: 'cast', op: 'perRoundHeal', n: 3, label: '修缮营地' }] },
-  // 魔法涌动：持续触发——该战区所有触发概率 +20%（敌我双方，持续生效）
-  x442: { fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'prob', n: 0.2, label: '魔法涌动' }] },
-  // 魔法环绕：持续触发——该战区所有法术伤害 +2（敌我双方，持续生效）
-  x443: { fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'spellDmg', n: 2, label: '魔法环绕' }] },
-  // 巨龙祝福：持续触发——该战区友方随从每场 +1/+2（持续生效）
-  x445: { fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'allyBuff', atk: 1, hp: 2, label: '巨龙祝福' }] },
+  // 持续触发类法术：改为持久战场光环 / 每回合触发（此前只结算一次或只本场一次性生效），并写明持续大回合数
+  // 修缮营地：持续触发——施放立即 +3，之后每大回合开始基地 +3（共持续 3 个大回合）
+  x438: { text: '持续触发（持续 3 个大回合）：施放时立即为己方基地回复 3 点生命，之后每个大回合开始时再自动回复 3 点基地生命（共 3 次大回合触发）。', fx: [{ trigger: 'cast', op: 'perRoundHeal', n: 3, big: 3, label: '修缮营地' }] },
+  // 魔法涌动：持续触发——该战区所有触发概率 +20%（敌我双方，持续 2 个大回合）
+  x442: { text: '持续触发（持续 2 个大回合）：该战区的所有触发概率提升 20%（敌我双方都生效）。施放后持续 2 个大回合，期间每个小回合战场结算自动生效。', fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'prob', n: 0.2, big: 2, label: '魔法涌动' }] },
+  // 魔法环绕：持续触发——该战区所有法术伤害 +2（敌我双方，持续 2 个大回合）
+  x443: { text: '持续触发（持续 2 个大回合）：该战区的所有法术伤害增加 2（敌我双方都生效）。施放后持续 2 个大回合，期间每个小回合施放法术时自动生效。', fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'spellDmg', n: 2, big: 2, label: '魔法环绕' }] },
+  // 巨龙祝福：持续触发——该战区友方随从每小回合 +1/+2（持续 2 个大回合）
+  x445: { text: '持续触发（持续 2 个大回合）：该战区的己方出战随从每小回合获得本场攻击 +1、生命 +2（战后恢复，不永久残留）。施放后持续 2 个大回合自动生效。', fx: [{ trigger: 'cast', op: 'fieldAura', kind: 'allyBuff', atk: 1, hp: 2, big: 2, label: '巨龙祝福' }] },
   // 元素浮现：战斗结束后获得一张低阶元素（触发时机修正为战后）
   x448: { fx: [{ trigger: 'onEnd', op: 'drawElement', n: 1 }] },
   // 索尔格林：判定 2 次，每次 50% 概率召唤一个「大胡子」率先攻击（此前只判定 1 次）

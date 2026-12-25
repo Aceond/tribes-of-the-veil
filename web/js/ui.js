@@ -186,6 +186,28 @@
     return Promise.resolve(r);
   }
 
+  // #11 投金进化 / 投喂龙卡按钮绑定（主持台可代任意席位操作，传入 p.id）
+  function bindExtraMinionBtns(rootEl, p) {
+    if (!rootEl || !p) return;
+    rootEl.querySelectorAll('[data-invest]').forEach(b => b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (!b.disabled) act('invest', { pid: p.id, uid: b.dataset.invest });
+    });
+    rootEl.querySelectorAll('[data-feedopen]').forEach(b => b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (b.disabled) return;
+      const eaterUid = b.dataset.feedopen;
+      window.CardView.openFeedModal(G, p.id, eaterUid, foodUid => act('feed', { pid: p.id, uid: eaterUid, foodUid }));
+    });
+  }
+  function evDrawsChipsHTML(evDraws) {
+    if (!evDraws || !evDraws.length) return '';
+    return `<div class="eventdraws">跑团抽到的卡（点 ℹ 看详情）：${evDraws.map(d => {
+      const dc = (window.CARDS || []).find(x => x.name === d.name) || {};
+      return `<span class="evdraw-chip"><b>${esc(d.name)}</b>${dc.type === 'minion' ? ` ${dc.atk}/${dc.hp}` : ''}${dc.id ? ` <button type="button" class="cinfo-mini" data-cinfo="${esc(dc.id)}" title="查看卡牌详情">ℹ</button>` : ''}</span>`;
+    }).join('')}</div>`;
+  }
+
   // ───────── 存档 ─────────
   // v2：跑团事件改用事件组数据（gXX:n）。旧版 ev 编号的存档不再兼容，直接作废重新开局。
   const SAVE_KEY = 'wowtribes.save.v2';
@@ -529,16 +551,12 @@
     <h2>备战 · ${esc(p.name)}</h2>
     <div class="res">🪙 ${p.gold}　🏰 ${p.hp}　${p.freeDraws ? `<span class="free">免费抽卡 ×${p.freeDraws}</span>` : ''}</div>
   </div>
+  ${window.CardView.publicResHTML(G, sel.player)}
+  ${window.CardView.activeAurasHTML(G)}
   ${mySlots < E.MINION_CAP ? `<div class="duelneed">⚠ 进入决斗前必须带满 ${E.MINION_CAP} 格随从：${esc(p.name)} 当前 <b>${mySlots}/${E.MINION_CAP}</b>，还差 <b>${E.MINION_CAP - mySlots}</b> 格。请用金币抽「种族随从 / 中立随从」补齐（不再自动补齐）。</div>` : ''}
-  ${evDraws.length ? `<div class="eventdraws">跑团抽到的卡：${evDraws.map(d => `<b>${esc(d.name)}</b>`).join('、')}</div>` : ''}
+  ${evDrawsChipsHTML(evDraws)}
   ${blocked ? `<div class="discardwarn">事件抽卡后随从超出 ${E.MINION_CAP} 格上限：请处理多余的随从（还需腾出 <b>${p.discardNeed}</b> 格）——可以<b>出售</b>多余随从按稀有度换金币，也可以<b>丢弃</b>（不返还金币）。</div>` : ''}
-  ${pending ? `<div class="discardwarn">抽到随从「${esc(pending.name)}」，但随从格已满 ${E.MINION_CAP} 格：可以选一张旧随从替换，也可以<b>直接出售 / 丢弃刚抽到的这张新卡</b>（不占随从格）。
-    <div class="pendcard">${cardHTML(window.CARD_BY_ID[pending.cardId], { inst: pending, pid: p.id })}</div>
-    <div class="replrow">${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
-      <button class="btn sm gold" data-sellpend="1">出售新卡（+${E.SELL[pending.rarity] || 1} 金）</button>
-      <button class="btn sm danger" data-discardpend="1">丢弃新卡</button>
-    </div>
-  </div>` : ''}
+  ${pending ? window.CardView.pendingPanelHTML(G, p) : ''}
   <div class="drawbar">
     <span class="lbl">抽卡（每次 ${cost} 金）</span>
     <button class="btn primary" data-pool="minion" ${locked ? 'disabled' : ''}>种族随从</button>
@@ -557,9 +575,10 @@
       const uc = E.upgradeCost(mn);
       const skill = E.isSkillRarity(mn);
       return `<div class="slot">
-        ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid })}
+        ${cardHTML(c, { inst: mn, pid: p.id, sel: sel.minion === mn.uid, game: G })}
         <div class="acts">
           ${locked ? '' : `<button class="btn sm ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>`}
+          ${window.CardView.minionExtraBtnsHTML(G, p.id, mn, locked)}
           ${pending ? '' : `<button class="btn sm danger" data-sell="${mn.uid}">出售</button>`}
           ${blocked ? `<button class="btn sm danger" data-discard="${mn.uid}">丢弃</button>` : ''}
         </div>
@@ -600,6 +619,7 @@
     });
     m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { });
     const pso = document.querySelector('#btnPrepSort'); if (pso) pso.onclick = () => act('sortHand', { pid: p.id });
+    bindExtraMinionBtns(m, p);
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       act('upgrade', { pid: p.id, uid: b.dataset.up });
@@ -827,7 +847,7 @@
       return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''} ${ffx.cls} ${spellCur ? 'spell-aura' : ''} ${bcp && bcp.fieldId === f.id ? 'just-revealed' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
         <div class="d2-box">
-          <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}</div>
+          <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}${d.revealed ? window.CardView.battleLogBtnHTML(G, null, f.id) : ''}</div>
           <div class="d2-units">${unitsHTML}</div>
           ${spChips.length ? `<div class="d2-spl">${spChips.join('')}</div>` : ''}
           ${ffx.html}${spellCur ? `<div class="spell-burst ${revealStep % 2 ? 'fx-a' : 'fx-b'}">✦</div>` : ''}
@@ -838,15 +858,7 @@
 
     // ── 左侧手牌 / 操作 ──
     const pc = p.pendingCard;
-    const pendHTML = (pc && !d.revealed && !hh) ? `<div class="d2-pending">
-      <div><b>抽到随从「${esc(pc.name)}」，但随从格已满 ${E.MINION_CAP} 格</b>　可以替换一张旧随从，也可以直接出售 / 丢弃刚抽到的这张新卡</div>
-      <div class="d2-pendrow">
-        <span class="d2-pendmini"><img src="${Art.url(window.CARD_BY_ID[pc.cardId])}" alt=""><b>${esc(pc.name)}</b></span>
-        ${p.minions.map(mn => `<button class="btn sm" data-replace="${mn.uid}">替换「${esc(mn.name)}」</button>`).join('')}
-        <button class="btn sm gold" data-sellpend="1">出售新卡（+${E.SELL[pc.rarity] || 1} 金）</button>
-        <button class="btn sm danger" data-discardpend="1">丢弃新卡</button>
-      </div>
-    </div>` : '';
+    const pendHTML = (pc && !d.revealed && !hh) ? window.CardView.pendingPanelHTML(G, p) : '';
 
     m.innerHTML = `<div class="duel2">
   ${head}
@@ -861,8 +873,8 @@
             const uc = E.upgradeCost(mn);
             const skill = E.isSkillRarity(mn);
             return `<div class="d2-mslot">
-              ${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling' })}
-              ${d.revealed ? '' : `<button class="btn sm d2-up ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>`}
+              ${cardHTML(window.CARD_BY_ID[mn.cardId], { inst: mn, pid: p.id, sel: sel.minion === mn.uid, cls: usable ? '' : 'cooling', game: G })}
+              <div class="d2-msbtns">${d.revealed ? '' : `<button class="btn sm d2-up ${skill ? 'gold' : ''}" data-up="${mn.uid}" ${uc === null ? 'disabled' : ''}>${uc === null ? '已升级' : `${skill ? '强化技能 ' : '升级 '}${uc} 金`}</button>`}${window.CardView.minionExtraBtnsHTML(G, p.id, mn, !!d.revealed || !!pc)}</div>
             </div>`;
           }).join('') || '<div class="dim">还没有随从</div>'}
         </div>
@@ -899,12 +911,14 @@
                <button class="btn ghost sm d2-go" id="btnNextSub" ${(!revealDone || bcp) ? 'disabled title="正在结算或等待抉择，不能跳过"' : ''}>${revealing ? '结算中…' : (bcp ? '等待抉择…' : `主持推进（兜底）${d.sub >= G.cfg.subRounds ? '下个大回合 →' : '下个小回合 →'}`)}</button>`
             : `${(!hh) ? `<button class="btn ${p.duelReady ? 'gold' : 'primary'} d2-go" id="btnDuelReady" ${(!p.duelReady && (!readyToResolve || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>` : ''}
                <button class="btn d2-go" id="btnResolve" ${readyToResolve ? '' : 'disabled title="还有战场没有派随从，不能空放"'}>主持揭晓</button>`}
-          <span class="d2-lbl">${window.CardView.duelHistoryBtnHTML(G, 'hDuelHistDuel')}</span>
+          <span class="d2-lbl">${window.CardView.duelHistoryBtnHTML(G, 'hDuelHistDuel')}${window.CardView.battleLogBtnHTML(G, null)}</span>
         </div>
       </footer>
     </section>
     <div class="d2-div" aria-hidden="true"></div>
     <section class="d2-right">
+      ${window.CardView.duelResStripHTML(G, sel.player)}
+      ${window.CardView.activeAurasHTML(G)}
       <div class="bchoice-slot">${bcp ? window.CardView.battleChoiceHTML(G, bcp, true, '主持台 / 对应玩家可点击选项') : ''}</div>
       ${fieldsHTML}
       <div class="d2-note">${d.revealed ? '按 A → B → C → D → F 顺序逐场揭晓；右侧逐条列出谁对谁造成了多少伤害。' : '暗置阶段：只有自己派出的随从 / 法术可见，对手一律显示「暗置中」；揭晓后显示逐条伤害明细。'}</div>
@@ -930,6 +944,7 @@
     });
     m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('sellPending', { pid: p.id }); });
     m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.spell = null; act('discardPending', { pid: p.id }); });
+    bindExtraMinionBtns(m, p);
     m.querySelectorAll('[data-up]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       if (b.disabled) return;

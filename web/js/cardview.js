@@ -19,9 +19,12 @@ window.CardView = (function () {
     const race = (window.RACES || []).find(r => r.id === c.race);
     const inst = opts.inst;
     const isMinion = c.type === 'minion' || (inst && inst.atk !== undefined && !c.type);
-    const atk = inst ? inst.atk : c.atk;
+    const hasBattleAtk = !!(inst && inst._atkNow != null && inst._atkNow !== undefined);
+    const atk = inst ? (hasBattleAtk ? inst._atkNow : inst.atk) : c.atk;
+    const atkCls = hasBattleAtk ? (inst._atkNow > inst.atk ? 'atk-up' : inst._atkNow < inst.atk ? 'atk-down' : '') : '';
     const hp = inst ? inst.hp : c.hp;
     const maxHp = inst ? inst.maxHp : c.hp;
+    const justGot = !!opts.justDrawn || !!(inst && opts.game && opts.pid != null && (((opts.game.players || [])[opts.pid] || {}).justDrawnUids || []).includes(inst.uid));
     const stars = inst && inst.level ? (E.isSkillRarity && E.isSkillRarity(inst) ? '✦' : '★') : '';
     const wins = inst && inst.wins ? `胜${inst.wins}` : '';
     const cds = inst && opts.game && opts.game.phase === 'duel' && !E.minionUsable(opts.game, opts.pid, inst);
@@ -38,10 +41,12 @@ window.CardView = (function () {
       : '';
     const eq = inst && inst.equips && inst.equips.length
       ? `<div class="eq">${inst.equips.map(e => `<span title="${esc(e.text)}">${esc(e.name)}</span>`).join('')}</div>` : '';
-    return `<div class="card r-${c.rarity} t-${c.type || 'minion'} f-${c.race || 'neutral'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}" data-faction="${c.race || 'neutral'}">
+    return `<div class="card r-${c.rarity} t-${c.type || 'minion'} f-${c.race || 'neutral'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''} ${justGot ? 'just-got' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}" data-faction="${c.race || 'neutral'}">
   <div class="art"><img loading="lazy" src="${Art.url(c)}" onerror="this.onerror=null;this.src=Art.placeholder(window.CARD_BY_ID['${c.id}'])"></div>
+  <button type="button" class="cinfo" data-cinfo="${esc(c.id)}" data-cinst="${inst ? esc(inst.uid) : ''}" title="查看卡牌详情与属性来源">ℹ</button>
+  ${justGot ? '<span class="newtag">新抽到</span>' : ''}
   <div class="gem"></div>
-  ${isMinion ? `<div class="stats"><span class="atk">${atk}</span><span class="hp ${inst && inst.hp < maxHp ? 'hurt' : ''}">${hp}</span></div>` : ''}
+  ${isMinion ? `<div class="stats"><span class="atk ${atkCls}" title="${hasBattleAtk && inst._atkNow !== inst.atk ? `本场攻击 ${inst.atk}→${inst._atkNow}` : '攻击力'}">${atk}</span><span class="hp ${inst && inst.hp < maxHp ? 'hurt' : ''}">${hp}</span></div>` : ''}
   <div class="cname">${esc(inst ? inst.name : c.name)}</div>
   <div class="ctext">${esc(inst ? inst.text : c.text || '')}${kwBadges}${eq}</div>
   <div class="cmeta">
@@ -220,18 +225,287 @@ window.CardView = (function () {
     if (top > 2) el.scrollTop = top + (el.scrollHeight - h);
   }
 
-  // ───────── #1 备战公开资源栏：所有人可见金币 / 血量，绝不展示他人卡牌 ─────────
+  // ───────── #1 / #13 / #15 公开资源与准备状态栏：备战与决斗内都公开可见金币/血量与已/未准备名单 ─────────
   function publicResHTML(G, mePid) {
     if (!G || !G.players) return '';
+    const alive = G.players.filter(p => p.alive);
+    const subLine = pl => {
+      const slots = E.minionSlotCount ? E.minionSlotCount(pl.minions || []) : (pl.minionSlots != null ? pl.minionSlots : (pl.minionCount || 0));
+      return slots > 0 ? `<small class="dim">随从格 ${slots}/${E.MINION_CAP || 10}</small>` : '';
+    };
+    let summary = '', badgeOf = () => '';
+    if (G.phase === 'prep') {
+      const ready = alive.filter(p => p.ready), notReady = alive.filter(p => !p.ready);
+      summary = `<div class="rdy-summary">准备进度：<b>${ready.length}/${alive.length}</b>　${
+        notReady.length ? `<span class="st-wait">⏳ 未准备（${notReady.length}）：${notReady.map(p => esc(p.name) + (p.id === mePid ? '（你）' : '')).join('、')}</span>`
+          : `<span class="st-rdy">✔ 全员已准备</span>`}</div>`;
+      badgeOf = pl => pl.alive
+        ? (pl.ready ? `<span class="pubst st-rdy">✔ 已准备</span>` : `<span class="pubst st-wait">⏳ 未准备</span>`)
+        : '<span class="pubst dim">已出局</span>';
+    } else if (G.phase === 'duel' && G.duel) {
+      const d = G.duel;
+      const isSettle = d.revealed;
+      const flag = p => isSettle ? (p.duelConfirm || p.duelReady) : p.duelReady;
+      const yes = alive.filter(flag), no = alive.filter(p => !flag(p));
+      summary = `<div class="rdy-summary">${isSettle ? '结果确认' : '派遣准备'}进度：<b>${yes.length}/${alive.length}</b>　${
+        no.length ? `<span class="st-wait">⏳ 未确认（${no.length}）：${no.map(p => esc(p.name) + (p.id === mePid ? '（你）' : '')).join('、')}</span>`
+          : `<span class="st-rdy">✔ 全员已确认</span>`}</div>`;
+      badgeOf = pl => pl.alive
+        ? (flag(pl) ? `<span class="pubst st-rdy">✔ ${isSettle ? '已确认' : '已准备'}</span>` : `<span class="pubst st-wait">⏳ 未${isSettle ? '确认' : '准备'}</span>`)
+        : '<span class="pubst dim">已出局</span>';
+    } else {
+      badgeOf = pl => pl.alive ? '' : '<span class="pubst dim">已出局</span>';
+    }
     return `<div class="pubres" data-pubres="1">
-  <div class="pubres-h"><b>全场资源（公开）</b><small>其他玩家的卡牌内容仍保密，仅公开金币与基地生命</small></div>
+  <div class="pubres-h"><b>全场公开资源${G.phase === 'duel' ? '（决斗中实时可见）' : '与准备状态'}</b><small>金币、基地生命与准备状态公开；他人手牌内容保密</small></div>
+  ${summary}
   <div class="pubres-grid">
     ${G.players.map(pl => `<div class="pubres-card ${pl.id === mePid ? 'me' : ''} ${pl.alive ? '' : 'out'}" data-pubpid="${pl.id}">
       <div class="pubres-n"><b>${esc(pl.name)}</b>${pl.id === mePid ? '<i>（你）</i>' : ''}${pl.alive ? '' : '<i class="outtag">已出局</i>'}</div>
-      <div class="pubres-v"><span title="金币">🪙 ${pl.gold}</span><span title="基地生命">🏰 ${pl.hp}</span>${pl.ready && G.phase === 'prep' ? '<em class="dim">已准备</em>' : ''}</div>
+      <div class="pubres-v"><span title="金币">🪙 <b>${pl.gold}</b></span><span title="基地生命">🏰 <b>${pl.hp}</b></span>${badgeOf(pl)}</div>
+      ${G.phase === 'prep' && pl.alive ? subLine(pl) : ''}
     </div>`).join('')}
   </div>
 </div>`;
+  }
+
+  // 决斗内紧凑公开资源条（放在右栏顶部，不挤压左栏滚动区）
+  function duelResStripHTML(G, mePid) {
+    if (!G || !G.players) return '';
+    const d = G.duel;
+    const isSettle = !!(d && d.revealed);
+    const alive = G.players.filter(p => p.alive);
+    const flag = p => isSettle ? (p.duelConfirm || p.duelReady) : p.duelReady;
+    const noList = alive.filter(p => !flag(p));
+    const phaseTxt = G.phase === 'prep' ? '准备' : (isSettle ? '结果确认' : '派遣准备');
+    const noWord = isSettle ? '未确认' : '未准备';
+    return `<div class="d2-resstrip" data-pubres-duel="1">
+  <div class="drs-pills">${G.players.map(pl => `<span class="drs-pill ${pl.id === mePid ? 'me' : ''} ${pl.alive ? '' : 'out'}" data-drspid="${pl.id}"><b>${esc(pl.name)}</b><span>🪙${pl.gold}</span><span>🏰${pl.hp}</span>${!pl.alive ? '<i class="dim">出局</i>' : (G.phase === 'duel' ? (flag(pl) ? `<i class="st-rdy">✔已${isSettle ? '确认' : '准备'}</i>` : `<i class="st-wait">⏳未${isSettle ? '确认' : '准备'}</i>`) : (pl.ready ? '<i class="st-rdy">✔已准备</i>' : '<i class="st-wait">⏳未准备</i>'))}</span>`).join('')}</div>
+  <div class="drs-sum">公开资源（金币/生命/状态）· ${phaseTxt}：${alive.length - noList.length}/${alive.length}${noList.length ? ` · <span class="st-wait">${noWord}：${noList.map(p => esc(p.name)).join('、')}</span>` : ''}</div>
+</div>`;
+  }
+
+  // ───────── #18 持续法术光环与每大回合效果状态条 ─────────
+  function auraKindText(au) {
+    switch (au.kind) {
+      case 'prob': return `触发概率 +${Math.round((au.n || 0) * 100)}%`;
+      case 'spellDmg': return `法术伤害 +${au.n || 0}`;
+      case 'allyBuff': return `出战随从 +${au.atk || 0}/+${au.hp || 0}`;
+      case 'drain': return `敌方每小回合 -${au.atk || 1}/-${au.hp || 1}`;
+      case 'summonDragon': return '每大回合首次结算召唤巨龙';
+      default: return au.kind || '持续光环';
+    }
+  }
+  function activeAurasHTML(G) {
+    if (!G || !G.players) return '';
+    const chips = [];
+    for (const pl of G.players) {
+      const subRounds = (G.cfg && G.cfg.subRounds) || 4;
+      for (const au of (pl.fieldAuras || [])) {
+        const leftSubs = au.leftSubs != null ? au.leftSubs : (au.totalSubs || 0);
+        const leftBig = Math.max(1, Math.ceil(leftSubs / subRounds));
+        chips.push(`<span class="aura-chip" title="持续光环由 ${esc(pl.name)} 施放">✦ ${esc(pl.name)}·「${esc(au.src || '持续法术')}」@战场 ${esc(au.fieldId)}：${auraKindText(au)}（剩约 ${leftBig} 大回合 / ${leftSubs} 小回合）</span>`);
+      }
+      for (const rec of (pl.perRoundGoldList || [])) if ((rec.leftBig || 0) > 0) chips.push(`<span class="aura-chip gold" title="每大回合开始触发">🪙 ${esc(pl.name)}·${esc(rec.src || '持续金币')}：每大回合 +${rec.n}（还可触发 ${rec.leftBig} 个大回合）</span>`);
+      for (const rec of (pl.perRoundHealList || [])) if ((rec.leftBig || 0) > 0) chips.push(`<span class="aura-chip heal" title="每大回合开始触发">💚 ${esc(pl.name)}·${esc(rec.src || '持续回复')}：每大回合基地 +${rec.n}（还可触发 ${rec.leftBig} 个大回合）</span>`);
+    }
+    return chips.length ? `<div class="auras-bar"><b>生效中的持续法术（${chips.length}）：</b>${chips.join('')}</div>` : '';
+  }
+
+  // ───────── #12 满格抽到随从：完整新卡展示 + 可点击的完整旧随从网格替换 ─────────
+  function pendingPanelHTML(G, p) {
+    const pend = p && p.pendingCard;
+    if (!pend) return '';
+    const def = (window.CARD_BY_ID || {})[pend.cardId] || { id: pend.cardId, name: pend.name, type: 'minion', rarity: pend.rarity, race: pend.race, atk: pend.atk, hp: pend.maxHp, kw: pend.kw, text: pend.text };
+    const gain = (E.SELL && E.SELL[pend.rarity]) || 1;
+    return `<div class="discardwarn pend-wrap" data-pendpanel="1">
+  <div class="pend-wrap-h">⚠ 抽到随从「<b>${esc(pend.name)}</b>」，但随从格已满 ${E.MINION_CAP || 10} 格。请查看下方新卡详情后，<b>点击任意一张旧随从卡</b>完成替换；也可以直接出售 / 丢弃这张新卡。</div>
+  <div class="pend-cols">
+    <div class="pendnew">
+      ${cardHTML(def, { inst: pend, pid: p.id, justDrawn: true, cls: 'pend-new-card' })}
+      <div class="pend-desc">
+        <div><b>新抽到的卡：</b>${esc(def.name || pend.name)}（${E.RARITY_CN[pend.rarity] || ''}${E.TYPE_CN[def.type || 'minion'] || ''}）</div>
+        <div>基础身材：<b>${pend.atk}/${pend.maxHp}</b>${pend.level ? ` · 等级 ${pend.level}` : ''}</div>
+        <div class="pend-fulltext">${esc(pend.text || def.text || '')}</div>
+        <div class="pend-btns">
+          <button type="button" class="btn sm gold" data-sellpend="1">出售新卡（+${gain} 金）</button>
+          <button type="button" class="btn sm danger" data-discardpend="1">丢弃新卡</button>
+        </div>
+      </div>
+    </div>
+    <div class="pendtargets">
+      <div class="pendtargets-h">选择要替换掉的旧随从（共 ${p.minions.length} 张，点卡片即替换）：</div>
+      <div class="pend-grid">
+        ${(p.minions || []).map(mn => {
+          const cd = (window.CARD_BY_ID || {})[mn.cardId] || { id: mn.cardId, name: mn.name, type: 'minion', rarity: mn.rarity, race: mn.race, atk: mn.atk, hp: mn.maxHp, kw: mn.kw, text: mn.text };
+          return `<div class="pendtarget" data-replace="${mn.uid}" role="button" title="点击用「${esc(pend.name)}」替换「${esc(mn.name)}」">
+            ${cardHTML(cd, { inst: mn, pid: p.id, game: G })}
+            <div class="pend-cta">⇄ 点此替换</div>
+          </div>`;
+        }).join('') || '<div class="dim">没有可替换的旧随从</div>'}
+      </div>
+    </div>
+  </div>
+</div>`;
+  }
+
+  // ───────── #11 食龙系手动投喂选择弹窗 / 投金与投喂小按钮 ─────────
+  function minionExtraBtnsHTML(G, pid, mn, locked) {
+    if (!mn || locked) return '';
+    const p = G.players[pid];
+    const inv = E.investInfoOf ? E.investInfoOf(mn) : null;
+    let out = '';
+    if (inv && !inv.done) {
+      const poor = !p || p.gold < inv.gold;
+      out += `<button type="button" class="btn sm gold inv-btn" data-invest="${mn.uid}" ${poor ? 'disabled' : ''} title="投入 ${inv.gold} 金币，永久 +${inv.atk}/+${inv.hp}">${inv.label} ${inv.gold}金</button>`;
+    }
+    const ef = E.eatFilterOf ? E.eatFilterOf(mn) : null;
+    if (ef) {
+      const hasFood = (p && p.minions || []).some(x => E.eatMatches(mn, x, ef));
+      out += `<button type="button" class="btn sm feed-btn" data-feedopen="${mn.uid}" ${!hasFood || locked ? 'disabled' : ''} title="${hasFood ? '从手牌挑一张龙卡投喂给它（继承身材，装备退回）' : '手牌中没有符合它食量的龙族随从'}">投喂龙卡</button>`;
+    }
+    return out;
+  }
+
+  function openFeedModal(G, pid, eaterUid, onPick) {
+    const p = G && G.players && G.players[pid];
+    const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
+    if (!p || !m || !body) return;
+    const eater = p.minions.find(x => x.uid === eaterUid);
+    if (!eater) return;
+    const ef = E.eatFilterOf(eater);
+    const foods = p.minions.filter(x => E.eatMatches(eater, x, ef));
+    const filterDesc = `${ef && ef.rarity ? (E.RARITY_CN[ef.rarity] || '') : ''}${ef && ef.race ? ((window.RACES || []).find(r => r.id === ef.race) || {}).name || ef.race : ''}${ef && ef.name ? '「' + ef.name + '」' : ''}随从`;
+    m.hidden = false;
+    body.innerHTML = `<div class="dexhead histhead"><h2>🐉 给「${esc(eater.name)}」投喂龙卡 <small>只能投喂：${esc(filterDesc)} · 被吃者的装备会退回装备栏</small></h2><button class="btn ghost" id="feedClose">取消</button></div>
+  <div class="feed-modal">
+    <div class="feed-eater"><div class="pendtargets-h">吞噬者（当前 ${eater.atk}/${eater.maxHp}）：</div>${cardHTML((window.CARD_BY_ID || {})[eater.cardId] || eater, { inst: eater, game: G, pid: pid })}</div>
+    <div class="feed-foods"><div class="pendtargets-h">可投喂的目标（${foods.length} 张，点击即喂）：</div><div class="pend-grid">${
+      foods.map(fd => `<div class="pendtarget" data-feedpick="${fd.uid}" role="button">${cardHTML((window.CARD_BY_ID || {})[fd.cardId] || fd, { inst: fd, game: G, pid: pid })}<div class="pend-cta">🐉 投喂给「${esc(eater.name)}」（+${fd.atk}/+${fd.maxHp}）</div></div>`).join('') || '<div class="dim">手牌中没有符合它食量的其他龙族随从</div>'
+    }</div></div>
+  </div>`;
+    body.querySelector('#feedClose').onclick = () => { m.hidden = true; };
+    body.querySelectorAll('[data-feedpick]').forEach(el => {
+      el.onclick = e => {
+        e.preventDefault(); e.stopPropagation();
+        m.hidden = true;
+        if (typeof onPick === 'function') onPick(el.dataset.feedpick);
+      };
+    });
+  }
+
+  // ───────── #19 详细战斗日志弹窗（按战场查看 / 全场总日志） ─────────
+  function stripHtml(s) { return String(s == null ? '' : s).replace(/<[^>]+>/g, ''); }
+  function fieldLogsOf(G) {
+    const out = [];
+    const d = G && G.duel;
+    if (d) {
+      for (const r of (d.results || [])) if (r) out.push({ field: r.field, winner: r.winner, logs: r.logs || [] });
+      if (!out.length && Array.isArray(d.history) && d.history.length) {
+        const last = d.history[d.history.length - 1];
+        for (const r of (last.results || [])) if (r) out.push({ field: r.field, winner: r.winner, logs: r.logs || [] });
+      }
+    }
+    return out;
+  }
+  function battleLogBtnHTML(G, id, fieldId) {
+    const n = fieldId ? (fieldLogsOf(G).find(x => x.field === fieldId) || { logs: [] }).logs.length : fieldLogsOf(G).reduce((s, x) => s + (x.logs ? x.logs.length : 0), 0);
+    return `<button type="button" class="btn sm blog-btn" ${id ? `id="${esc(id)}"` : ''} data-battlelog="${fieldId || ''}" title="查看详细战斗日志（身材变化、法术与装备来源）">📋 日志${n ? `（${n}）` : ''}</button>`;
+  }
+  function openBattleLogModal(G, fieldId, logGame) {
+    const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
+    if (!m || !body) return;
+    G = G || logGame;
+    const render = fid => {
+      const fieldLogs = fieldLogsOf(G || {});
+      let lines = [];
+      if (fid === '__global') lines = ((G && G.log) || []).slice(-200).map(stripHtml);
+      else if (fid) { const f = fieldLogs.find(x => x.field === fid); lines = (f && f.logs) || []; }
+      else fieldLogs.forEach(f => { lines.push(`【战场 ${f.field}】`); lines.push(...(f.logs || [])); });
+      if (!lines.length) lines = ((G && G.log) || []).slice(-150).map(stripHtml);
+      body.innerHTML = `<div class="dexhead histhead"><h2>📋 详细战斗日志 <small>包含每次攻击生命前后变化、属性增减来源与时长、法术/装备/亡语触发</small></h2><button class="btn ghost" id="blClose">关闭</button></div>
+    <div class="blog-tabs">
+      <button type="button" class="btn sm ${fid ? '' : 'primary'}" data-blogtab="">全部战场</button>
+      ${fieldLogs.map(f => `<button type="button" class="btn sm ${fid === f.field ? 'primary' : ''}" data-blogtab="${esc(f.field)}">战场 ${esc(f.field)}（${(f.logs || []).length}）</button>`).join('')}
+      <button type="button" class="btn sm ${fid === '__global' ? 'primary' : ''}" data-blogtab="__global">最近全局战报</button>
+    </div>
+    <div class="blog-list">${lines.map((l, i) => `<div class="blog-line ${/^——|^【/.test(l) ? 'sec' : ''}"><span class="bl-no">${i + 1}</span>${esc(l)}</div>`).join('') || '<div class="dim">暂无日志</div>'}</div>`;
+      body.querySelector('#blClose').onclick = () => { m.hidden = true; };
+      body.querySelectorAll('[data-blogtab]').forEach(b => b.onclick = () => render(b.dataset.blogtab || null));
+      const list = body.querySelector('.blog-list');
+      if (list && fid) list.scrollTop = 0;
+    };
+    m.hidden = false;
+    render(fieldId || null);
+  }
+
+  // ───────── 卡牌详情弹窗：完整卡面文本 + 当前实例属性层来源 ─────────
+  function findInst(G, uidStr) {
+    if (!G || !uidStr) return null;
+    for (const p of (G.players || [])) {
+      for (const arr of [p.minions || [], p.equips || [], p.spells || []]) {
+        const f = arr.find(x => x && x.uid === uidStr);
+        if (f) return f;
+      }
+      if (p.pendingCard && p.pendingCard.uid === uidStr) return p.pendingCard;
+    }
+    return null;
+  }
+  const DUR_TEXT = { perm: '永久', round: '本大回合', battle: '本场战斗', next: '下一回合' };
+  function openCardDetail(G, cid, instUid) {
+    const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
+    if (!m || !body) return;
+    const def = (window.CARD_BY_ID || {})[cid] || (window.CARDS || []).find(x => x.id === cid);
+    if (!def) return;
+    const inst = findInst(G, instUid);
+    const info = inst ? E.investInfoOf && E.investInfoOf(inst) : null;
+    const choicesList = (inst && inst.choices) || def.choices || null;
+    const kw = ((inst && inst.kw) || def.kw || []).map(k => E.KW_CN[k] || k).filter(Boolean);
+    m.hidden = false;
+    body.innerHTML = `<div class="dexhead histhead"><h2>🔎 卡牌详情 <small>${esc(def.name)}${inst ? '（当前手牌/场上实例）' : ''}</small></h2><button class="btn ghost" id="cdClose">关闭</button></div>
+  <div class="cdetail">
+    <div class="cdetail-left">${cardHTML(def, { inst: inst || undefined, cls: 'cdetail-card' })}
+      ${inst && inst.text !== def.text ? `<div class="cdetail-curtext"><b>当前卡面描述：</b>${esc(inst.text || '')}</div>` : ''}
+    </div>
+    <div class="cdetail-right">
+      <h3>${esc((inst && inst.name) || def.name)} <span class="dim">${E.RARITY_CN[def.rarity] || ''} · ${E.TYPE_CN[def.type || 'minion'] || ''}</span></h3>
+      <div class="cdetail-stats">
+        ${def.type === 'minion' || (inst && inst.atk != null) ? `<span>当前身材：<b>${inst ? inst.atk : def.atk} / ${inst ? (inst.maxHp || inst.hp) : def.hp}</b></span>` : ''}
+        ${inst && inst._atkNow != null ? `<span>本场攻击：<b class="${inst._atkNow !== inst.atk ? 'atk-up' : ''}">${inst._atkNow}</b>（基础 ${inst.atk}）</span>` : ''}
+        ${def.type === 'minion' && (inst ? (inst.maxHp || inst.hp) : def.hp) !== def.hp ? `<span class="dim">原始生命上限：${def.hp}</span>` : ''}
+        ${def.costHp ? `<span>生命费用：${def.costHp}</span>` : ''}
+        ${def.type === 'spell' ? `<span>法术速度：${inst && inst.speed != null ? inst.speed : def.speed}</span>` : ''}
+        ${kw.length ? `<span>关键词：${kw.map(esc).join('、')}</span>` : ''}
+      </div>
+      <div class="cdetail-text"><b>卡牌效果全文：</b><p>${esc((inst && inst.text) || def.text || '（无特殊文本效果）')}</p></div>
+      ${choicesList && choicesList.length ? `<div class="cdetail-fx"><b>抉择选项（需选 ${inst ? (inst.choiceCount || 1) : (def.choiceCount || 1)} 项${(inst ? inst.choiceRepeat : def.choiceRepeat) ? '，可重复' : ''}）：</b><ul>${choicesList.map((ch, i) => `<li>${i + 1}. ${esc(ch.label)}</li>`).join('')}</ul></div>` : ''}
+      ${info ? `<div class="cdetail-extra">${info.done ? '<b>状态：</b>已完成成长 / 解除迷惘（不会重复触发）' : `<b>可主动操作：</b>${esc(info.label)}，投入 ${info.gold} 金币永久 +${info.atk}/+${info.hp}`}</div>` : ''}
+      ${inst && inst.mods && inst.mods.length ? `<div class="cdetail-mods"><b>当前属性增减来源（共 ${inst.mods.length} 层）：</b><table class="modtable"><thead><tr><th>来源</th><th>时长</th><th>攻击</th><th>生命</th></tr></thead><tbody>${inst.mods.map(md => `<tr><td>${esc(E.modSourceLabel ? E.modSourceLabel(inst, md) : (md.label || md.source || '卡牌/装备效果'))}</td><td>${esc(DUR_TEXT[md.tag] || md.tag || '永久')}</td><td class="${md.atk > 0 ? 'up' : md.atk < 0 ? 'down' : ''}">${md.atk > 0 ? '+' : ''}${md.atk || 0}</td><td class="${md.hp > 0 ? 'up' : md.hp < 0 ? 'down' : ''}">${md.hp > 0 ? '+' : ''}${md.hp || 0}</td></tr>`).join('')}</tbody></table></div>` : '<div class="dim">当前没有额外属性增减层（显示的是基础身材）。</div>'}
+      ${inst && inst.equips && inst.equips.length ? `<div class="cdetail-eq"><b>携带装备：</b>${inst.equips.map(e => esc(e.name)).join('、')}</div>` : ''}
+      <div class="dim" style="margin-top:8px">提示：卡牌左上/右上角的「ℹ」随时可点开本详情页，查看完整文本与属性来源。</div>
+    </div>
+  </div>`;
+    body.querySelector('#cdClose').onclick = () => { m.hidden = true; };
+  }
+
+  // 全局事件委托（捕获阶段）：点击「ℹ」或「战斗日志」按钮时不触发外层卡牌的选中/替换逻辑
+  if (typeof document !== 'undefined' && !window.__cardViewDelegateBound) {
+    window.__cardViewDelegateBound = true;
+    document.addEventListener('click', e => {
+      const infoBtn = e.target && e.target.closest ? e.target.closest('[data-cinfo]') : null;
+      if (infoBtn) {
+        e.preventDefault(); e.stopPropagation();
+        const G = window.__getMainGame ? window.__getMainGame() : null;
+        openCardDetail(G, infoBtn.dataset.cinfo, infoBtn.dataset.cinst || null);
+        return;
+      }
+      const blBtn = e.target && e.target.closest ? e.target.closest('[data-battlelog]') : null;
+      if (blBtn) {
+        e.preventDefault(); e.stopPropagation();
+        const G = window.__getMainGame ? window.__getMainGame() : null;
+        openBattleLogModal(G, blBtn.dataset.battlelog || null);
+      }
+    }, true);
   }
 
   // ───────── #10 对战历史：往期每个小回合各战场出战、胜负与基地伤害 ─────────
@@ -399,7 +673,9 @@ window.CardView = (function () {
 
   return {
     esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS, setHTML, morphify, setListHTML,
-    publicResHTML, duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,
+    publicResHTML, duelResStripHTML, activeAurasHTML, pendingPanelHTML, minionExtraBtnsHTML, openFeedModal,
+    battleLogBtnHTML, openBattleLogModal, openCardDetail,
+    duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,
     battleChoiceHTML, setBattleChoiceHandler, unitFx, fieldFx,
   };
 })();

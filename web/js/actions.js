@@ -261,6 +261,16 @@
         return E.sortHand(G, pid);
       },
     },
+    // #11 龙王子/迷惘龙王子：主动投入金币进化或清醒（备战或未揭晓决斗阶段）
+    invest: {
+      phase: null,
+      run(E, G, pid, a) { return E.investMinion(G, pid, a.uid); },
+    },
+    // #11 食龙系列：手动选择手牌中的一张龙卡投喂给吞噬随从
+    feed: {
+      phase: null,
+      run(E, G, pid, a) { return E.feedMinion(G, pid, a.uid, a.foodUid); },
+    },
   };
 
   // 全员准备即自动推进（无需主持台手动点下一步）：
@@ -353,6 +363,7 @@
       p.spellCount = p.spells.length;
       p.equipCount = p.equips.length;
       p.minions = []; p.spells = []; p.equips = [];
+      p.pendingCard = null; p.justDrawnUids = [];
       p.pity = 0; p.freeDraws = 0;
       delete p.flags; delete p.rep;
     });
