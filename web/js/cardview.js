@@ -64,7 +64,7 @@ window.CardView = (function () {
   // ───────── 决斗「结算流程」时间线（与 engine 的 flowPlanFor 规则一致；FLOW_MS 与 engine FLOW_STEP_MS 保持相同） ─────────
   const FLOW_MS = 380;
   function flowPlan(d) {
-    const order = (d && Array.isArray(d.fields) ? d.fields.map(f => f.id) : []).slice().sort();
+    const order = (d && Array.isArray(d.fields) ? d.fields.map(f => f.id) : []);
     let cursor = 1; const list = []; const map = {};
     for (const id of order) {
       const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;

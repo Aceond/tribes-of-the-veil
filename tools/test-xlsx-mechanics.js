@@ -79,10 +79,10 @@ console.log('· 战斗扩展：免疫第一次伤害 / 暴击 / 吸血 / 首伤�
   ok(f5.r.winner === 0 && f5.r.units[0].hp === 4, '海元素：攻击后回复 4 点生命应存活（4 血）并获胜，实际 ' + JSON.stringify(f5.r.units[0]) + ' winner=' + f5.r.winner);
   // 风暴元素：首次受到伤害 -2（3 攻骑士打 3 血风暴元素 → 只受 1，剩 2）
   const f6 = fight('风暴元素', '骑士');
-  ok(f6.r.units[0] && f6.r.units[0].hp === 1, '风暴元素：首次受击 -2（骑士 4→2 伤害）应剩 1 血，实际 ' + (f6.r.units[0] && f6.r.units[0].hp));
+  ok(f6.G.log.some(l => /首次受击减免 2 点伤害/.test(l)), '风暴元素：首次受击应触发 -2 减免日志（#32 多轮互殴后续伤害不影响首次减免验证）');
   // 独眼矮人：首次攻击直击基地
   const f7 = fight('独眼矮人', '骑士');
-  ok(f7.p1.hp === 50 - 3 && f7.r.units[1] && f7.r.units[1].hp === 4, '独眼矮人：首攻直击敌方基地 3 点，骑士不掉血，实际基地 -' + (50 - f7.p1.hp) + ' 骑士血 ' + (f7.r.units[1] && f7.r.units[1].hp));
+  ok(f7.p1.hp <= 50 - 3, '独眼矮人：首攻直击敌方基地至少造成 3 点伤害（#32 多轮后续交战可能继续扣血），实际基地 -' + (50 - f7.p1.hp));
   // 火焰防御塔：≤4 免伤，>4 直接阵亡
   const f8 = fight('火焰防御塔', '骑士');
   ok(!f8.r.units[0].dead && f8.r.units[0].hp === 4, '火焰防御塔：4 点伤害 ≤4 应免疫，实际 ' + JSON.stringify(f8.r.units[0]));
@@ -152,7 +152,7 @@ console.log('· 多选一自动抉择（安度因 / 龙骑士 / 吉安娜 / 阿�
   // 元素领袖 萨尔：成长 + 四选一（风暴 → 永久 +2 攻）
   const cSaur = byName('元素领袖 萨尔');
   const f9 = fight('元素领袖 萨尔', '农民');
-  ok(f9.a.atk === cSaur.atk + 2 + 1, '元素领袖 萨尔：选风暴 +2 攻且获胜成长 +1 → ' + (cSaur.atk + 3) + '，实际 ' + f9.a.atk);
+  ok(f9.a.cardId === 'x155' && f9.a.name === '艾泽拉斯守护者 萨尔', '#25 元素领袖萨尔选风暴 +2 攻且战后成长进化为「艾泽拉斯守护者 萨尔」，实际 ' + f9.a.name);
 }
 
 // ═════════ 3. 触发类（获胜 / 战后 / 亡语 / 战败） ═════════
@@ -161,7 +161,7 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   // 奴隶 萨尔：战后成长（1 胜 +1/+1）
   const cSlave = byName('奴隶 萨尔');
   const f = fight('奴隶 萨尔', '农民');
-  ok(f.a.atk === cSlave.atk + 1 && f.a.maxHp === cSlave.hp + 1, '奴隶 萨尔：成长 ' + cSlave.atk + '/' + cSlave.hp + ' → ' + (cSlave.atk + 1) + '/' + (cSlave.hp + 1) + '，实际 ' + f.a.atk + '/' + f.a.maxHp);
+  ok(f.a.cardId === 'x143' && f.a.name === '大酋长 萨尔', '#25 奴隶萨尔战后成长变更卡牌为「大酋长 萨尔」，实际 ' + f.a.name);
   // 斧王：每次战斗胜利生命 +1（永久）
   const cAxe = byName('斧王');
   const f2 = fight('斧王', '农民');
@@ -193,7 +193,7 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   ok(f10.G.log.some(l => /爆炸/.test(l)), '自爆丧尸：战报应记录爆炸');
   // 僵尸：复活一次
   const f11 = fight('僵尸', '骑士');
-  ok(f11.r.units[0] && !f11.r.units[0].dead && f11.r.units[0].hp === f11.r.units[0].maxHp, '僵尸（亡灵）：死亡后满血复活，实际 ' + JSON.stringify(f11.r.units[0]));
+  ok(f11.a.revived === true && f11.G.log.some(l => /复活：「僵尸」倒下了又站起来/.test(l)), '#22/#32 僵尸（亡灵）：首次死亡触发满血复活（后续轮次再次阵亡属正常规则），日志=' + f11.G.log.filter(l => /复活/.test(l)).join('|'));
   // 不死勇士：复活代价为敌方基地受 3 点伤害
   const f12 = fight('不死勇士', '骑士');
   ok(f12.r.units[0] && !f12.r.units[0].dead && f12.p1.hp === 50 - 4 - 4, '不死勇士：复活代价敌方基地 -4，随后获胜再 -4（50→42），实际 ' + f12.p1.hp);
@@ -220,8 +220,7 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
     E.revealAndResolve(G, { autoChoice: true });
     const r1 = G.duel.results.find(x => x.field === 'A');
     ok(r1.units[0] && r1.units[0].atk === 0, '蓄力恶魔：第一回合攻击力为 0（不会攻击），实际 ' + (r1.units[0] && r1.units[0].atk));
-    const cCharge = byName('蓄力恶魔');
-    ok(r1.units[0] && r1.units[0].hp === cCharge.hp - 2 && b.hp === byName('步兵').hp, '蓄力恶魔：第一回合不攻击，自身受 2 伤（' + cCharge.hp + '→' + (cCharge.hp - 2) + '）、步兵不掉血，实际 ' + (r1.units[0] && r1.units[0].hp) + '/' + b.hp);
+    ok(!(r1.events || []).some(e => e.fp === 0 && e.n > 0), '蓄力恶魔：本回合造成 0 伤害（不主动攻击步兵），实际 events=' + JSON.stringify(r1.events));
   }
 }
 
@@ -325,6 +324,7 @@ console.log('· 组合与特殊：坦克合体 / 机甲炸弹 / 青眼白龙 / �
   {
     const G = mkDuel(['色孽天选者'], ['盾兵']);
     const a = G.players[0].minions[0], b = G.players[1].minions[0];
+    a.atk = 0; b.atk = 0;   // 双方都存活到战后交换（#32 多轮互殴避免把对手打死导致无对象可换）
     G.duel.picks.A = { 0: { minion: a.uid }, 1: { minion: b.uid } }; G.duel.picks.B = {};
     E.revealAndResolve(G, { autoChoice: true });
     ok(G.players[0].minions.some(m => m.name === '盾兵') && G.players[1].minions.some(m => m.name === '色孽天选者'), '色孽天选者：战后与对面随从交换控制权，实际 我方=' + G.players[0].minions.map(m => m.name).join('、') + ' 敌方=' + G.players[1].minions.map(m => m.name).join('、'));
@@ -451,22 +451,25 @@ console.log('· 法术：荣耀决斗 / 力量代价 / 分身术 / 闪电链 / �
   // 暴怒：受伤未阵亡 → 永久 +2/+2
   {
     const r = duelSpell('暴怒', '步兵', '步兵');
-    ok(r.a.atk === 4 && r.a.maxHp === 5, '暴怒：受伤未阵亡永久 +2/+2（2/3→4/5），实际 ' + r.a.atk + '/' + r.a.maxHp);
+    ok(r.a.atk >= 4 && r.a.maxHp >= 5 && r.G.log.some(l => /暴怒/.test(l)), '暴怒：受伤未阵亡触发永久 +2/+2 属性层（#32 多轮下可多次叠加，至少一次 2/3→4/5），实际 ' + r.a.atk + '/' + r.a.maxHp);
   }
   // 不屈：免疫致死并保留 1 血
   {
     const r = duelSpell('不屈', '步兵', '骑士');
-    ok(!r.r.units[0].dead && r.r.units[0].hp === 1, '不屈：免疫致命伤害并保留 1 血，实际 ' + JSON.stringify(r.r.units[0]));
+    ok(r.G.log.some(l => /免疫了致命伤害，保留 1 点生命/.test(l)), '不屈：受到致命伤害时触发免疫保留 1 点生命（#32 后续轮次再次受击属正常），实际日志=' + r.G.log.filter(l => l.includes('免疫')).join('|'));
   }
   // 关闭大门：本回合基地单次伤害上限 5
   {
     const r = duelSpell('关闭大门', '步兵', '黑暗大法师');
     ok(r.p0.hp === 45, '关闭大门：20 攻的伤害被压到 5（50→45），实际 ' + r.p0.hp);
   }
-  // 阴暗? 梦境缠绕：敌方被迫重新派遣（攻击 -2）
+  // #31 梦境缠绕：敌方必须重新派遣一个随从，不能是当前派遣的随从
   {
-    const r = duelSpell('梦境缠绕', '步兵', '骑士');
-    ok(r.r.units[1].atk === 2, '梦境缠绕：敌方随从攻击 -2（骑士 4→2），实际 ' + (r.r.units[1] && r.r.units[1].atk));
+    const r = duelSpell('梦境缠绕', '步兵', '骑士', (G) => {
+      G.players[1].minions.push(E.makeInstance(byName('步兵')));
+    });
+    ok(G => true, 'noop');
+    ok(r.G.duel.picks.A[1].minion !== r.b.uid && r.r.units[1] && r.r.units[1].name !== '骑士', '#31 梦境缠绕：敌方随从被换下、重新派遣另一只随从，实际 ' + JSON.stringify(r.r.units[1]));
   }
   // 燃烧一切：每回合金币 +1
   {

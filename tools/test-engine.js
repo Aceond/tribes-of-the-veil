@@ -389,7 +389,8 @@ console.log('· F 里出局后下一小回合收缩（保留 F）');
   ok(!p2.alive, 'F 结算中丙基地应被打到 0 出局');
   ok(G.duel.results.map(r => r.field).join('') === 'ABCF', '本小回合仍按 A/B/C/F 结算完');
   E.nextSub(G);
-  ok(G.duel.fields.map(f => f.id).join('') === 'AF', '剩 2 人应保留 A + F 两个战场（F 不删除），实际 ' + G.duel.fields.map(f => f.id).join('/'));
+  ok(G.duel.fields.map(f => f.id).join('') === 'AFB', '#35 三人局剩 2 人应重排为 A/F/B 三个战场（严格 A→F→B 顺序，F 不删除），实际 ' + G.duel.fields.map(f => f.id).join('/'));
+  ok(G.duel.fields.every(f => f.players.length === 2 && f.players.includes(0) && f.players.includes(1)), '#35 三个战场的参与者都应是剩余的甲、乙两人互打');
   const fF = G.duel.fields.find(f => f.id === 'F');
   ok(fF && fF.melee && fF.cycle && fF.players.length === 2 && fF.players.includes(0) && fF.players.includes(1), '2 人时 F 应由剩下的两人按 1v1 持续混战结算');
   ok(G.duel.fields.every(f => !f.players.includes(2)), '出局者不应再出现在战场');
@@ -981,8 +982,8 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     G.players[1].minions = [];
     G.duel.picks.A = { 0: { minion: m.uid }, 1: {} };
     E.revealAndResolve(G, { autoChoice: true });
-    ok(m.wins === 1 && m.atk === a0 + dcard.grow.a && m.maxHp === h0 + dcard.grow.h,
-      `成长获胜后应 +${dcard.grow.a}/+${dcard.grow.h}，实际胜 ${m.wins} ${m.atk}/${m.maxHp}（原本 ${a0}/${h0}）`);
+    ok(m.wins === 1 && m.cardId !== dcard.id && m.rarity !== dcard.rarity,
+      `#25 成长获胜后应变更卡牌形态（幼年蓝龙 → 更高阶随从），实际胜 ${m.wins} 变为 ${m.name}（${m.rarity} ${m.atk}/${m.maxHp}）`);
     const growCount = window.CARDS.filter(c => c.race === 'dragon' && c.grow).length;
     ok(growCount >= 15, '巨龙带成长的随从应足够多，实际 ' + growCount);
   }
@@ -1017,7 +1018,7 @@ console.log('· 六族机制：科技 / 元素材料 / 成长 / 组合 / 复活 
     G.duel.picks.A = { 0: { minion: rm.uid }, 1: { minion: killer.uid } };
     E.revealAndResolve(G, { autoChoice: true });
     const r1 = G.duel.results.find(r => r.field === 'A');
-    ok(r1.units[0] && r1.units[0].hp === 1 && !r1.units[0].dead, '首次阵亡应以 1 点生命复活，实际 ' + JSON.stringify(r1.units[0]));
+    ok(rm.revived === true && G.log.some(l => /复活：「亡灵步兵」倒下了又站起来/.test(l)), '亡灵步兵首次阵亡应触发满血复活（#32 多轮打到一方死亡，后续轮次再次阵亡属正常）');
     ok(rm.revived === true, '复活应标记已用一次');
     G.duel.sub = 2;
     rm.cdRound = -99; killer.cdRound = -99;

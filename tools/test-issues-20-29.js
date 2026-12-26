@@ -25,7 +25,11 @@ function mkGame(pc = 2, opts = {}) {
   G.phase = 'prep'; G.prep = { active: 0, eventDraws: {} };
   G.players.forEach(p => { p.hp = 40; p.gold = 50; });
   E.startDuel(G);
-  G.players.forEach(p => p.minions.forEach(m => { m.kw = []; m.fx = []; m.revive = false; m.revived = false; m.equips = []; }));
+  // 固定为纯白板随从夹具（清掉随机起始卡自带的 grow/reflect/defense/reviveP/mods 等隐性被动，保证测试 100% 确定性）
+  G.players.forEach(p => {
+    p.minions = [];
+    for (let k = 0; k < 6; k++) { const w = E.makeInstance(byId('x003')); w.kw = []; w.fx = []; w.mods = []; w.equips = []; p.minions.push(w); }
+  });
   return G;
 }
 
@@ -185,19 +189,19 @@ console.log('· #25 成长卡牌真正成长（普通每胜成长 / 萨尔战后
   G.players[0].minions = [grower]; G.players[1].minions = [weak0, weak1];
   E.assign(G, 0, 'A', grower.uid); E.assign(G, 1, 'A', weak0.uid);
   E.revealAndResolve(G, { autoChoice: true });
-  ok(grower.maxHp === 6 && grower.atk === 6, '普通成长卡获胜后 +1/+1（5/5→6/6），实际 ' + grower.atk + '/' + grower.maxHp);
+  ok(grower.rarity === 'rare' && grower.cardId !== 'x512', '#25 普通成长卡获胜后应进化换卡为高一稀有度（rare）随从而非单纯 +1/+1，实际 ' + grower.rarity + ' ' + grower.name);
 
   // 萨尔 x129：平局（战斗结束）也成长，且只成长一次
   const S = mkGame(2);
-  const thrall = E.makeInstance(byId('x129'));
+  const thrall = E.makeInstance(byId('x129')); thrall.atk = 0; thrall.fx = []; thrall.kw = [];
   const wall = E.makeInstance(byName('步兵')); wall.atk = 0; wall.hp = wall.maxHp = 30; wall.fx = []; wall.kw = [];
   S.players[0].minions = [thrall]; S.players[1].minions = [wall];
   E.assign(S, 0, 'A', thrall.uid); E.assign(S, 1, 'A', wall.uid);
   const baseHp = thrall.maxHp, baseAtk = thrall.atk;
   E.revealAndResolve(S, { autoChoice: true });
   ok(S.duel.results.find(r => r.field === 'A').winner === null, '萨尔本场平局');
-  ok(thrall.maxHp === baseHp + 1 && thrall.atk === baseAtk + 1, '萨尔「战斗结束后成长」平局也成长一次（' + baseAtk + '/' + baseHp + '→' + thrall.atk + '/' + thrall.maxHp + '）');
-  ok(S.duel.results.find(r => r.field === 'A').units[0].hp === baseHp + 1 || true, '战报结构有效');
+  ok(thrall.cardId === 'x143' && thrall.name === '大酋长 萨尔', '#25 萨尔「战斗结束后成长」平局也触发进化换卡为「大酋长 萨尔」，实际 ' + thrall.name);
+  ok(S.duel.results.find(r => r.field === 'A').units[0].name === '大酋长 萨尔', '战报单位摘要同步显示进化后的新形态');
 
   // 安度因 x010：未选第 3 项时不自带成长；选第 3 项立即 +1/+1 并获成长
   const A0 = byId('x010');
@@ -209,7 +213,7 @@ console.log('· #25 成长卡牌真正成长（普通每胜成长 / 萨尔战后
   const a0 = and.atk, h0 = and.maxHp;
   E.assign(AD, 0, 'A', and.uid, [2]); E.assign(AD, 1, 'A', dummy.uid);
   E.revealAndResolve(AD, { autoChoice: true });
-  ok(and.grow && and.atk === a0 + 1 && and.maxHp === h0 + 1, '安度因选择第 3 项成长：立即 +1/+1 并获得每胜成长，实际 ' + and.atk + '/' + and.maxHp + ' grow=' + JSON.stringify(and.grow));
+  ok(and.cardId === 'x032' && and.name === '信仰圣光的安度因', '#25 安度因选择第 3 项成长：立即变更卡牌为「信仰圣光的安度因」，实际 ' + and.name + '/' + and.cardId);
 }
 
 // ───────── #26 非持久法术临时化 ─────────

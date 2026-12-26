@@ -717,7 +717,7 @@
       revealStep = flow.map[d.pendingChoice.fieldId].start;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     }
-    const revealOrder = d.fields.map(f => f.id).slice().sort();
+    const revealOrder = d.fields.map(f => f.id);
     const cost = E.drawCost(G, p);
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
     // 派遣校验：任何存活玩家有空战场时都不能揭晓，主办台能看到还差谁 / 哪些战场
@@ -946,7 +946,7 @@
       ${window.CardView.activeAurasHTML(G)}
       <div class="bchoice-slot">${bcp ? window.CardView.battleChoiceHTML(G, bcp, true, '主持台 / 对应玩家可点击选项') : ''}</div>
       ${fieldsHTML}
-      <div class="d2-note">${d.revealed ? '按 A → B → C → D → F 顺序逐场揭晓；右侧逐条列出谁对谁造成了多少伤害。' : '暗置阶段：只有自己派出的随从 / 法术可见，对手一律显示「暗置中」；揭晓后显示逐条伤害明细。'}</div>
+      <div class="d2-note">${d.revealed ? `按 ${revealOrder.join(' → ')} 顺序逐场揭晓；右侧逐条列出谁对谁造成了多少伤害。` : '暗置阶段：只有自己派出的随从 / 法术可见，对手一律显示「暗置中」；揭晓后显示逐条伤害明细。'}</div>
     </section>
   </div>
 </div>`;

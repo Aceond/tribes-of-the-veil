@@ -460,7 +460,7 @@
       revealStep = flow.map[d.pendingChoice.fieldId].start;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     }
-    const revealOrder = d.fields.map(f => f.id).slice().sort();
+    const revealOrder = d.fields.map(f => f.id);
     const bcpW = d.pendingChoice || null;
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
     const fieldsHTML = d.fields.map(f => {
@@ -567,7 +567,7 @@
       revealStep = flow.map[d.pendingChoice.fieldId].start;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     }
-    const revealOrder = d.fields.map(f => f.id).slice().sort();
+    const revealOrder = d.fields.map(f => f.id);
     const bcp = d.pendingChoice || null;
     const confCount = G.players.filter(pl => pl.alive && pl.duelConfirm).length;
     // #28 出局玩家（含决胜回合被淘汰者）也要能看到本小回合完整结算流程与动画，用只读观战布局展示
@@ -776,7 +776,7 @@
       ${window.CardView.activeAurasHTML(G)}
       <div class="bchoice-slot">${bcp ? window.CardView.battleChoiceHTML(G, bcp, bcp.pid === ME, '卡面效果将在你选定后立即执行') : ''}</div>
       ${fieldsHTML}
-      <div class="d2-note">${d.revealed ? '按 A → B → C → D → F 顺序逐场揭晓；右侧逐条列出谁对谁造成了多少伤害。' : '暗置阶段：只有自己派出的随从 / 法术可见，对手一律显示「暗置中」；揭晓后显示逐条伤害明细。'}</div>
+      <div class="d2-note">${d.revealed ? `按 ${revealOrder.join(' → ')} 顺序逐场揭晓；右侧逐条列出谁对谁造成了多少伤害。` : '暗置阶段：只有自己派出的随从 / 法术可见，对手一律显示「暗置中」；揭晓后显示逐条伤害明细。'}</div>
     </section>
   </div>
 </div>`;

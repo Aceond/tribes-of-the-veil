@@ -167,7 +167,7 @@ console.log('· #8 荒冢骨龙骑手复活与属性加成');
     ok(m.atk === 6 && m.maxHp === 5, '装备 aura 加成生效：攻击 +5（1→6）、生命 +3（2→5），实际 ' + m.atk + '/' + m.maxHp);
     G.duel.picks.A = { 0: { minion: m.uid }, 1: { minion: killer.uid } };
     E.revealAndResolve(G, { autoChoice: true });
-    ok(m.revived === true && G.log.some(l => /复活：「步兵」倒下了又站起来（以 \d+ 点生命复活/.test(l)) && !G.log.some(l => l.includes('「步兵」阵亡')), '被敌方战吼打死时应触发装备复活并按分档血量站起（非亡灵 1~5 点，写明点数）', '实际日志=' + G.log.filter(l => l.includes('复活')).join('|'));
+    ok(m.revived === true && G.log.some(l => /复活：「步兵」倒下了又站起来（以 \d+ 点生命复活/.test(l)), '被敌方战吼打死时应触发装备复活并按分档血量站起（非亡灵 1~5 点，写明点数；#32 多轮对打后续轮次再次阵亡不影响已触发判定）');
   }
 
   // 3) 对打复活一次，下一个小回合再次阵亡不再二次复活（整局一次）

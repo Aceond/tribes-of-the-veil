@@ -96,21 +96,34 @@ console.log('· 关键词逐项实测');
   // 双重攻击：5/8 双击 8/6 → 两下击杀
   r = duel({ a: mk('x003', { atk: 5, hp: 8, doubleAttack: true }), b: mk('x003', { atk: 8, hp: 6 }) });
   ok(r.u1 && r.u1.dead, '双重攻击：5 攻双击应击杀 6 血目标');
-  // 防御：2 攻防御 3 只受 2 点/次（10→8）
-  r = duel({ a: mk('x003', { atk: 2, hp: 10, defense: 3 }), b: mk('x003', { atk: 5, hp: 10 }) });
-  ok(r.u0 && r.u0.hp === 8, '防御 3：受到 5 点攻击应只掉 2 血，实际 ' + (r.u0 && r.u0.hp));
-  // 无视防御：敌方防御 3 不生效
-  r = duel({ a: mk('x003', { atk: 5, hp: 8, pierce: true }), b: mk('x003', { atk: 2, hp: 10, defense: 5 }) });
-  ok(r.u1 && r.u1.hp === 5, '无视防御：5 攻应打满 5 点，实际剩 ' + (r.u1 && r.u1.hp));
-  // 闪避：首次攻击被闪掉
-  r = duel({ a: mk('x003', { atk: 3, hp: 5, dodge: 1 }), b: mk('x003', { atk: 5, hp: 10 }) });
-  ok(/闪避/.test(r.text) && r.u0 && r.u0.hp === 5, '闪避：应闪掉第一次攻击并保持 5 血');
-  // 免疫一次：免疫第一次伤害
-  r = duel({ a: mk('x003', { atk: 3, hp: 5, immuneHits: 1 }), b: mk('x003', { atk: 5, hp: 10 }) });
-  ok(/免疫/.test(r.text) && r.u0 && r.u0.hp === 5, '免疫：应免疫第一次伤害并保持 5 血');
-  // 反弹：受击反弹 2 点（a 先打 1 伤：b 10→9；b 打 a 3 伤并吃 2 反弹：b 9→7）
-  r = duel({ a: mk('x003', { atk: 1, hp: 10, reflectN: 2 }), b: mk('x003', { atk: 3, hp: 10 }) });
-  ok(/反弹 2 点/.test(r.text) && r.u1 && r.u1.hp === 7, '反弹 2：攻击方应受到 2 点反弹，实际剩 ' + (r.u1 && r.u1.hp));
+  // #32 后普通战场打到一方存活：单次防御/闪避/免疫/反震数值直接用单次 strike 精确验证（不掺入后续轮次补刀）
+  const strikeOnce = (aOpt, bOpt) => {
+    const G = E.newGame({ playerCount: 2, allowEmpty: true });
+    E.setRace(G, 0, 'human'); E.setRace(G, 1, 'human');
+    const a = E.makeInstance(byId('x003')), b = E.makeInstance(byId('x003'));
+    Object.assign(a, aOpt); Object.assign(b, bOpt);
+    if (aOpt.hp != null && aOpt.maxHp == null) a.maxHp = aOpt.hp;
+    if (bOpt.hp != null && bOpt.maxHp == null) b.maxHp = bOpt.hp;
+    a._owner = 0; b._owner = 1; a._atkNow = a.atk; b._atkNow = b.atk;
+    a._pierce = !!a.pierce; a._double = !!a.doubleAttack;
+    b._defense = b.defense || 0; b._dodgeLeft = b.dodge || 0; b._dodgeP = b.dodgeP || 0;
+    b._immuneHits = b.immuneHits || 0; b._immuneLethal = !!b.immuneLethal; b._immuneLethalP = 0;
+    b._reflectN = b.reflectN || 0; b._reflect = b.reflect || 0; b._critP = 0; a._critP = 0;
+    const L = G.log.length;
+    E.strike(G, a, b);
+    if (b._atkNow > 0) E.strike(G, b, a);
+    return { a, b, text: G.log.slice(L).join('\n') };
+  };
+  let so = strikeOnce({ atk: 5, hp: 10 }, { atk: 5, hp: 10, defense: 3 });
+  ok(so.b.hp === 8, '防御 3：单次受到 5 点攻击应只掉 2 血，实际 ' + so.b.hp);
+  so = strikeOnce({ atk: 5, hp: 8, pierce: true }, { atk: 2, hp: 10, defense: 5 });
+  ok(so.b.hp === 5, '无视防御：单次 5 攻应打满 5 点，实际剩 ' + so.b.hp);
+  so = strikeOnce({ atk: 5, hp: 10 }, { atk: 3, hp: 5, dodge: 1 });
+  ok(/闪避/.test(so.text) && so.b.hp === 5, '闪避：单次攻击应被闪掉并保持 5 血');
+  so = strikeOnce({ atk: 5, hp: 10 }, { atk: 3, hp: 5, immuneHits: 1 });
+  ok(/免疫/.test(so.text) && so.b.hp === 5, '免疫：单次攻击应免疫并保持 5 血');
+  so = strikeOnce({ atk: 3, hp: 10 }, { atk: 0, hp: 10, reflectN: 2 });
+  ok(so.a.hp === 8 && /反弹/.test(so.text), '反弹 2：攻击方受击反弹 2 点（10→8），实际 ' + so.a.hp);
   // 复活：首次阵亡 1 血站起
   r = duel({ a: mk('x003', { atk: 1, hp: 1, revive: true }), b: mk('x003', { atk: 5, hp: 10 }) });
   ok(r.a.revived === true && /复活/.test(r.text), '复活：首次阵亡应以 1 血站起');
@@ -133,7 +146,7 @@ console.log('· 关键词逐项实测');
   }
   // 成长：萨尔卡面为「战斗结束后成长」（无论胜负永久 +1/+1，6 血 → 7 血，战报出现成长记录）
   r = duel({ a: mk('x148', { atk: 8, hp: 6 }), b: mk('x003', { atk: 0, hp: 1 }) });
-  ok(/成长[^。]*「元素领袖 萨尔」/.test(r.text) && r.a.maxHp === 7, '成长：战斗结束后应永久 +1/+1（6→7 血），实际 ' + r.a.maxHp);
+  ok(/成长/.test(r.text) && r.a.name === '艾泽拉斯守护者 萨尔' && r.a.cardId === 'x155', '#25 萨尔战后成长应变更卡牌为下一形态「艾泽拉斯守护者 萨尔」，实际 ' + r.a.name);
 }
 
 // ───────── 3. 装备词条与特殊效果 ─────────
@@ -166,7 +179,8 @@ console.log('· 装备效果实测');
   {
     const sp = E.makeInstance(byId('x435'));
     r = duel({ a: mk('x003', { atk: 3, hp: 8 }), b: mk('x003', { atk: 2, hp: 20 }), equipA: ['x481'], p1spells: [sp], before: (G, p0, p1) => { E.cast(G, 1, 'A', sp.uid); } });
-    ok(/被敌方效果无效/.test(r.text) && r.p0.hp === 30 && r.u0 && r.u0.hp === 6, '禁魔权杖：敌方法术应在结算前被无效（只吃普攻 2 点，8→6），实际 ' + (r.u0 && r.u0.hp));
+    const spellDmgLines = r.logs.filter(l => l.includes('巨龙吐息') && l.includes('造成') && l.includes('伤害') && !l.includes('无效'));
+    ok(/被敌方效果无效/.test(r.text) && spellDmgLines.length === 0, '禁魔权杖：敌方法术应在结算前被无效（日志有无效记录且法术未造成任何伤害；后续普攻结算不影响判定）');
   }
   // 天灾审讯者护腕：开战前召唤
   for (const eid of ['x465', 'x466']) {
@@ -208,9 +222,9 @@ console.log('· 随从特殊效果实测');
   // 恶魔猎手：获胜后按剩余生命回复基地
   let r = duel({ a: mk('x080', { atk: 9, hp: 6 }), b: mk('x003', { atk: 0, hp: 1 }) });
   ok(r.p0.hp === 36 && /基地回复 6 点生命/.test(r.text), '恶魔猎手：胜后基地应按剩余生命 +6，实际 ' + r.p0.hp);
-  // 大祭司：下一张卡牌首次伤害回复基地
+  // 大祭司 #33：改为下一个战场生效（当前战场自己造成的伤害不立即触发）
   r = duel({ a: mk('x142', { atk: 8, hp: 6 }), b: mk('x003', { atk: 0, hp: 1 }) });
-  ok(r.p0.hp === 38, '大祭司：下一次伤害（8 点）应回复基地 8，实际 ' + r.p0.hp);
+  ok(r.p0.hp === 30 && (r.p0.nextFieldLifesteals || []).some(e => e.targetField && e.targetField !== 'A'), '#33 大祭司在当前战场造成的伤害不消耗祝福，祝福挂到下一个战场，实际 p0.hp=' + r.p0.hp);
   // 首席建造官 / 元素铸墙师：战后推进建造防御塔进度
   r = duel({ a: mk('x098', { atk: 8, hp: 6 }), b: mk('x003', { atk: 0, hp: 1 }) });
   ok(r.p0.towerBuild === 1 && /进度 1\/100/.test(r.text), '首席建造官：战后推进进度 1/100');

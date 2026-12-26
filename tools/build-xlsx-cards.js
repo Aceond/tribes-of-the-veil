@@ -525,22 +525,57 @@ function applyIssue20to29CardFixes() {
     if (card.type === 'equip' && /复活/.test(card.text || '') && !/装备复活规则/.test(card.text)) {
       card.text = `${card.text}（装备复活规则：亡灵随从满血复活，非亡灵随从按稀有度与强度以 1~5 点生命复活）`;
     }
-    // #25 成长
+    // #33 「下一张卡牌」改为「下一个战场」循环生效（A→B、B→F、F→下一轮 A）
+    if (card.type === 'minion' && Array.isArray(card.fx)) {
+      const nb = card.fx.find(f => f.op === 'nextBuff');
+      if (nb) {
+        const a = nb.a || 0, h = nb.h || 0;
+        const parts = [];
+        if (a) parts.push(`${a > 0 ? '+' : ''}${a}攻`);
+        if (h) parts.push(`${h > 0 ? '+' : ''}${h}血`);
+        const seg = `下一个战场你的随从永久 ${parts.join(' / ') || '+0攻'}（部署战场的下一席，循环顺延）`;
+        if (/你的下一张卡牌/.test(card.text || '')) card.text = card.text.replace(/你的下一张卡牌[^。]*/, seg);
+        else if (!card.text.includes(seg)) card.text = `${seg}。${card.text || ''}`;
+      }
+      if (card.fx.some(f => f.op === 'nextLifesteal')) {
+        card.text = '下一个战场你的卡牌造成首次伤害时，为你的基地回复等量生命（部署战场的下一席，循环顺延）';
+      }
+    }
+    // #25 成长 = 变更卡牌形态（进化换卡，不只是加属性；装备保留）
+    const GROW_CHAIN_LABEL = {
+      x010: '信仰圣光的安度因', x023: '信仰圣光的安度因', x032: '联盟领袖 安度因',
+      x129: '大酋长 萨尔', x131: '大酋长 萨尔', x143: '元素领袖 萨尔', x148: '艾泽拉斯守护者 萨尔',
+    };
     if (['x010', 'x023', 'x032'].includes(card.id)) {
+      const nextName = GROW_CHAIN_LABEL[card.id];
       card.grow = null; delete card.growOnEnd;
       card.kw = (card.kw || []).filter(k => k !== 'grow');
       if (card.choices) card.choices.forEach(ch => {
-        if ((ch.fx || []).some(f => f.op === 'addGrow')) ch.label = '成长（立即永久 +1/+1，此后每胜再 +1/+1）';
+        if ((ch.fx || []).some(f => f.op === 'addGrow')) ch.label = `成长进化为「${nextName}」（变更卡牌，保留装备）`;
       });
-      if (!/立即永久\+1\/\+1/.test(card.text)) card.text = card.text.replace(/3\.成长[。.]?/, '3.成长（立即永久+1/+1，此后每胜再永久+1/+1）。');
+      card.text = (card.text || '').replace(/3\.成长[^。]*。?/g, '').trim();
+      if (!card.text.endsWith('。')) card.text += '。';
+      card.text = card.text.replace(/。+$/, '') + `。3.成长进化为「${nextName}」（变更卡牌形态，保留装备）。`;
+      card.text = card.text.replace(/。+/, '。');
+      // 规范序号前格式：「…回复X血。3.成长进化为…。」
+      card.text = card.text.replace(/。?3\.成长/, '3.成长').replace(/血3\./, '血。3.');
+      if (!card.text.includes('。3.')) card.text = card.text.replace('3.成长', '。3.成长');
     } else if (card.grow) {
-      if (/战斗结束后[。.，,\s]*成长/.test(card.text || '')) {
-        card.growOnEnd = true;
-        card.text = card.text.replace(/战斗结束后[。.，,\s]*成长\s*/, '战斗结束后成长（无论胜负永久+1/+1）');
-        card.text = card.text.replace(/（无论胜负永久\+1\/\+1）(?=\S)/, '（无论胜负永久+1/+1），');
-      } else if (!/每胜|每获胜/.test(card.text || '')) {
-        card.text = `${card.text}（成长：每获胜一次，永久 +${card.grow.a}/+${card.grow.h}）`;
+      let t = (card.text || '')
+        .replace(/（成长：[^（）]*）/g, '')
+        .replace(/成长（[^（）]*）/g, '成长')
+        .replace(/（无论胜负永久\+1\/\+1）/g, '')
+        .trim();
+      const nextName = GROW_CHAIN_LABEL[card.id];
+      const phrase = nextName ? `成长进化为「${nextName}」（变更卡牌，保留装备）` : '成长进化为同族更高一阶的随机随从（变更卡牌，保留装备）';
+      t = t.replace(/成长(?!进化)/g, phrase);
+      t = t.replace(/战斗结束后[。.]\s*成长进化/g, '战斗结束后成长进化');
+      t = t.replace(/）\s+风暴/g, '），风暴');
+      card.text = t;
+      if (nextName && nextName !== '艾泽拉斯守护者 萨尔' || (nextName === '艾泽拉斯守护者 萨尔' && /战斗结束后/.test(card.text))) {
+        if (/战斗结束后/.test(card.text)) card.growOnEnd = true;
       }
+      if (card.id === 'x143') card.growOnEnd = true;   // 大酋长萨尔原表「战斗结束后。成长」
     }
   }
 }

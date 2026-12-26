@@ -997,7 +997,7 @@ window.Engine = (function () {
         // nextBuff 的 n 是「后续几张卡」次数，不改次数；提升的是 a / h 增幅
         const da = fx.a > 0 ? Math.max(1, Math.round(fx.a * 0.2)) : 0;
         const dh = fx.h > 0 ? Math.max(1, Math.round(fx.h * 0.2)) : 0;
-        if (da || dh) { fx.a = (fx.a || 0) + da; fx.h = (fx.h || 0) + dh; touched = true; notes.push(`下一张卡牌 +${fx.a}/+${fx.h}`); }
+        if (da || dh) { fx.a = (fx.a || 0) + da; fx.h = (fx.h || 0) + dh; touched = true; notes.push(`下一个战场随从 +${fx.a}/+${fx.h}`); }
       }
     }
     if (m.grow && (m.grow.a || m.grow.h)) {
@@ -1039,7 +1039,7 @@ window.Engine = (function () {
     for (const k of ['战吼', '亡语']) if (grouped[k].length) parts.push(`${k}：${grouped[k].join('，')}`);
     const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo', 'synth', 'combo', 'elem', 'tech', 'ctrl', 'revive'].includes(k));
     for (const k of simple) parts.push(KW_CN[k] || k);
-    if (m.grow) parts.push(m.growOnEnd ? `战后成长：每场战斗结束时（无论胜负）永久 +${m.grow.a}/+${m.grow.h}` : `成长：每获胜一次，永久 +${m.grow.a}/+${m.grow.h}`);
+    if (m.grow) parts.push(m.growOnEnd ? `战后成长：每场战斗结束时（无论胜负）成长进化，变更卡牌形态（保留装备）` : `成长：每获胜一次成长进化，变更卡牌形态（保留装备）`);
     if (m.evo) parts.push(`进化：累计获胜 ${m.evo.wins} 场后进化为「${m.evo.to}」`);
     if (m.tech) parts.push(`科技 ${m.tech}：参战时人族科技 +${m.tech}（人族科技达 3/6/10 点解锁全族加成）`);
     if (m.ctrl) parts.push(`控场 ${m.ctrl}：本小回合其他战场上的敌方随从攻击力 -${m.ctrl}`);
@@ -1299,9 +1299,10 @@ window.Engine = (function () {
     const n = ps.length;
     if (n === 2) {
       if (keepF) {
-        // 3/4 人局有人出局后只剩 2 人：F 中央战场保留，由剩下的两人按 1v1 持续混战结算
+        // #35 三人局（ABCF）有人淘汰后只剩 2 人：重排为 A、F、B 三个战场（严格按 A→F→B 顺序），三个战场都是剩余两人互打
         fields.push({ id: 'A', players: ps.slice(), melee: false });
         fields.push({ id: 'F', players: ps.slice(), melee: true, cycle: true });
+        fields.push({ id: 'B', players: ps.slice(), melee: false });
       } else {
         const lanes = g.cfg.twoPlayerThreeLanes ? 3 : 1;
         for (let i = 0; i < lanes; i++) fields.push({ id: 'ABCDEFG'[i], players: ps.slice(), melee: false });
@@ -1543,9 +1544,18 @@ window.Engine = (function () {
   // 结算期伤害明细：记录「谁（玩家 + 随从/法术/效果名）对谁（随从或基地）造成多少伤害」，
   // 揭晓界面按条展示。非结算期（g._dmgEvents 未开）静默跳过。
   function noteDamage(g, ev) {
-    // 大祭司（nextLifesteal）：己方下一张卡牌造成首次伤害时，按伤害量为基地回血（只触发一次）
+    // #33 大祭司（nextLifesteal）：作用于「下一个战场」——你在该目标战场下一张卡牌造成首次伤害时，按伤害量给基地回血（只触发一次）
     if (g && ev && ev.fp != null && ev.n > 0 && g.players && g.players[ev.fp]) {
       const lp = g.players[ev.fp];
+      const curFid = g._currentResolvingFieldId;
+      if (Array.isArray(lp.nextFieldLifesteals) && lp.nextFieldLifesteals.length && curFid) {
+        const idx = lp.nextFieldLifesteals.findIndex(e0 => e0.targetField === curFid);
+        if (idx >= 0) {
+          lp.nextFieldLifesteals.splice(idx, 1);
+          healBase(lp, ev.n);
+          log(g, `大祭司的祝福在下一个战场 ${curFid} 生效：${lp.name} 的卡牌造成 ${ev.n} 点伤害，基地回复 ${ev.n} 点生命`);
+        }
+      }
       if (lp.alive && lp.nextLifesteal) {
         lp.nextLifesteal = false;
         healBase(lp, ev.n);
@@ -2115,23 +2125,37 @@ window.Engine = (function () {
     if (m._silenced) { log(g, `「${m.name}」处于沉默状态，战吼与装备触发被跳过`); return; }
     withSource(g, m.name, `「${m.name}」战吼`, () => {
       let ranAny = false;
-      for (const f of m.fx) {
-        if (f.trigger !== 'battlecry') continue;
-        // 链式判定（育母蜘蛛：成功则继续判定，失败即止）
-        if (f.chain) {
-          ranAny = true;
-          let tries = 0;
-          while (tries++ < 10) {
-            const okRoll = (f.p == null || f.p >= 1) || R() < f.p + (g._probBonus || 0);
-            if (!okRoll) break;
-            applyUnitFx(g, m, owner, Object.assign({}, f, { chain: false }), ctx);
+      // #30 战中进化（如阿克蒙德）会换掉整张卡的 fx / choices：若本轮战吼中 cardId 变了，立即补跑新形态的战吼与抉择，避免只触发战后效果
+      let bcCardId = m.cardId;
+      let choicesDone = false;
+      let evoGuard = 0;
+      while (evoGuard++ < 5) {
+        for (const f of m.fx.slice()) {
+          if (f.trigger !== 'battlecry') continue;
+          // 链式判定（育母蜘蛛：成功则继续判定，失败即止）
+          if (f.chain) {
+            ranAny = true;
+            let tries = 0;
+            while (tries++ < 10) {
+              const okRoll = (f.p == null || f.p >= 1) || R() < f.p + (g._probBonus || 0);
+              if (!okRoll) break;
+              applyUnitFx(g, m, owner, Object.assign({}, f, { chain: false }), ctx);
+            }
+            continue;
           }
+          if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p + (g._probBonus || 0)) { log(g, `「${m.name}」战吼 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
+          if (!fxCondMet(g, ctx, m, owner, f)) { log(g, `「${m.name}」战吼条件未满足，未触发`); continue; }
+          ranAny = true;
+          applyUnitFx(g, m, owner, f, ctx);
+          if (m._silenced) { log(g, `「${m.name}」战吼中被沉默，剩余战吼跳过`); break; }
+        }
+        if (!choicesDone && m.choices && m.choices.length && !m._silenced) { choicesDone = true; runChoices(g, m, owner, ctx, pickChoice(g, ctx, owner, 'minion', m.uid), 'minion'); }
+        if (m.cardId !== bcCardId) {
+          bcCardId = m.cardId;
+          log(g, `<b>「${m.name}」进化完成，立即触发新形态的战吼（新形态的抉择留待后续使用，不沿用旧预选连跳）！</b>`);
           continue;
         }
-        if (f.p != null && f.p < 1 && !P_PARAM_OPS.includes(f.op) && R() >= f.p + (g._probBonus || 0)) { log(g, `「${m.name}」战吼 ${Math.round(f.p * 100)}% 概率未触发`); continue; }
-        if (!fxCondMet(g, ctx, m, owner, f)) { log(g, `「${m.name}」战吼条件未满足，未触发`); continue; }
-        ranAny = true;
-        applyUnitFx(g, m, owner, f, ctx);
+        break;
       }
       // 装备附带的战斗前触发效果（aura 非数值型：金币/回血/召唤/偷取等；以及 battlecry 开战前触发）
       // 被缴械时装备效果不触发；每条装备日志单独打上装备名前缀
@@ -2147,7 +2171,6 @@ window.Engine = (function () {
           }
         });
       }
-      if (m.choices && m.choices.length) runChoices(g, m, owner, ctx, pickChoice(g, ctx, owner, 'minion', m.uid), 'minion');
       if (!ranAny && (!m.choices || !m.choices.length)) {
         // 无 fx 型战吼的词条类随从不必刷噪声日志
       }
@@ -2297,6 +2320,110 @@ window.Engine = (function () {
 
   // 执行一条效果（战吼 / 亡语 / 结束触发 / 法术通用）
   // asSpell=true 时：己方随从 = ctx.units[owner.id]，目标随从为战场上的双方单位（由 op 决定）
+  // #33 战场序列（保持 d.fields 数组顺序，如 ['A','B','F'] 或淘汰后的 ['A','F','B']）中当前战场的「下一个战场」（循环）
+  function fieldOrderIds(g) {
+    return (g.duel && Array.isArray(g.duel.fields)) ? g.duel.fields.map(f => f.id) : [];
+  }
+  function nextFieldIdOf(g, curId) {
+    const ids = fieldOrderIds(g);
+    if (!ids.length) return null;
+    const i = ids.indexOf(curId);
+    return ids[(Math.max(0, i) + 1) % ids.length];
+  }
+
+  // 统一换卡/进化/成长换形态：替换卡牌名称、卡面文本、稀有度、基础身材、技能 fx/choices、进化/成长词条与全部被动静态字段；
+  // 保留 uid、已穿戴装备、升级次数与已有属性层（装备加成/养成属性不丢），本场战斗中换形态时立即同步 _atkNow 与被动标志。
+  function transformMinionToCard(g, m, target, opts) {
+    opts = opts || {};
+    if (!m || !target || target.type !== 'minion') return false;
+    const keepEquips = m.equips || [], keepLevel = m.level || 0, up = m.upBonus || { a: 0, h: 0 };
+    const oldName = m.name;
+    m.cardId = target.id; m.name = target.name; m.rarity = target.rarity;
+    m.atk = target.atk + (up.a || 0) + (m._modsAtkSum || 0);
+    m.maxHp = target.hp + (up.h || 0) + (m._modsHpSum || 0);
+    recomputeStats(m);
+    m.hp = m.maxHp;
+    m.kw = (target.kw || []).slice();
+    m.fx = (target.fx || []).map(x => ({ ...x }));
+    m.text = opts.text != null ? opts.text : (target.text || '');
+    m.baseText = opts.baseText != null ? opts.baseText : (target.text || '');
+    m.choices = target.choices ? target.choices.map(c => ({ label: c.label, when: c.when || null, fx: (c.fx || []).map(x => ({ ...x })) })) : null;
+    m.choiceCount = target.choiceCount || 1; m.choiceRepeat = !!target.choiceRepeat;
+    m.grow = target.grow ? { ...target.grow } : null;
+    m.growOnEnd = !!target.growOnEnd || isGrowOnEndText(target.text);
+    m.evo = target.evo ? { ...target.evo } : null;
+    m.synth = target.synth ? { ...target.synth } : null;
+    m.tech = target.tech || 0; m.ctrl = target.ctrl || 0;
+    m.revive = !!target.revive; m.reviveP = target.reviveP || 0; m.revived = false;
+    copyPassiveStatics(m, target);
+    m.equips = keepEquips; m.level = keepLevel;
+    if (opts.inBattle) {
+      prepareUnit(g, m, opts.owner || null, [], opts.field || null);
+      armUnit(g, m, opts.ctx || null);
+      m.hp = m.maxHp;
+    }
+    log(g, `<b style="color:#f1c40f">形态变更：「${oldName}」→「${m.name}」（${RARITY_CN[m.rarity] || m.rarity}，${m.atk}/${m.maxHp}，装备保留 ${m.equips.length} 件）</b>`);
+    return true;
+  }
+
+  // #25 成长进化链：指定英雄按固定下一张卡牌进化（安度因按 ac 指定：年幼 → 信仰圣光 → 联盟领袖；牧师过渡形态也汇入信仰圣光）
+  const GROWTH_CHAIN = {
+    x010: 'x032',   // 年幼的安度因 → 信仰圣光的安度因
+    x023: 'x032',   // 安度因 牧师 → 信仰圣光的安度因
+    x032: 'x040',   // 信仰圣光的安度因 → 联盟领袖 安度因
+    x131: 'x143',   // 年幼的萨尔 → 大酋长 萨尔
+    x129: 'x143',   // 奴隶 萨尔 → 大酋长 萨尔
+    x143: 'x148',   // 大酋长 萨尔 → 元素领袖 萨尔
+    x148: 'x155',   // 元素领袖 萨尔 → 艾泽拉斯守护者 萨尔
+  };
+  // 泛用成长：无固定英雄链时进化为同族（或卡池回退）高一稀有度的随机随从；传说 → 神话，神话到顶则永久 +2/+2
+  const GROW_RARITY_UP = { common: 'rare', rare: 'epic', epic: 'legend', legend: 'mythic' };
+  function growMinion(g, m, owner, ctx, reason) {
+    if (!m) return false;
+    ctx = ctx || { field: (g.duel && g.duel.fields && g.duel.fields[0]) || null };
+    const chainTo = GROWTH_CHAIN[m.cardId];
+    if (chainTo) {
+      const target = byId(chainTo);
+      if (target) return transformMinionToCard(g, m, target, { inBattle: !!opts_in_battle(m), owner, field: ctx.field, ctx });
+    }
+    const nextRarity = GROW_RARITY_UP[m.rarity];
+    if (nextRarity) {
+      let nc = rollCard(g, owner, 'minion', nextRarity);
+      if (!nc) nc = rollCard(g, owner, 'minion', nextRarity); // rollCard 内部稀有度缺失回退该池
+      if (nc) {
+        const customText = (nc.text || '') + `（由「${m.name}」成长进化而来）`;
+        return transformMinionToCard(g, m, nc, { inBattle: !!opts_in_battle(m), owner, field: ctx.field, ctx, text: customText });
+      }
+    }
+    addStatMod(m, { tag: 'perm', atk: 2, hp: 2, source: 'grow', label: '满阶成长' });
+    if (m._atkNow != null) m._atkNow += 2;
+    log(g, `成长：「${m.name}」已达最高阶（${reason || '成长'}），改为永久 +2/+2（当前 ${m.atk}/${m.maxHp}）`);
+    return false;
+  }
+  function opts_in_battle(m) { return m && m._atkNow != null; }
+
+  // 战斗内动态单选抉择（如 #31 梦境缠绕让敌方选要换上的随从）：与 runChoices 共用暂停/重放 token 机制
+  function pickDynamicOption(g, ctx, owner, cardId, cardName, list) {
+    if (!list.length) return -1;
+    if (battleSession && !battleSession.auto) {
+      const fieldId = ctx.field ? ctx.field.id : '';
+      const token = `${fieldId}:${owner.id}:${cardName}:${battleSession.tokenOrd++}`;
+      const decided = battleSession.decisions[token];
+      if (Array.isArray(decided) && decided.length === 1 && decided[0] >= 0 && decided[0] < list.length) return decided[0];
+      throw {
+        __battleChoicePause: true,
+        req: {
+          token, pid: owner.id, kind: 'minion',
+          cardId: cardId || null, cardName: cardName || '卡牌',
+          fieldId: fieldId || null,
+          count: 1, repeat: false,
+          choices: list.map((c, i) => ({ index: i, label: c.label || ('选项 ' + (i + 1)), enabled: true })),
+        },
+      };
+    }
+    return 0;   // 自动模式确定性取第 1 项，不额外消耗随机数
+  }
+
   function applyUnitFx(g, m, owner, f, ctx, fromDeath) {
     if (f.cond && !fxCondMet(g, ctx, m, owner, f)) return;
     const opps = (ctx.fieldPlayers || []).filter(x => x !== owner.id);
@@ -2333,8 +2460,32 @@ window.Engine = (function () {
         return;
       }
       case 'draw': drawByKind(g, owner, f.n || 1, f.kind); return;
-      case 'nextBuff': owner.nextCardBuff = { a: (owner.nextCardBuff?.a || 0) + (f.a || 0), h: (owner.nextCardBuff?.h || 0) + (f.h || 0) }; log(g, `${owner.name} 下一张随从卡获得 ${f.a >= 0 ? '+' : ''}${f.a || 0}/${f.h >= 0 ? '+' : ''}${f.h || 0}（备战待抽的下一张随从）`); return;
-      case 'nextLifesteal': owner.nextLifesteal = true; return;
+      case 'nextBuff': {
+        // #33 下一个战场循环生效：在 A 部署 → 下一个战场 B 生效，在 B → F 生效，在 F → 下一轮 A 生效（按当前 d.fields 顺序循环）
+        const curFid = (ctx.field && ctx.field.id) || g._currentResolvingFieldId || null;
+        const nf = nextFieldIdOf(g, curFid);
+        const a0 = f.a || 0, h0 = f.h || 0;
+        const srcName = (g._srcLabel || (m && m.name) || '卡牌');
+        if (nf) {
+          owner.nextFieldBuffs = Array.isArray(owner.nextFieldBuffs) ? owner.nextFieldBuffs : [];
+          owner.nextFieldBuffs.push({ targetField: nf, a: a0, h: h0, src: srcName });
+          log(g, `${owner.name} 的「${srcName}」生效：作用于下一个战场 ${nf}（${curFid || '部署'} → ${nf}），你在该战场派出的随从永久 ${a0 >= 0 ? '+' : ''}${a0}攻 / ${h0 >= 0 ? '+' : ''}${h0}血（若未派随从则保留到下次在该场派出随从时生效）`);
+        } else {
+          addStatMod(m, { tag: 'perm', atk: a0, hp: h0, source: 'nextBuff' });
+        }
+        return;
+      }
+      case 'nextLifesteal': {
+        const curFid = (ctx.field && ctx.field.id) || g._currentResolvingFieldId || null;
+        const nf = nextFieldIdOf(g, curFid);
+        const srcName = (g._srcLabel || (m && m.name) || '大祭司');
+        if (nf) {
+          owner.nextFieldLifesteals = Array.isArray(owner.nextFieldLifesteals) ? owner.nextFieldLifesteals : [];
+          owner.nextFieldLifesteals.push({ targetField: nf, src: srcName });
+          log(g, `${owner.name} 的「${srcName}」祝福：作用于下一个战场 ${nf}（${curFid || '部署'} → ${nf}），你在该战场下一张卡牌造成首次伤害时基地回复等量生命`);
+        } else owner.nextLifesteal = true;
+        return;
+      }
       case 'weak':
         oppUnits().forEach(({ om }) => {
           if (f.dur === 'perm') { addStatMod(om, { tag: 'perm', atk: -f.n, hp: 0, source: 'weak' }); }
@@ -2508,12 +2659,9 @@ window.Engine = (function () {
       }
       // ═════════ 新卡池扩展 op（补齐原表 186 张需裁定卡） ═════════
       case 'addGrow': {
-        // #25 抉择「成长」：立即永久 +1/+1，并获得此后每胜再 +1/+1（若已带成长则成长幅度叠加 +1/+1）
-        m.grow = { a: ((m.grow && m.grow.a) || 0) + 1, h: ((m.grow && m.grow.h) || 0) + 1 };
-        addStatMod(m, { tag: 'perm', atk: 1, hp: 1, source: 'growChoice', label: '抉择成长' });
-        if (m._atkNow != null) m._atkNow = Math.max(0, m._atkNow + 1);
-        m.hp = Math.min(m.maxHp, (m.hp || 0) + 1);
-        log(g, `成长：「${m.name}」立即永久 +1/+1（当前 ${m.atk}/${m.maxHp}），并获得成长词条（每获胜一次再永久 +${m.grow.a}/+${m.grow.h}）`);
+        // #25 抉择「成长」：成长是变更卡牌形态（按成长链换成下一张卡，非单纯加属性），装备保留
+        log(g, `「${m.name}」选择成长：卡牌形态即将变更（装备保留）`);
+        growMinion(g, m, owner, ctx, '抉择成长');
         return;
       }
       // 跨战场增益：本小回合其他战场上己方已派出的随从（可按名称 / 元素材料筛选）
@@ -2947,7 +3095,49 @@ window.Engine = (function () {
         return;
       }
       case 'forceRedeploy': {
-        oppUnits().forEach(({ tid, om }) => { om._atkNow = Math.max(0, (om._atkNow || 0) - 2); log(g, `${g.players[tid].name} 的「${om.name}」被迫重新派遣（本场攻击 -2）`); });
+        // #31 梦境缠绕：敌方必须重新派遣一个随从，不能是当前派遣的随从（由该敌方玩家在可替换随从中选择；无可用替换时保留原随从）
+        const targets = ctx.fieldPlayers.filter(tid => tid !== owner.id && ctx.units[tid]);
+        if (!targets.length) { log(g, `${owner.name} 的「${fxName}」没有可迫使重新派遣的敌方随从`); return; }
+        for (const tid of targets) {
+          const p = g.players[tid];
+          const oldM = ctx.units[tid];
+          const pk = (g.duel && g.duel.picks && g.duel.picks[ctx.field.id]) ? (g.duel.picks[ctx.field.id][tid] || {}) : {};
+          const usedElsewhere = new Set();
+          if (g.duel && g.duel.picks) {
+            for (const fid of Object.keys(g.duel.picks)) {
+              if (fid === ctx.field.id) continue;
+              const opk = g.duel.picks[fid] && g.duel.picks[fid][tid];
+              if (opk && opk.minion) usedElsewhere.add(opk.minion);
+            }
+          }
+          const cands = (p.minions || []).filter(c =>
+            c.uid !== pk.minion && c.uid !== oldM.uid && !usedElsewhere.has(c.uid) && minionUsable(g, tid, c)
+          );
+          if (!cands.length) {
+            log(g, `「${fxName}」命中 ${p.name}：但没有其它未冷却、未派遣的随从可替换，「${oldM.name}」只能继续留在战场 ${ctx.field.id}`);
+            continue;
+          }
+          const list = cands.map(c => ({ label: `重新派遣「${c.name}」（${RARITY_CN[c.rarity] || ''}，${c.atk}/${c.maxHp}）` }));
+          log(g, `「${fxName}」迫使 ${p.name} 重新派遣战场 ${ctx.field.id} 的随从（原随从「${oldM.name}」不能继续派遣），等待其选择新随从`);
+          const pickIdx = pickDynamicOption(g, ctx, p, (m && m.cardId) || 'x396', (m && m.name) || '梦境缠绕', list);
+          const newM = cands[Math.max(0, pickIdx)] || cands[0];
+          // 旧随从本场下场：清理本场临时状态并回满，不进入冷却（未实际参战）
+          for (const md of (oldM.mods || []).filter(x => x.tag === 'battle').map(x => x.id)) removeStatMod(oldM, md);
+          oldM.hp = oldM.maxHp;
+          delete oldM._atkNow;
+          // 更新派遣记录与在场单位，重新装配新随从并同步被动/装备标志
+          if (g.duel.picks[ctx.field.id] && g.duel.picks[ctx.field.id][tid]) g.duel.picks[ctx.field.id][tid].minion = newM.uid;
+          ctx.units[tid] = newM;
+          newM._owner = tid;
+          newM.mods = (newM.mods || []).filter(x => x.tag !== 'battle');
+          recomputeStats(newM);
+          newM.hp = newM.maxHp;
+          prepareUnit(g, newM, p, ctx.fieldPlayers.filter(x => x !== tid).map(x => g.players[x]), ctx.field);
+          armUnit(g, newM, ctx);
+          newM.hp = newM.maxHp;
+          if (ctx.initUnits) ctx.initUnits[tid] = { name: newM.name, hp: newM.hp, maxHp: newM.maxHp, atk: newM._atkNow != null ? newM._atkNow : newM.atk };
+          log(g, `<b>${p.name} 被迫重新派遣：战场 ${ctx.field.id} 的「${oldM.name}」下场，换上「${newM.name}」（${newM.atk}/${newM.maxHp}）</b>`);
+        }
         return;
       }
       case 'baseDef': owner.baseDef = (owner.baseDef || 0) + (f.n || 1); log(g, `${owner.name} 基地防御永久 +${f.n || 1}`); return;
@@ -3241,15 +3431,8 @@ window.Engine = (function () {
         if (!all) { log(g, `${owner.name}「${m.name}」的进化条件未满足（需要攻击力 1~${f.n || 6} 的随从）`); return; }
         const target = (window.CARDS || []).find(x => x.name === f.to);
         if (!target) return;
-        const keepEquips = m.equips, keepLevel = m.level, up = m.upBonus || { a: 0, h: 0 };
-        m.cardId = target.id; m.name = target.name; m.rarity = target.rarity;
-        m.atk = target.atk + (up.a || 0) + (m._modsAtkSum || 0); m.maxHp = target.hp + (up.h || 0) + (m._modsHpSum || 0);
-        recomputeStats(m); m.hp = m.maxHp;
-        m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(x => ({ ...x }));
-        m.text = target.text || ''; m.choices = target.choices ? target.choices.map(c => ({ label: c.label, when: c.when || null, fx: (c.fx || []).map(x => ({ ...x })) })) : null;
-        m.choiceCount = target.choiceCount || 1; m.choiceRepeat = !!target.choiceRepeat;
-        m.equips = keepEquips; m.level = keepLevel;
-        log(g, `<b style="color:#f1c40f">进化！「${m.name}」</b>`);
+        // #30 统一换形态函数：同步被动静态、choices、_atkNow 等，新形态战吼由 runBattlecry 的外层循环立即补触发
+        transformMinionToCard(g, m, target, { inBattle: true, owner, field: ctx.field, ctx });
         return;
       }
       case 'gainByEnemyGold': {
@@ -3292,7 +3475,7 @@ window.Engine = (function () {
     for (const pid of ctx.fieldPlayers) {
       const m = ctx.units[pid];
       const owner = g.players[pid];
-      if (!owner || !owner.alive) continue;
+      if (!owner) continue;   // #34 参战名单已在场开始时冻结，玩家即使本场被淘汰，战后触发与抽卡等照常结算
       const trigs = ['onEnd'];
       if (winner === pid) trigs.push('onWin');
       else if (winner === null) { trigs.push('onLose'); trigs.push('onDraw'); }
@@ -3598,8 +3781,11 @@ window.Engine = (function () {
   function d_round(g) { return g.duel ? g.duel.round : 1; }
   function resolveField(g, f, d) {
       g._fieldLogSink = [];   // 本场专属详细日志收集（#19，重放时由快照自动丢弃重建）
-      const ctx = { field: f, fieldPlayers: f.players.filter(pid => g.players[pid].alive), units: {} };
-      // 场上不足 2 名存活参与者：没有对手，本小回合不结算（下一小回合会重排战场）
+      g._currentResolvingFieldId = f.id;   // #33 下一个战场效果命中判定（noteDamage 读取）
+      // #34 本小回合参战资格按「本小回合开始时的存活名单」冻结：A 战场基地被打爆的玩家，其在 B/F 等剩余战场已派出的随从与法术照常结算完
+      const subAlive = Array.isArray(g._subAliveIds) ? g._subAliveIds : g.players.filter(p => p.alive).map(p => p.id);
+      const ctx = { field: f, fieldPlayers: f.players.filter(pid => subAlive.includes(pid)), units: {} };
+      // 场上不足 2 名本小回合参战者：没有对手，本小回合不结算（下一小回合会重排战场）
       if (ctx.fieldPlayers.length < 2) {
         log(g, `战场 ${f.id}：无对手，本小回合不结算`);
         const earlyLogs = g._fieldLogSink.slice();
@@ -3634,10 +3820,28 @@ window.Engine = (function () {
       }
       // 新卡池：合并随从 / 装备属性，判定沉默与法术封锁
       armFieldUnits(g, ctx);
+      // #33 「下一个战场」nextBuff 结算：到达目标战场且你在本场派出了随从时，加成到该随从并消耗对应条目（未派随从则保留）
+      for (const pid of ctx.fieldPlayers) {
+        const p = g.players[pid];
+        if (!Array.isArray(p.nextFieldBuffs) || !p.nextFieldBuffs.length) continue;
+        const matched = p.nextFieldBuffs.filter(b => b.targetField === f.id);
+        if (!matched.length) continue;
+        const mu = ctx.units[pid];
+        if (!mu) { log(g, `下一个战场 ${f.id} 的增益：${p.name} 本场未在 ${f.id} 派出随从，+属性效果继续保留`); continue; }
+        p.nextFieldBuffs = p.nextFieldBuffs.filter(b => b.targetField !== f.id);
+        for (const b of matched) {
+          const beforeAtk = mu.atk || 0, beforeMax = mu.maxHp || 1;
+          addStatMod(mu, { tag: 'perm', atk: b.a || 0, hp: b.h || 0, source: 'nextFieldOrder', label: `下一个战场增益（来自「${b.src}」）` });
+          mu._atkNow = Math.max(0, (mu._atkNow != null ? mu._atkNow : mu.atk) + (mu.atk - beforeAtk));
+          mu.hp = Math.min(mu.maxHp, mu.hp + Math.max(0, mu.maxHp - beforeMax));
+          armUnit(g, mu, ctx);
+          log(g, `战场 ${f.id} 收到上一个战场传来的增益：${p.name} 的「${mu.name}」永久 ${b.a >= 0 ? '+' : ''}${b.a}攻 / ${b.h >= 0 ? '+' : ''}${b.h}血（本场攻击 ${mu._atkNow}，生命 ${mu.hp}/${mu.maxHp}）`);
+        }
+      }
       g._probBonus = 0;
       // 持续触发类法术（战场光环）：每场结算开始时按战场重新生效（法术 / 概率 / 随从攻血）
       for (const auraOwner of g.players) {
-        if (!auraOwner.alive || !auraOwner.fieldAuras || !auraOwner.fieldAuras.length) continue;
+        if (!ctx.fieldPlayers.includes(auraOwner.id) || !auraOwner.fieldAuras || !auraOwner.fieldAuras.length) continue;
         for (const au of auraOwner.fieldAuras) {
           if (au.fieldId !== f.id) continue;
           if (au.kind === 'prob') { g._probBonus = (g._probBonus || 0) + (au.n || 0); }
@@ -3677,6 +3881,7 @@ window.Engine = (function () {
       }
       // #29 动画播放基准面板：记录伤害/法术结算前的初始生命与攻击，前端按已播伤害事件逐拍扣减展示
       const initUnits = {};
+      ctx.initUnits = initUnits;   // 供 #31 梦境缠绕换人后同步首拍面板
       for (const pid of ctx.fieldPlayers) {
         const mu = ctx.units[pid];
         if (mu) initUnits[pid] = { name: mu.name, hp: Math.max(0, mu.hp), maxHp: mu.maxHp, atk: mu._atkNow != null ? mu._atkNow : mu.atk };
@@ -3748,11 +3953,11 @@ window.Engine = (function () {
         }
         i = j;
       }
-      // 战吼（#16：死亡的随从也需要触发效果，除非特殊说明；基地已在本场法术阶段被摧毁的玩家不再触发）
+      // 战吼（#16：死亡的随从也需要触发效果，除非特殊说明；#34 本小回合参战者即使基地在别的战场被打爆，其随从战吼仍照常结算）
       const bcDone = new Set();
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
-        if (g.players[pid].alive && m && !bcDone.has(m.uid)) {
+        if (m && !bcDone.has(m.uid)) {
           bcDone.add(m.uid);
           if (m.hp <= 0) log(g, `「${m.name}」虽已被击杀/阵亡，但战吼仍会触发（规则：死亡的随从也触发效果）`);
           runBattlecry(g, m, g.players[pid], ctx);
@@ -3760,7 +3965,7 @@ window.Engine = (function () {
         settleDeaths(g, ctx);   // 战吼击杀（及亡语连锁）立即结算，被复活者仍可继续战吼/战斗
       }
       // 战斗
-      const alive = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0);
+      const alive = ctx.fieldPlayers.filter(pid => ctx.units[pid] && ctx.units[pid].hp > 0);
       if (alive.length >= 2) {
         if (f.cycle || (f.melee && alive.length > 2)) {
           // 混战（中央 F）：每轮统一结算、没有先后手 —— 所有存活随从同时出手，各对其余所有随从造成一次攻击伤害，
@@ -3805,28 +4010,40 @@ window.Engine = (function () {
             const died = (ctx._deadDone ? ctx._deadDone.size : 0) > deadBefore;
             // 本轮没有任何生命变化（全员 0 攻）→ 再打也不会有结果，按平局收场
             if (!hpChanged && !died) break;
-            cur = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid] && ctx.units[pid].hp > 0);
+            cur = ctx.fieldPlayers.filter(pid => ctx.units[pid] && ctx.units[pid].hp > 0);
           }
           if (rounds > 1) log(g, `战场 ${f.id}：混战共进行 ${rounds} 轮，打到${cur.length ? '只剩 ' + g.players[cur[0]].name + ' 存活' : '全员阵亡'}`);
         } else {
-          // 两人对打：同时出手（先手攻击：先手方先打，击杀后对方无法还手）
-          const [p1, p2] = alive;
-          const A = ctx.units[p1], B = ctx.units[p2];
-          if (A._firstStrike && !B._firstStrike) {
-            strike(g, A, B);
-            if (B.hp > 0) strike(g, B, A);
-          } else if (B._firstStrike && !A._firstStrike) {
-            strike(g, B, A);
-            if (A.hp > 0) strike(g, A, B);
-          } else {
-            strike(g, A, B);
-            strike(g, B, A);
+          // #32 A/B/C/D 普通战场：随从要一直打到只有一方存活，双方同归于尽（双死）才算平局（不再打一轮就比血判平）
+          let cur = alive.slice(), rounds = 0, stillRounds = 0;
+          while (cur.length >= 2 && rounds < 100) {
+            rounds++;
+            const [p1, p2] = cur;
+            const A = ctx.units[p1], B = ctx.units[p2];
+            const hpBefore = [A.hp, B.hp];
+            if (A._firstStrike && !B._firstStrike) {
+              strike(g, A, B);
+              if (B.hp > 0) strike(g, B, A);
+            } else if (B._firstStrike && !A._firstStrike) {
+              strike(g, B, A);
+              if (A.hp > 0) strike(g, A, B);
+            } else {
+              strike(g, A, B);
+              strike(g, B, A);
+            }
+            const deadBefore = ctx._deadDone ? ctx._deadDone.size : 0;
+            settleDeaths(g, ctx);
+            const died = (ctx._deadDone ? ctx._deadDone.size : 0) > deadBefore;
+            const changed = (A.hp !== hpBefore[0]) || (B.hp !== hpBefore[1]);
+            stillRounds = (!changed && !died) ? stillRounds + 1 : 0;
+            cur = ctx.fieldPlayers.filter(pid => ctx.units[pid] && ctx.units[pid].hp > 0);
+            if (stillRounds >= 3) { log(g, `战场 ${f.id}：连续多轮双方均无法造成生命变化，提前结束互殴按平局处理`); break; }
           }
-          settleDeaths(g, ctx);
+          if (rounds > 1) log(g, `战场 ${f.id}：双方交战共 ${rounds} 轮，结果：${cur.length === 1 ? '只剩「' + ctx.units[cur[0]].name + '」一方存活' : '双方同归于尽 / 未分出生死'}`);
         }
       }
-      // 胜者：只有「击杀对方」才算赢；双方都存活视为平局（低攻击力下很常见）
-      const fielded = ctx.fieldPlayers.filter(pid => g.players[pid].alive && ctx.units[pid]);
+      // 胜者：只有一方存活（且击杀对手或不战而胜）才判胜；双方双死或均未倒下为平局
+      const fielded = ctx.fieldPlayers.filter(pid => ctx.units[pid]);
       const survivors = fielded.filter(pid => ctx.units[pid].hp > 0);
       let winner = null;
       if (survivors.length === 1) {
@@ -3948,17 +4165,19 @@ window.Engine = (function () {
       }
       // 战斗结束触发（获胜 / 战败 / 平局 / 战后效果）
       runFieldEndTriggers(g, ctx, winner);
-      // #25 「战斗结束后成长」（萨尔系列等）：每场战斗结束无论胜负都成长一次（applyWin 不重复加）
+      // #25 「战斗结束后成长」（萨尔系列等）：每场战斗结束无论胜负都触发一次成长——#25 新口径：成长是变更卡牌形态（进化换卡），不只是加属性
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
         if (!m || !m.grow || !m.growOnEnd) continue;
-        addStatMod(m, { tag: 'perm', atk: m.grow.a, hp: m.grow.h, source: 'growEnd', label: '战后成长' });
-        log(g, `战后成长：「${m.name}」本场战斗结束（${winner === pid ? '获胜' : winner == null ? '平局' : '未获胜'}也成长），永久 +${m.grow.a}/+${m.grow.h}（当前 ${m.atk}/${m.maxHp}）`);
+        log(g, `战后成长触发（${winner === pid ? '获胜' : winner == null ? '平局' : '未获胜'}均成长）：「${m.name}」开始成长进化`);
+        growMinion(g, m, g.players[pid], ctx, '战后成长');
       }
       // 战报单位刷新为战后（含成长等永久增益后）的面板，冷却与回满生命前记录
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
         if (m && res.units[pid]) {
+          res.units[pid].name = m.name;   // 成长/进化换形态后同步新卡名（#25）
+          res.units[pid].cardId = m.cardId;
           res.units[pid].hp = Math.max(0, m.hp);
           res.units[pid].maxHp = m.maxHp;
           res.units[pid].atk = m._atkNow != null ? m._atkNow : m.atk;
@@ -4192,7 +4411,9 @@ window.Engine = (function () {
     try {
       applyDuelTech(g, d);
       d._control = computeControl(g, d);
-      const order = d.fields.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      g._subAliveIds = (session.subAliveIds || g.players.filter(p => p.alive).map(p => p.id)).slice();
+      // #35 战场顺序严格按 d.fields 数组顺序（含三人局淘汰后 A→F→B 的特殊顺序），与前端时间轴一致
+      const order = d.fields.slice();
       for (const f of order) {
         session.currentFieldId = f.id;
         results.push(resolveField(g, f, d));
@@ -4204,6 +4425,7 @@ window.Engine = (function () {
       else { throw e; }
     } finally {
       rngTape = null; rngRecord = false; battleSession = null;
+      delete g._subAliveIds; delete g._currentResolvingFieldId;
       delete d._control;
     }
     d.results = results;
@@ -4239,6 +4461,7 @@ window.Engine = (function () {
         tape: [], decisions: {},
         auto: !!(opts && opts.autoChoice),
         tokenOrd: 0, currentFieldId: null,
+        subAliveIds: g.players.filter(p => p.alive).map(p => p.id),   // #34 本小回合参战资格名单冻结
       };
       duelSessions.set(d, session);
       // 新一次结算：所有人确认标记清零
@@ -4305,22 +4528,14 @@ window.Engine = (function () {
   function applyWin(g, m, owner) {
     m.wins++;
     if (m.grow && !m.growOnEnd) {
-      addStatMod(m, { tag: 'perm', atk: m.grow.a, hp: m.grow.h, source: 'grow', label: '成长词条' });
-      log(g, `成长：「${m.name}」+${m.grow.a}/+${m.grow.h}（获胜永久成长，累计第 ${m.wins} 胜，当前 ${m.atk}/${m.maxHp}）`);
+      log(g, `成长触发（累计第 ${m.wins} 次获胜）：「${m.name}」开始成长进化`);
+      growMinion(g, m, owner, null, '获胜成长');
     }
     if (m.evo && m.wins >= m.evo.wins) {
       const target = byId(m.evo.toId || m.evo.to);
       if (target && target.type === 'minion') {
-        const keepEquips = m.equips, keepLevel = m.level, up = m.upBonus || { a: 0, h: 0 };
-        m.cardId = target.id; m.name = target.name; m.rarity = target.rarity;
-        m.atk = target.atk + (up.a || 0) + (m._modsAtkSum || 0); m.maxHp = target.hp + (up.h || 0) + (m._modsHpSum || 0);
-        recomputeStats(m); m.hp = m.maxHp;
-        m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(f => ({ ...f }));
-        copyPassiveStatics(m, target);
-        m.grow = target.grow || null; m.growOnEnd = !!target.growOnEnd || isGrowOnEndText(target.text); m.evo = target.evo || null; m.text = target.text || ''; m.baseText = target.text || '';
-        m.synth = target.synth ? { ...target.synth } : null;
-        m.tech = target.tech || 0; m.ctrl = target.ctrl || 0; m.revive = !!target.revive;
-        m.equips = keepEquips; m.level = keepLevel; m.wins = 0;
+        transformMinionToCard(g, m, target, { inBattle: false });
+        m.wins = 0;
         log(g, `<b style="color:#f1c40f">进化！「${m.name}」重生</b>`);
       }
     }
@@ -4374,7 +4589,7 @@ window.Engine = (function () {
   const FLOW_STEP_MS = 380;
   function flowPlanFor(g) {
     const d = g && g.duel;
-    const order = d && Array.isArray(d.fields) ? d.fields.map(f => f.id).slice().sort() : [];
+    const order = d && Array.isArray(d.fields) ? d.fields.map(f => f.id) : [];
     let cursor = 1; const list = []; const map = {};
     for (const id of order) {
       const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;
@@ -4418,5 +4633,6 @@ window.Engine = (function () {
     investMinion, feedMinion, investInfoOf, eatFilterOf, eatMatches,
     applyOverrides, applyEffects, checkWinner, log, syncUidSeq,
     equipFullText, reviveHpFor, reviveBasePoints, isGrowOnEndText,
+    transformMinionToCard, growMinion, GROWTH_CHAIN, nextFieldIdOf, strike,
   };
 })();
