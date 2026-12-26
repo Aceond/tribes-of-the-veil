@@ -24,6 +24,59 @@
     return null;
   };
 
+  // ───── #21 撤回上一步：仅备战与决斗未揭晓阶段；只保留每玩家最近一步可撤快照，撤完即清，不能连撤 ─────
+  const UNDOABLE = {
+    draw: '抽卡', upgrade: '升级随从', sell: '出售卡牌', sellPending: '出售新抽的随从', discardPending: '丢弃新抽的随从',
+    discard: '丢弃随从', replace: '替换随从', combine: '合成卡牌', equip: '给随从装装备', unequip: '卸下装备',
+    invest: '投金进化', feed: '投喂龙卡', assign: '派遣/撤回随从', cast: '派遣/取消法术',
+  };
+  const canUndoPhase = G => !!(G && ((G.phase === 'prep') || (G.phase === 'duel' && G.duel && !G.duel.revealed)));
+  function computeUndoLabel(G, pid) {
+    if (!canUndoPhase(G) || !G._undo || !G._undo[pid]) return null;
+    const s = G._undo[pid];
+    const r = G.duel ? G.duel.round : 0, sub = G.duel ? G.duel.sub : 0;
+    if (s.phase !== G.phase || s.round !== r || s.sub !== sub) return null;
+    return s.label || '上一步操作';
+  }
+  function undoInfo(G, pid) {
+    if (!G || pid == null) return null;
+    if (G._undo) return computeUndoLabel(G, pid);
+    return (G.undoInfo && G.undoInfo[pid]) || null;
+  }
+  function takeUndoSnap(G, pid, label) {
+    const snap = {
+      phase: G.phase,
+      round: G.duel ? G.duel.round : 0,
+      sub: G.duel ? G.duel.sub : 0,
+      label,
+      player: JSON.parse(JSON.stringify(G.players[pid])),
+      picks: {},
+    };
+    if (G.phase === 'duel' && G.duel && G.duel.picks) {
+      for (const f of G.duel.fields || []) {
+        const fp = G.duel.picks[f.id] || {};
+        const has = Object.prototype.hasOwnProperty.call(fp, pid);
+        snap.picks[f.id] = { has, val: has && fp[pid] !== undefined ? JSON.parse(JSON.stringify(fp[pid])) : null };
+      }
+    }
+    return snap;
+  }
+  function applyUndoSnap(G, pid, snap) {
+    // 原位恢复该玩家的完整手牌/资源状态（保持对象引用不变），只动自己、不影响其他玩家
+    const cur = G.players[pid];
+    for (const k of Object.keys(cur)) delete cur[k];
+    Object.assign(cur, JSON.parse(JSON.stringify(snap.player)));
+    cur.ready = false; cur.duelReady = false;
+    if (G.phase === 'duel' && G.duel && G.duel.picks) {
+      for (const fid of Object.keys(snap.picks || {})) {
+        if (!G.duel.picks[fid]) continue;
+        const ps = snap.picks[fid];
+        if (ps.has && ps.val !== null) G.duel.picks[fid][pid] = JSON.parse(JSON.stringify(ps.val));
+        else delete G.duel.picks[fid][pid];
+      }
+    }
+  }
+
   // run(E, G, pid, a) —— pid：动作归属的玩家；主持台可指定任意 pid
   const TABLE = {
     // ───── 主持台专属 ─────
@@ -271,6 +324,19 @@
       phase: null,
       run(E, G, pid, a) { return E.feedMinion(G, pid, a.uid, a.foodUid); },
     },
+    undo: {
+      phase: null,
+      run(E, G, pid) {
+        if (!canUndoPhase(G)) return { ok: false, msg: '只能在备战阶段或决斗揭晓前撤回上一步' };
+        const label = computeUndoLabel(G, pid);
+        if (!label) return { ok: false, msg: '当前没有可撤回的上一步操作（只能撤回一步，且不能跨小回合撤回）' };
+        const snap = G._undo[pid];
+        applyUndoSnap(G, pid, snap);
+        delete G._undo[pid];   // 立即消费快照：连续再点第二次会失败
+        if (E.log) E.log(G, `${G.players[pid].name} 撤回了上一步操作（${label}）`, pid);
+        return ok({ undone: label });
+      },
+    },
   };
 
   // 全员准备即自动推进（无需主持台手动点下一步）：
@@ -315,9 +381,16 @@
       if (err) return { ok: false, msg: err };
     }
     try {
+      // 动作执行前抓本人快照；动作成功且属于可撤回列表才登记，失败动作不覆盖旧快照
+      const preSnap = (UNDOABLE[name] && pid != null && G.players && G.players[pid] && canUndoPhase(G))
+        ? takeUndoSnap(G, pid, UNDOABLE[name]) : null;
       const r = def.run(E, G, pid, args || {}, opts);
       const res = r && typeof r === 'object' ? r : ok();
       if (res.ok === false) return res;
+      if (preSnap && name !== 'undo') {
+        if (!G._undo) G._undo = {};
+        G._undo[pid] = preSnap;   // 覆盖旧快照：任何时刻最多只保留最近一步
+      }
       // 玩家在已准备后继续操作（抽卡 / 派遣 / 装备 / 升级等）→ 撤销其准备标记，避免“已准备”状态下悄悄改动
       if (G && G.phase && pid != null && name !== 'setReady' && name !== 'confirmSettle' && name !== 'sortHand' && name !== 'battleChoice' && !def.host) {
         const pp = G.players && G.players[pid];
@@ -347,7 +420,12 @@
     const allow = new Set();
     if (viewerPid !== null && viewerPid !== undefined) allow.add(viewerPid);
     (extraPids || []).forEach(x => { if (x !== null && x !== undefined) allow.add(x); });
+    // 撤回快照体积大且含本人操作前状态：不进深拷贝，只给 allow 视角下发一句「可撤回什么」的摘要
+    const undoMap = {};
+    allow.forEach(pid => { undoMap[pid] = computeUndoLabel(G, pid); });
     const g = JSON.parse(JSON.stringify(G));
+    delete g._undo;
+    g.undoInfo = undoMap;
 
     // 随从格占用是公开信息（用来判断能否进入决斗 / 显示随从数），脱敏时保留数量
     const slotCount = arr => {
@@ -413,7 +491,7 @@
     return g;
   }
 
-  const api = { TABLE, run, mask, isHostOnly, autoAdvance };
+  const api = { TABLE, run, mask, isHostOnly, autoAdvance, undoInfo, UNDOABLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Actions = api;
 })(typeof window !== 'undefined' ? window : globalThis);

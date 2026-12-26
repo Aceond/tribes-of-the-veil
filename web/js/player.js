@@ -65,6 +65,19 @@
 <div class="histlist">${historyHTML()}</div>`;
     document.querySelector('#phistClose').onclick = () => { m.hidden = true; };
   }
+  // #21 撤回上一步按钮：仅在备战 / 决斗揭晓前可撤，无快照时禁用
+  function undoBtnHTML(G, pid, id) {
+    if (!G || pid == null || !G.players || !G.players[pid] || G.players[pid].handHidden) return '';
+    const canPhase = G.phase === 'prep' || (G.phase === 'duel' && G.duel && !G.duel.revealed);
+    if (!canPhase) return '';
+    const label = window.Actions && window.Actions.undoInfo ? window.Actions.undoInfo(G, pid) : null;
+    return `<button class="btn sm undo-btn" id="${id}" ${label ? '' : 'disabled'} title="${label ? '撤回：' + esc(label) : '没有可撤回的上一步操作（只能撤回一步，不能连撤）'}">↩ 撤回上一步${label ? `（${esc(label)}）` : ''}</button>`;
+  }
+  function pendingWinHTML(G) {
+    if (!G || G.pendingWinner == null) return '';
+    const w = G.pendingWinner >= 0 && G.players[G.pendingWinner];
+    return `<div class="pending-win-banner">🏆 ${w ? esc(w.name) + ' 已决出最终胜负' : '双方已同归于尽'}：本场结算流程与伤害明细照常展示，确认结果进入下一步后再进入胜利页。</div>`;
+  }
   function historyBtnHTML(id) {
     const n = (G && G.adventure && Array.isArray(G.adventure.history)) ? G.adventure.history.length : 0;
     return `<button class="btn sm" id="${id}">📜 跑团历史（${n}）</button>`;
@@ -324,7 +337,8 @@
     <button class="btn primary" data-pool="equip" ${locked ? 'disabled' : ''}>装备</button>
     <button class="btn primary" data-pool="spell" ${locked ? 'disabled' : ''}>法术</button>
     <span class="hint">保底 ${p.pity}/9</span>
-    <button class="btn sm" id="btnPSort" title="按稀有度从高到低整理随从、装备与法术">⇅ 整理卡牌</button>
+    <button class="btn sm" id="btnPSort" title="把没用过的可用卡牌放前面，同组按稀有度从高到低">⇅ 整理卡牌（未用在前）</button>
+    ${undoBtnHTML(G, ME, 'btnPUndo')}
     ${slots >= E.MINION_CAP
       ? `<span class="hint">随从已满 ${E.MINION_CAP} 格（抽到随从后可替换）</span>`
       : `<span class="hint warn">随从 ${slots}/${E.MINION_CAP} · 还差 ${E.MINION_CAP - slots} 格，必须带满才能进决斗</span>`}
@@ -370,6 +384,7 @@
 
     const hbp = document.querySelector('#pHistPrep'); if (hbp) hbp.onclick = openPHistory;
     const psb = document.querySelector('#btnPSort'); if (psb) psb.onclick = () => act('sortHand', {});
+    const pub = document.querySelector('#btnPUndo'); if (pub) pub.onclick = () => { if (!pub.disabled) { sel.minion = sel.equip = sel.spell = null; act('undo', {}); } };
     m.querySelectorAll('[data-sellpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.equip = null; act('sellPending', {}); });
     m.querySelectorAll('[data-discardpend]').forEach(b => b.onclick = () => { sel.minion = null; sel.equip = null; act('discardPending', {}); });
     m.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => {
@@ -454,19 +469,23 @@
       const just = d.revealed && fst.justField;
       const fDone = d.revealed && fst.done;
       const res = d.revealed && d.results ? (d.results.find(r => r.field === f.id) || null) : null;
-      const alivePlayers = f.players.filter(pid => G.players[pid].alive);
+      const alivePlayers = window.CardView.fieldViewPlayers(f, res, G);
       const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
+      const evAll = (res && res.events) ? res.events : [];
+      const curEv = (shown && !fDone && fst.newLine >= 0) ? (evAll[fst.newLine] || null) : null;
+      const ustep = (res && d.revealed) ? window.CardView.unitsAtStep(res, fst) : {};
       const tiles = alivePlayers.map(pid => {
         const pl = G.players[pid];
-        const r = res && res.units ? res.units[pid] : null;
+        const r = res && res.units ? (ustep[pid] || res.units[pid]) : null;
         if (d.revealed && shown && r) {
-          return `<div class="d2-unit ${r.dead ? 'dead' : ''}"><div class="uinfo"><b>${esc(r.name)}</b>
-            <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${r.hp < (r.maxHp || r.hp) ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div></div></div>`;
+          const ufx = window.CardView.unitFx(curEv, pid, revealStep);
+          const mhp = r.maxHp || r.hp || 1;
+          return `<div class="d2-unit ${r.dead ? 'dead' : ''} ${ufx.cls}"><div class="uinfo"><b>${esc(r.name)}</b>
+            <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${r.hp < mhp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div>${window.CardView.eqBadgesHTML(r)}</div>${ufx.html}</div>`;
         }
         if (d.revealed && shown) return `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
         return `<div class="d2-unit unknown"><span class="q">${d.revealed ? '…' : '?'}</span><span><i class="d2-owner">${esc(pl.name)}</i>${d.revealed ? '结算中…' : '暗置中'}</span></div>`;
       }).join('<span class="d2-vs">VS</span>');
-      const evAll = (res && res.events) ? res.events : [];
       let badge = `<span class="badge wait">${d.revealed ? (shown && !fDone ? `结算中 ${fst.lines}/${Math.max(1, evAll.length)}` : '结算中…') : '未揭晓'}</span>`;
       let rep = `<div class="wait">${d.revealed ? '⏳ 正在结算本场…' : '暗置中，揭晓后显示结果与伤害明细'}</div>`;
       if (d.revealed && res) {
@@ -487,11 +506,14 @@
           rep = (upto ? linesAll.slice(0, upto).map((_, i) => evHTML(i)).join('') : '') + `<div class="rl rl-wait">⏳ 正在结算本场…</div>`;
         }
       }
-      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''}">
+      const ffx = (shown && !fDone) ? window.CardView.fieldFx(curEv, revealStep) : { cls: '', html: '' };
+      const spellCur = shown && !fDone && curEv && /法术/.test(curEv.fn || '');
+      return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''} ${ffx.cls} ${spellCur ? 'spell-aura' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
         <div class="d2-box">
           <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}${d.revealed ? window.CardView.battleLogBtnHTML(G, null, f.id) : ''}</div>
           <div class="d2-units">${tiles}</div>
+          ${ffx.html}${spellCur ? `<div class="spell-burst ${revealStep % 2 ? 'fx-a' : 'fx-b'}">✦</div>` : ''}
         </div>
         <div class="d2-report">${rep}</div>
       </div>`;
@@ -505,6 +527,7 @@
   </header>
   <div class="d2-body watch-body">
     <section class="d2-right">
+      ${pendingWinHTML(G)}
       <div class="bchoice-slot">${bcpW ? window.CardView.battleChoiceHTML(G, bcpW, false) : ''}</div>
       ${fieldsHTML}
       ${window.CardView.duelResStripHTML(G, ME)}
@@ -547,10 +570,8 @@
     const revealOrder = d.fields.map(f => f.id).slice().sort();
     const bcp = d.pendingChoice || null;
     const confCount = G.players.filter(pl => pl.alive && pl.duelConfirm).length;
-    if (!p.alive) {
-      m.innerHTML = `<div class="panel center"><h2>你的基地被摧毁了</h2><p class="dim">观战中…</p>${window.CardView.publicResHTML(G, ME)}<div class="row center" style="margin-top:12px">${window.CardView.duelHistoryBtnHTML(G, 'pDuelHistDead')}${window.CardView.battleLogBtnHTML(G, 'pBattleLogDead')}</div></div>`;
-      return;
-    }
+    // #28 出局玩家（含决胜回合被淘汰者）也要能看到本小回合完整结算流程与动画，用只读观战布局展示
+    if (!p.alive) return renderDuelWatch(m);
     const cost = E.drawCost(G, p);
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
     const pc = p.pendingCard;
@@ -581,12 +602,13 @@
       const just = d.revealed && fst.justField;
       const fDone = d.revealed && fst.done;
       const res = d.revealed && d.results ? (d.results.find(r => r.field === f.id) || null) : null;
-      const alivePlayers = f.players.filter(pid => G.players[pid].alive);
+      const alivePlayers = window.CardView.fieldViewPlayers(f, res, G);
       const mineHere = alivePlayers.includes(ME);
       const noOpp = alivePlayers.length < 2;
       const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
       const evAll = (res && res.events) ? res.events : [];
       const curEv = (shown && !fDone && fst.newLine >= 0) ? (evAll[fst.newLine] || null) : null;
+      const ustep = (res && d.revealed) ? window.CardView.unitsAtStep(res, fst) : {};
       const tileItems = alivePlayers.map(pid => {
         const pl = G.players[pid];
         const pk = (d.picks[f.id] || {})[pid] || {};
@@ -599,11 +621,12 @@
             tile = `<div class="d2-unit unknown"><span class="q">…</span><span><i class="d2-owner">${esc(pl.name)}</i>结算中…</span></div>`;
           } else if (r) {
             const card = mn ? window.CARD_BY_ID[mn.cardId] : null;
+            const ur = ustep[pid] || r;
             const ufx = window.CardView.unitFx(curEv, pid, revealStep);
-            tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${r.dead ? 'dead' : ''} ${ufx.cls}">
+            tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${ur.dead ? 'dead' : ''} ${ufx.cls}">
               ${card ? `<img src="${Art.url(card)}" alt="" loading="lazy">` : ''}
-              <div class="uinfo"><b>${esc(r.name)}</b>
-                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${mn && r.hp < mn.maxHp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div>${(card && choiceLabels(card, pk.choice)) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(card, pk.choice))}</span>` : ''}</div>${ufx.html}
+              <div class="uinfo"><b>${esc(ur.name || r.name)}</b>
+                <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${ur.atk}</i><i class="u-hp ${ur.hp < (ur.maxHp || r.maxHp || ur.hp) && !ur.dead ? 'hurt' : ''}">${ur.hp}</i><span class="u-tag">${ur.dead ? '阵亡' : '存活'}</span></div>${(card && choiceLabels(card, pk.choice)) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(card, pk.choice))}</span>` : ''}${window.CardView.eqBadgesHTML(ur)}</div>${ufx.html}
             </div>`;
           } else if (mn) {
             const pendTag = bcp && bcp.fieldId === f.id ? '等待抉择' : '待结算';
@@ -628,7 +651,7 @@
         }
         if (!d.revealed && mine) {
           const armed = (sel.minion || sel.spell) ? ' armed' : '';
-          return { mine: true, html: `<div class="d2-mine${armed}" data-fid="${f.id}" title="点击派遣 / 撤回">${tile}</div>` };
+          return { mine: true, html: `<div class="d2-mine${armed}" data-fid="${f.id}" title="点击派遣 / 撤回随从；取消法术请点下方法术标签的 ×">${tile}</div>` };
         }
         return { mine, html: tile };
       });
@@ -651,7 +674,7 @@
         if (!d.revealed && !mine) continue;
         if (d.revealed && !shown) continue;
         const chTxt = choiceLabels(window.CARD_BY_ID[sp.cardId], pk.spellChoice);
-        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i>${chTxt ? `<i class="d2-ctag">抉择：${esc(chTxt)}</i>` : ''}</span>`);
+        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i>${chTxt ? `<i class="d2-ctag">抉择：${esc(chTxt)}</i>` : ''}${mine && !d.revealed ? `<button type="button" class="d2-sp-cancel" data-cspell="${esc(f.id)}" title="取消派遣这张法术（保留已派随从）">×</button>` : ''}</span>`);
       }
 
       let badge = `<span class="badge wait">${d.revealed ? (bcp && bcp.fieldId === f.id ? '等待抉择' : (shown && !fDone ? `结算中 ${fst.lines}/${Math.max(1, evAll.length)}` : '结算中…')) : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;
@@ -701,7 +724,7 @@
   <div class="d2-body">
     <section class="d2-left">
       <div class="d2-sec">
-        <div class="d2-sech"><b>随从</b><small>占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格 · 冷却中的置灰，同一小回合不可重复派遣；每名随从只能升级一次</small><button class="btn sm d2-sort" id="btnDSort" title="按稀有度从高到低整理随从 / 装备 / 法术">⇅ 整理卡牌</button></div>
+        <div class="d2-sech"><b>随从</b><small>占 ${E.minionSlotCount(p.minions)}/${E.MINION_CAP} 格 · 冷却中的置灰，同一小回合不可重复派遣；每名随从只能升级一次</small><button class="btn sm d2-sort" id="btnDSort" title="把没用过的可用卡放前面，同组按稀有度从高到低">⇅ 整理（未用在前）</button></div>
         <div class="d2-minions">
           ${p.minions.map(mn => {
             const usable = E.minionUsable(G, ME, mn);
@@ -741,12 +764,14 @@
           <button class="btn sm primary" data-dd="equip" ${d.revealed || pc ? 'disabled' : ''}>装备</button>
           <button class="btn sm primary" data-dd="spell" ${d.revealed || pc ? 'disabled' : ''}>法术</button>
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
-          ${d.revealed ? `<button class="btn ${p.duelConfirm ? 'gold' : 'primary'} sm" id="btnConfirmSettle" ${!settleDone ? 'disabled title="请先完成当前战斗抉择后再确认"' : ''}>${p.duelConfirm ? `✔ 已确认（${confCount}/${aliveCount}）` : `确认本场结果（${confCount}/${aliveCount}）`}</button>` : `<button class="btn ${p.duelReady ? 'gold' : 'primary'} sm" id="btnDuelReady" ${(!p.duelReady && (myUnfilled.length || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后再准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>`}
+          ${!d.revealed ? undoBtnHTML(G, ME, 'btnDUndo') : ''}
+          ${d.revealed ? `<button class="btn ${p.duelConfirm ? 'gold' : 'primary'} sm" id="btnConfirmSettle" ${!settleDone ? 'disabled title="请先完成当前战斗抉择后再确认"' : ''}>${p.duelConfirm ? `✔ 已确认（${confCount}/${aliveCount}）` : `${G.pendingWinner != null ? '确认结果并进入胜利页' : '确认本场结果'}（${confCount}/${aliveCount}）`}</button>` : `<button class="btn ${p.duelReady ? 'gold' : 'primary'} sm" id="btnDuelReady" ${(!p.duelReady && (myUnfilled.length || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后再准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>`}
         </div>
       </footer>
     </section>
     <div class="d2-div" aria-hidden="true"></div>
     <section class="d2-right">
+      ${pendingWinHTML(G)}
       ${window.CardView.duelResStripHTML(G, ME)}
       ${window.CardView.activeAurasHTML(G)}
       <div class="bchoice-slot">${bcp ? window.CardView.battleChoiceHTML(G, bcp, bcp.pid === ME, '卡面效果将在你选定后立即执行') : ''}</div>
@@ -764,6 +789,14 @@
     if (drb) drb.onclick = () => act('setReady', { ready: !p.duelReady });
     const dsb = document.querySelector('#btnDSort');
     if (dsb) dsb.onclick = () => act('sortHand', {});
+    const dub = document.querySelector('#btnDUndo');
+    if (dub) dub.onclick = () => { if (!dub.disabled) { sel.minion = sel.spell = sel.equip = null; act('undo', {}); } };
+    m.querySelectorAll('[data-cspell]').forEach(b => b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (d.revealed) return;
+      sel.spell = null;
+      act('cast', { fieldId: b.dataset.cspell, spellUid: null });
+    });
     const csb = document.querySelector('#btnConfirmSettle');
     if (csb) csb.onclick = () => { if (!csb.disabled) act('confirmSettle', { ready: !p.duelConfirm }); };
     m.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => {
@@ -827,9 +860,12 @@
         act('cast', { fieldId: fid, spellUid: uidv, mode });
         return;
       }
-      if (pk.minion || pk.spell) {
+      if (pk.minion) {
+        // #23 点战场只撤回随从，不再连带把法术也撤掉；取消法术走法术标签上的 ×
         act('assign', { fieldId: fid, minionUid: null });
-        act('cast', { fieldId: fid, spellUid: null });
+        if (pk.spell) toast('已撤回该战场的随从；如需取消法术请点下方法术右侧的 ×');
+      } else if (pk.spell) {
+        toast('点法术右侧的 × 可单独取消派遣法术');
       } else {
         toast('派遣不能空放：先在左侧点选一个随从或法术，再点这个战场');
       }

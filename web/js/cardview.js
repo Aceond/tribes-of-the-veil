@@ -39,8 +39,9 @@ window.CardView = (function () {
           return `<span class="spd" style="background:hsl(${hue},78%,72%)" title="法术速度：数字越小越先结算，同速同时">速 ${speed}</span>`;
         })()
       : '';
+    const eqTextOf = e => (E.equipFullText ? E.equipFullText(e) : (e.text || ''));
     const eq = inst && inst.equips && inst.equips.length
-      ? `<div class="eq">${inst.equips.map(e => `<span title="${esc(e.text)}">${esc(e.name)}</span>`).join('')}</div>` : '';
+      ? `<div class="eq">${inst.equips.map(e => `<span class="eqchip" data-eqview="${esc(e.cardId || '')}" data-eqinst="${esc(e.uid || '')}" data-eqtext="${esc(eqTextOf(e))}" title="点击查看装备「${esc(e.name)}」效果">${esc(e.name)}</span>`).join('')}</div>` : '';
     return `<div class="card r-${c.rarity} t-${c.type || 'minion'} f-${c.race || 'neutral'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''} ${justGot ? 'just-got' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}" data-faction="${c.race || 'neutral'}">
   <div class="art"><img loading="lazy" src="${Art.url(c)}" onerror="this.onerror=null;this.src=Art.placeholder(window.CARD_BY_ID['${c.id}'])"></div>
   <button type="button" class="cinfo" data-cinfo="${esc(c.id)}" data-cinst="${inst ? esc(inst.uid) : ''}" title="查看卡牌详情与属性来源">ℹ</button>
@@ -68,7 +69,7 @@ window.CardView = (function () {
     for (const id of order) {
       const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;
       const evCount = res && Array.isArray(res.events) ? res.events.length : 0;
-      const span = 1 + Math.max(1, evCount);
+      const span = 2 + evCount;
       const item = { fieldId: id, start: cursor, span, evCount, res };
       list.push(item); map[id] = item; cursor += span;
     }
@@ -89,6 +90,34 @@ window.CardView = (function () {
     const done = !!p.res && rel >= p.span - 1;
     const newLine = (rel >= 1 && rel <= p.evCount) ? rel - 1 : -1;
     return { shown, lines, done, justField: rel === 0, newLine, plan: p };
+  }
+
+  // #29 按已播放的伤害事件逐拍扣减生命（初始用 initUnits，播完切最终 res.units），避免第 1 拍就看到结果尸体
+  function unitsAtStep(res, fst) {
+    if (!res || !res.units) return {};
+    if (fst.done || !res.initUnits) return res.units;
+    const out = {};
+    const pids = new Set([...Object.keys(res.units), ...Object.keys(res.initUnits)]);
+    for (const pid of pids) {
+      if (!res.units[pid] && !res.initUnits[pid]) { out[pid] = null; continue; }
+      out[pid] = Object.assign({}, res.units[pid] || {}, res.initUnits[pid] || {}, { dead: false });
+    }
+    const evs = (res.events || []).slice(0, Math.max(0, fst.lines || 0));
+    for (const ev of evs) {
+      if (!ev || ev.kind !== 'unit' || ev.tp == null || !out[ev.tp]) continue;
+      out[ev.tp].hp = Math.max(0, (out[ev.tp].hp || 0) - (ev.n || 0));
+      if (out[ev.tp].hp <= 0) out[ev.tp].dead = true;
+    }
+    return out;
+  }
+
+  // 揭晓回放时按「结算前参战名单」渲染席位：本场被打死（alive=false）的玩家也必须完整出现在回放里
+  function fieldViewPlayers(f, res, G) {
+    if (res) {
+      if (Array.isArray(res.players) && res.players.length) return res.players.slice();
+      if (res.units && Object.keys(res.units).length) return Object.keys(res.units).map(Number);
+    }
+    return f.players.filter(pid => G.players[pid] && G.players[pid].alive);
   }
 
   // 卡牌「抉择」弹窗：单选 / 多选（可选重复）。返回 Promise<number[]|null>（null = 取消本次派遣/施法）
@@ -447,12 +476,43 @@ window.CardView = (function () {
         const f = arr.find(x => x && x.uid === uidStr);
         if (f) return f;
       }
+      // #20 已穿在随从身上的装备实例也要能找到（否则点开的是默认模板而非当前耐久/加成实例）
+      for (const mn of (p.minions || [])) {
+        const e = (mn.equips || []).find(x => x && x.uid === uidStr);
+        if (e) return e;
+      }
       if (p.pendingCard && p.pendingCard.uid === uidStr) return p.pendingCard;
     }
     return null;
   }
   const DUR_TEXT = { perm: '永久', round: '本大回合', battle: '本场战斗', next: '下一回合' };
-  function openCardDetail(G, cid, instUid) {
+  function equipTextOf(e) { return (E.equipFullText ? E.equipFullText(e) : (e && e.text)) || ''; }
+  // #20 装备详情弹窗：直接展示完整装备效果文本（含耐久当前值与复活规则），支持返回上级详情
+  function openEquipDetail(G, cid, instUid, fallbackText, back) {
+    const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
+    if (!m || !body) return;
+    const def = (window.CARD_BY_ID || {})[cid] || (window.CARDS || []).find(x => x.id === cid);
+    if (!def) return;
+    const inst = findInst(G, instUid);
+    const full = (inst && equipTextOf(inst)) || fallbackText || equipTextOf(def) || def.text || '';
+    m.hidden = false;
+    body.innerHTML = `<div class="dexhead histhead"><h2>⛨ 装备详情 <small>${esc(def.name)}</small></h2><div class="row">${back ? '<button class="btn sm" id="eqBack">← 返回上级详情</button>' : ''}<button class="btn ghost" id="eqClose">关闭</button></div></div>
+  <div class="cdetail">
+    <div class="cdetail-left">${cardHTML(def, { inst: inst || undefined, cls: 'cdetail-card' })}</div>
+    <div class="cdetail-right">
+      <h3>${esc(def.name)} <span class="dim">${esc(E.RARITY_CN[def.rarity] || '')} · 装备</span></h3>
+      <div class="cdetail-text"><b>装备效果全文：</b><p style="font-size:15px;line-height:1.7">${esc(full || '（无特殊文本效果）')}</p></div>
+      ${def.type === 'equip' && (inst || def).text !== full ? `<div class="dim" style="margin-top:6px">原始卡面：${esc((inst || def).text)}</div>` : ''}
+      <div class="dim" style="margin-top:10px">规则提示：装备装上后永久绑定在随从身上；带耐久损耗的装备会在此同步当前剩余加成。</div>
+    </div>
+  </div>`;
+    body.querySelector('#eqClose').onclick = () => { m.hidden = true; };
+    const bb = body.querySelector('#eqBack');
+    if (bb) bb.onclick = () => openCardDetail(G, back.cid, back.instUid || null, back.back || null);
+  }
+  let curDetailCtx = null;
+  function openCardDetail(G, cid, instUid, back) {
+    curDetailCtx = { cid, instUid: instUid || null, back: back || null };
     const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
     if (!m || !body) return;
     const def = (window.CARD_BY_ID || {})[cid] || (window.CARDS || []).find(x => x.id === cid);
@@ -462,7 +522,7 @@ window.CardView = (function () {
     const choicesList = (inst && inst.choices) || def.choices || null;
     const kw = ((inst && inst.kw) || def.kw || []).map(k => E.KW_CN[k] || k).filter(Boolean);
     m.hidden = false;
-    body.innerHTML = `<div class="dexhead histhead"><h2>🔎 卡牌详情 <small>${esc(def.name)}${inst ? '（当前手牌/场上实例）' : ''}</small></h2><button class="btn ghost" id="cdClose">关闭</button></div>
+    body.innerHTML = `<div class="dexhead histhead"><h2>🔎 卡牌详情 <small>${esc(def.name)}${inst ? '（当前手牌/场上实例）' : ''}</small></h2><div class="row">${back ? '<button class="btn sm" id="cdBack">← 返回</button>' : ''}<button class="btn ghost" id="cdClose">关闭</button></div></div>
   <div class="cdetail">
     <div class="cdetail-left">${cardHTML(def, { inst: inst || undefined, cls: 'cdetail-card' })}
       ${inst && inst.text !== def.text ? `<div class="cdetail-curtext"><b>当前卡面描述：</b>${esc(inst.text || '')}</div>` : ''}
@@ -481,17 +541,32 @@ window.CardView = (function () {
       ${choicesList && choicesList.length ? `<div class="cdetail-fx"><b>抉择选项（需选 ${inst ? (inst.choiceCount || 1) : (def.choiceCount || 1)} 项${(inst ? inst.choiceRepeat : def.choiceRepeat) ? '，可重复' : ''}）：</b><ul>${choicesList.map((ch, i) => `<li>${i + 1}. ${esc(ch.label)}</li>`).join('')}</ul></div>` : ''}
       ${info ? `<div class="cdetail-extra">${info.done ? '<b>状态：</b>已完成成长 / 解除迷惘（不会重复触发）' : `<b>可主动操作：</b>${esc(info.label)}，投入 ${info.gold} 金币永久 +${info.atk}/+${info.hp}`}</div>` : ''}
       ${inst && inst.mods && inst.mods.length ? `<div class="cdetail-mods"><b>当前属性增减来源（共 ${inst.mods.length} 层）：</b><table class="modtable"><thead><tr><th>来源</th><th>时长</th><th>攻击</th><th>生命</th></tr></thead><tbody>${inst.mods.map(md => `<tr><td>${esc(E.modSourceLabel ? E.modSourceLabel(inst, md) : (md.label || md.source || '卡牌/装备效果'))}</td><td>${esc(DUR_TEXT[md.tag] || md.tag || '永久')}</td><td class="${md.atk > 0 ? 'up' : md.atk < 0 ? 'down' : ''}">${md.atk > 0 ? '+' : ''}${md.atk || 0}</td><td class="${md.hp > 0 ? 'up' : md.hp < 0 ? 'down' : ''}">${md.hp > 0 ? '+' : ''}${md.hp || 0}</td></tr>`).join('')}</tbody></table></div>` : '<div class="dim">当前没有额外属性增减层（显示的是基础身材）。</div>'}
-      ${inst && inst.equips && inst.equips.length ? `<div class="cdetail-eq"><b>携带装备：</b>${inst.equips.map(e => esc(e.name)).join('、')}</div>` : ''}
-      <div class="dim" style="margin-top:8px">提示：卡牌左上/右上角的「ℹ」随时可点开本详情页，查看完整文本与属性来源。</div>
+      ${inst && inst.equips && inst.equips.length ? `<div class="cdetail-eq"><b>携带装备（点击装备或「查看效果」看详情）：</b><div class="eqdetail-list">${inst.equips.map(e => {
+          const eft = equipTextOf(e);
+          return `<div class="eqdetail-item"><div class="eqdetail-head"><b>⛨ ${esc(e.name)}</b><button type="button" class="btn sm" data-eqview="${esc(e.cardId || '')}" data-eqinst="${esc(e.uid)}" data-eqtext="${esc(eft)}">查看装备详情</button></div><div class="eqdetail-text">${esc(eft)}</div></div>`;
+        }).join('')}</div></div>` : ''}
+      <div class="dim" style="margin-top:8px">提示：卡牌左上/右上角的「ℹ」随时可点开本详情页，查看完整文本与属性来源；装备名可直接点击看效果。</div>
     </div>
   </div>`;
     body.querySelector('#cdClose').onclick = () => { m.hidden = true; };
+    const cb = body.querySelector('#cdBack');
+    if (cb) cb.onclick = () => openCardDetail(G, back.cid, back.instUid || null, back.back || null);
   }
 
   // 全局事件委托（捕获阶段）：点击「ℹ」或「战斗日志」按钮时不触发外层卡牌的选中/替换逻辑
   if (typeof document !== 'undefined' && !window.__cardViewDelegateBound) {
     window.__cardViewDelegateBound = true;
     document.addEventListener('click', e => {
+      const eqBtn = e.target && e.target.closest ? e.target.closest('[data-eqview]') : null;
+      if (eqBtn) {
+        e.preventDefault(); e.stopPropagation();
+        const G = window.__getMainGame ? window.__getMainGame() : null;
+        const body = document.querySelector('#modalBody');
+        let back = (body && body.contains(eqBtn) && curDetailCtx) ? curDetailCtx : null;
+        if (back && String(back.cid) === String(eqBtn.dataset.eqview) && (!eqBtn.dataset.eqinst || String(back.instUid || '') === String(eqBtn.dataset.eqinst))) back = null;
+        openEquipDetail(G, eqBtn.dataset.eqview, eqBtn.dataset.eqinst || null, eqBtn.dataset.eqtext || '', back ? { cid: back.cid, instUid: back.instUid, back: back.back } : null);
+        return;
+      }
       const infoBtn = e.target && e.target.closest ? e.target.closest('[data-cinfo]') : null;
       if (infoBtn) {
         e.preventDefault(); e.stopPropagation();
@@ -671,10 +746,16 @@ window.CardView = (function () {
     return { cls: `base-hit ${par}`, html: `<div class="base-float ${par}">🏰 -${ev.n}</div>` };
   }
 
+  // 战场单位装备徽标：揭晓后可点击查看装备列表与效果（其他玩家手牌被脱敏时走 res.units 里的装备摘要）
+  function eqBadgesHTML(r) {
+    if (!r || !Array.isArray(r.equips) || !r.equips.length) return '';
+    return `<div class="d2-eqbadges">${r.equips.map(e => `<button type="button" class="d2-eqchip" data-eqview="${esc(e.cardId || '')}" data-eqtext="${esc(e.text || '')}" title="点击查看装备效果">⛨ ${esc(e.name)}</button>`).join('')}</div>`;
+  }
+
   return {
-    esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, FLOW_MS, setHTML, morphify, setListHTML,
+    esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, unitsAtStep, fieldViewPlayers, FLOW_MS, setHTML, morphify, setListHTML,
     publicResHTML, duelResStripHTML, activeAurasHTML, pendingPanelHTML, minionExtraBtnsHTML, openFeedModal,
-    battleLogBtnHTML, openBattleLogModal, openCardDetail,
+    battleLogBtnHTML, openBattleLogModal, openCardDetail, openEquipDetail, eqBadgesHTML,
     duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,
     battleChoiceHTML, setBattleChoiceHandler, unitFx, fieldFx,
   };

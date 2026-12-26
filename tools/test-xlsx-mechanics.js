@@ -193,7 +193,7 @@ console.log('· 触发：成长 / 获胜加血 / 战后 / 亡语爆炸 / 战败�
   ok(f10.G.log.some(l => /爆炸/.test(l)), '自爆丧尸：战报应记录爆炸');
   // 僵尸：复活一次
   const f11 = fight('僵尸', '骑士');
-  ok(f11.r.units[0] && !f11.r.units[0].dead && f11.r.units[0].hp === 1, '僵尸：死亡后以 1 血复活，实际 ' + JSON.stringify(f11.r.units[0]));
+  ok(f11.r.units[0] && !f11.r.units[0].dead && f11.r.units[0].hp === f11.r.units[0].maxHp, '僵尸（亡灵）：死亡后满血复活，实际 ' + JSON.stringify(f11.r.units[0]));
   // 不死勇士：复活代价为敌方基地受 3 点伤害
   const f12 = fight('不死勇士', '骑士');
   ok(f12.r.units[0] && !f12.r.units[0].dead && f12.p1.hp === 50 - 4 - 4, '不死勇士：复活代价敌方基地 -4，随后获胜再 -4（50→42），实际 ' + f12.p1.hp);

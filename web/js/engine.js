@@ -91,18 +91,30 @@ window.Engine = (function () {
   function cardsOf(race, type) { return (window.CARDS || []).filter(c => !c.token && c.race === race && c.type === type); }
 
   // ───────── 卡牌实例 ─────────
+  // 「战斗结束后成长」词条（如萨尔系列：文本「战斗结束后。成长」）与「每获胜一次成长」区分
+  function isGrowOnEndText(text) { return /战斗结束后[。.，,\s]*成长/.test(String(text || '')); }
+  // #22 复活血量：亡灵带复活词条的卡满血复活；其他按稀有度与强度分 1~5 点（稀有度 / 基础属性越高血越多）
+  function reviveBasePoints(m) {
+    const raw = Math.max(1, Math.min(5, 1 + (RAR_RANK[m.rarity] || 0) + (((m.baseAtk || m.atk || 0) + (m.baseMaxHp || m.maxHp || 0)) >= 8 ? 1 : 0)));
+    return Math.max(1, Math.min(m.maxHp || raw, raw));
+  }
+  function reviveHpFor(m) {
+    if (!m) return 1;
+    if (m.race === 'undead') return Math.max(1, m.maxHp || 1);
+    return reviveBasePoints(m);
+  }
   function makeMinion(card) {
     return {
       uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race,
       atk: card.atk, hp: card.hp, maxHp: card.hp, baseAtk: card.atk, baseMaxHp: card.hp, level: 0, wins: 0,
       kw: (card.kw || []).slice(), fx: (card.fx || []).map(f => ({ ...f })),
-      grow: card.grow || null, evo: card.evo || null, text: card.text || '', baseText: card.text || '',
+      grow: card.grow || null, growOnEnd: !!card.growOnEnd || isGrowOnEndText(card.text), evo: card.evo || null, text: card.text || '', baseText: card.text || '',
       equips: [], cdRound: -99,
       mods: [],   // 属性增减层：{ id, tag: perm|round|equip, atk, hp, source }
       synth: card.synth ? { ...card.synth } : null,
       tech: card.tech || 0,       // 人族 · 科技：参战时为持有者累积科技
       ctrl: card.ctrl || 0,       // 精灵 · 控场：本小回合压制其他战场的敌方随从
-      revive: !!card.revive,      // 亡灵 · 复活：首次阵亡时以 1 点生命复活
+      revive: !!card.revive,      // 复活：首次阵亡时按 reviveHpFor 血量复活（亡灵满血，其他 1~5 点）
       revived: false,             // 是否已用掉这次复活（整局一次）
       // 新卡池通用战斗属性（默认 0/false，不影响旧卡）
       defense: card.defense || 0, dodge: card.dodge || 0, dodgeP: card.dodgeP || 0,
@@ -141,7 +153,7 @@ window.Engine = (function () {
     };
   }
   function makeEquip(card) {
-    return { uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'equip', fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '' };
+    return { uid: uid(), cardId: card.id, name: card.name, rarity: card.rarity, race: card.race, type: 'equip', fx: (card.fx || []).map(f => ({ ...f })), text: card.text || '', baseText: card.text || '' };
   }
 
   // ───────── 合成：同类型合成卡只占 1 个随从格 ─────────
@@ -990,7 +1002,7 @@ window.Engine = (function () {
     }
     if (m.grow && (m.grow.a || m.grow.h)) {
       m.grow.a += 1; m.grow.h += 1; touched = true;
-      notes.push(`成长每胜 +${m.grow.a}/+${m.grow.h}`);
+      notes.push(`${m.growOnEnd ? '战后成长' : '成长每胜'} +${m.grow.a}/+${m.grow.h}`);
     }
     if (notes.length) {
       const base = m.baseText || (cardDefOf(m.cardId).text || m.text || '').replace(/（强化：.*）$/, '');
@@ -1027,11 +1039,11 @@ window.Engine = (function () {
     for (const k of ['战吼', '亡语']) if (grouped[k].length) parts.push(`${k}：${grouped[k].join('，')}`);
     const simple = (m.kw || []).filter(k => !['battlecry', 'deathrattle', 'enrage', 'grow', 'evo', 'synth', 'combo', 'elem', 'tech', 'ctrl', 'revive'].includes(k));
     for (const k of simple) parts.push(KW_CN[k] || k);
-    if (m.grow) parts.push(`成长：每获胜一次，永久 +${m.grow.a}/+${m.grow.h}`);
+    if (m.grow) parts.push(m.growOnEnd ? `战后成长：每场战斗结束时（无论胜负）永久 +${m.grow.a}/+${m.grow.h}` : `成长：每获胜一次，永久 +${m.grow.a}/+${m.grow.h}`);
     if (m.evo) parts.push(`进化：累计获胜 ${m.evo.wins} 场后进化为「${m.evo.to}」`);
     if (m.tech) parts.push(`科技 ${m.tech}：参战时人族科技 +${m.tech}（人族科技达 3/6/10 点解锁全族加成）`);
     if (m.ctrl) parts.push(`控场 ${m.ctrl}：本小回合其他战场上的敌方随从攻击力 -${m.ctrl}`);
-    if (m.revive) parts.push('复活：首次阵亡时以 1 点生命复活（整局一次）');
+    if (m.revive) parts.push(m.race === 'undead' ? '复活：首次阵亡时满血复活（亡灵规则，整局一次）' : `复活：首次阵亡时以 ${reviveHpFor(m)} 点生命复活（按稀有度与强度 1~5 点，整局一次）`);
     if (m.synth) {
       if ((m.synth.kind || 'syn') === 'elem') parts.push(`元素材料（${m.synth.tier} 阶）：集齐 ${m.synth.need} 张同阶元素材料，合成为「${m.synth.to}」`);
       else if ((m.synth.kind || 'syn') === 'combo') parts.push(`组合[${m.synth.type}]：集齐 ${m.synth.need} 个部件，合体为「${m.synth.to}」`);
@@ -1054,16 +1066,20 @@ window.Engine = (function () {
     return { ok: true, skill: skillUp, cost };
   }
 
-  // 整理手牌（#3）：随从 / 法术 / 装备各自按稀有度从高到低排序（同稀有度保持原有先后顺序，稳定排序）
+  // 整理手牌（#3 + #24）：没用过的可用卡放前面，同组内按稀有度从高到低稳定排序。
+  // 随从「用过」判定为本大回合已参战冷却（minionUsable=false）；法术为本大回合已释放或持续生效中；装备不分冷却。
   function sortHand(g, pid) {
     const p = g.players[pid];
     if (!p) return { ok: false, msg: '玩家不存在' };
     const rank = r => (RAR_RANK[r] !== undefined ? RAR_RANK[r] : 0);
-    for (const arr of [p.minions, p.spells, p.equips]) {
-      if (!Array.isArray(arr)) continue;
-      arr.sort((a, b) => rank(b.rarity) - rank(a.rarity));
-    }
-    log(g, `${p.name} 整理了手牌（按稀有度从高到低）`, pid);
+    const inDuel = g.phase === 'duel' && g.duel;
+    const round = inDuel ? g.duel.round : -999;
+    const mUsed = m => (inDuel ? !minionUsable(g, pid, m) : false) ? 1 : 0;
+    const sUsed = s => ((inDuel && s.cdRound === round) || s.active) ? 1 : 0;
+    p.minions.sort((a, b) => (mUsed(a) - mUsed(b)) || (rank(b.rarity) - rank(a.rarity)));
+    p.spells.sort((a, b) => (sUsed(a) - sUsed(b)) || (rank(b.rarity) - rank(a.rarity)));
+    p.equips.sort((a, b) => rank(b.rarity) - rank(a.rarity));
+    log(g, `${p.name} 整理了手牌（没用过的可用卡在前，同组按稀有度从高到低）`, pid);
     return { ok: true };
   }
 
@@ -1108,6 +1124,18 @@ window.Engine = (function () {
       parts.push(t);
     }
     return parts.join('。') + (parts.length ? '。' : '');
+  }
+  // #20 装备完整效果说明：原始卡面文本 + 当前耐久加成 + 复活装备的具体血量规则（避免 describeEquip 只写攻血丢掉原效果）
+  function equipFullText(e) {
+    if (!e) return '';
+    const def = cardDefOf(e.cardId) || {};
+    const base = e.baseText || def.text || e.text || '';
+    const cur = describeEquip(e);
+    let extra = '';
+    const raw = (base || '') + ' ' + JSON.stringify(e.fx || []);
+    if (/复活/.test(raw)) extra = '复活规则：携带者首次阵亡时，若携带者是亡灵则满血复活，非亡灵按稀有度与强度以 1~5 点生命复活（装备未被缴械/沉默且本场未用过）';
+    if (base && cur && !base.includes(cur)) return `${base}｜当前加成：${cur}${extra ? '。' + extra : ''}`;
+    return (base || cur || e.text || '') + (extra ? (base || cur ? `（${extra}）` : extra) : '');
   }
   function equipSlotsOf(m) {
     let cap = 1 + (m.extraEquipSlots || 0);
@@ -1254,8 +1282,8 @@ window.Engine = (function () {
         f.n -= cut; changed = true;
       }
       if (changed) {
-        e.text = describeEquip(e);
-        log(g, `装备「${e.name}」使用一次后损耗：${e.text}`, ownerPid);
+        e.text = equipFullText(e);
+        log(g, `装备「${e.name}」使用一次后损耗：${describeEquip(e)}`, ownerPid);
       }
     }
   }
@@ -1744,19 +1772,20 @@ window.Engine = (function () {
 
   function checkDeath(g, m, owner, ctx) {
     if (m.hp > 0) return false;
-    // 复活：首次阵亡时以 1 点生命站起来（每名随从整局一次，不触发亡语）
+    // 复活：首次阵亡时按 reviveHpFor 站起（亡灵满血，非亡灵 1~5 点；每名随从整局一次，不触发亡语）
     // 净化黑暗：处于召唤封锁的玩家无法复活；装备复活（_equipRevive）只在装备有效且本场内生效
     const reviveBlocked = !!(ctx && ctx.noSummon && ctx.noSummon.has(owner.id));
     const hasRevive = !!m.revive || (!m._disarmed && !!m._equipRevive);
     const canRevive = !reviveBlocked && hasRevive && !m.revived;
     if (reviveBlocked && !m.revived && (hasRevive || m._reviveP > 0)) log(g, `${owner.name} 处于召唤封锁，「${m.name}」无法复活`);
     if ((canRevive || (!reviveBlocked && m._reviveP > 0 && !m.revived && R() < m._reviveP + (g._probBonus || 0))) && !m._silenced) {
-      m.revived = true; m.hp = 1;
+      const rhp = reviveHpFor(m);
+      m.revived = true; m.hp = Math.min(Math.max(1, m.maxHp || rhp), rhp);
       // 不死勇士：以对敌方基地造成自身攻击力伤害为代价复活
       if (m.reviveBaseDmg) {
         (g.players || []).filter(t => t.id !== owner.id && t.alive).forEach(t => damageBase(g, t, m._atkNow != null ? m._atkNow : (m.atk || 0), owner, [], 0, m.name + '（复活代价）'));
       }
-      log(g, `复活：「${m.name}」倒下了又站起来（1 点生命）`);
+      log(g, `复活：「${m.name}」倒下了又站起来（以 ${m.hp} 点生命复活${m.race === 'undead' ? '·亡灵满血复活' : `·稀有度/强度分档`}）`);
       return false;
     }
     // 亡语（被沉默则跳过）
@@ -2478,7 +2507,15 @@ window.Engine = (function () {
         return;
       }
       // ═════════ 新卡池扩展 op（补齐原表 186 张需裁定卡） ═════════
-      case 'addGrow': m.grow = { a: (m.grow && m.grow.a || 0) + 1, h: (m.grow && m.grow.h || 0) + 1 }; log(g, `「${m.name}」获得成长（每胜 +1/+1）`); return;
+      case 'addGrow': {
+        // #25 抉择「成长」：立即永久 +1/+1，并获得此后每胜再 +1/+1（若已带成长则成长幅度叠加 +1/+1）
+        m.grow = { a: ((m.grow && m.grow.a) || 0) + 1, h: ((m.grow && m.grow.h) || 0) + 1 };
+        addStatMod(m, { tag: 'perm', atk: 1, hp: 1, source: 'growChoice', label: '抉择成长' });
+        if (m._atkNow != null) m._atkNow = Math.max(0, m._atkNow + 1);
+        m.hp = Math.min(m.maxHp, (m.hp || 0) + 1);
+        log(g, `成长：「${m.name}」立即永久 +1/+1（当前 ${m.atk}/${m.maxHp}），并获得成长词条（每获胜一次再永久 +${m.grow.a}/+${m.grow.h}）`);
+        return;
+      }
       // 跨战场增益：本小回合其他战场上己方已派出的随从（可按名称 / 元素材料筛选）
       case 'buffOtherFieldAllies': {
         const d = g.duel; if (!d || !ctx.field) return;
@@ -2842,7 +2879,7 @@ window.Engine = (function () {
         drawByKind(g, owner, f.n || 5, '随从');
         return;
       }
-      case 'grantRevive': { m.revive = true; log(g, `「${m.name}」获得复活`); return; }
+      case 'grantRevive': { m.revive = true; log(g, `「${m.name}」获得复活（${m.race === 'undead' ? '亡灵满血复活' : '首次阵亡以 ' + reviveHpFor(m) + ' 点生命复活'}）`); return; }
       case 'degradeUnlessPay': {
         if (owner.gold >= (f.gold || 0)) {
           owner.gold -= (f.gold || 0);
@@ -3152,7 +3189,7 @@ window.Engine = (function () {
       case 'reviveLastAlly': {
         const cands = (owner.minions || []).filter(x => x !== m && g.duel && x.cdRound === g.duel.round && (!f.race || (cardDefOf(x.cardId).race === f.race)));
         const x = cands[0];
-        if (x) { x.cdRound = -99; x.hp = 1; log(g, `「${m.name}」以自身阵亡为代价，复活了亡者「${x.name}」`); }
+        if (x) { x.cdRound = -99; x.hp = reviveHpFor(x); log(g, `「${m.name}」以自身阵亡为代价，复活了亡者「${x.name}」（${x.race === 'undead' ? '满血复活' : '以 ' + x.hp + ' 点生命复活'}）`); }
         return;
       }
       case 'randomDragonSummon': {
@@ -3331,12 +3368,25 @@ window.Engine = (function () {
   function runSpell(g, sp, owner, ctx, modeIdx) {
     return withSource(g, sp.name, `法术「${sp.name}」`, () => runSpellInner(g, sp, owner, ctx, modeIdx));
   }
+  // #26 只有卡面明确写明「永久 / 持久 / 持续」的法术才保留持久属性/防御效果，其余一律临时（本场有效）
+  const SPELL_PERM_OPS = ['atk', 'hp', 'weak', 'grantDefense', 'enemyStat'];
+  function isPersistentSpell(sp) {
+    const t = (sp && sp.text) || (sp && cardDefOf(sp.cardId).text) || '';
+    return /永久|持久|持续/.test(t);
+  }
+  function normalizeSpellFx(f, persistent) {
+    if (!f || persistent) return f;
+    if (f.dur === 'perm' && SPELL_PERM_OPS.includes(f.op)) return Object.assign({}, f, { dur: 'battle' });
+    return f;
+  }
   function runSpellInner(g, sp, owner, ctx, modeIdx) {
     ctx._spellCastName = sp.name;
     ctx._spellUid = sp.uid;
-    const fxList = (sp.modes && sp.modes.length)
+    const persistentSp = isPersistentSpell(sp);
+    const rawFxList = (sp.modes && sp.modes.length)
       ? ((sp.modes[modeIdx] || sp.modes[0]).fx || [])
-      : sp.fx;
+      : (sp.fx || []);
+    const fxList = rawFxList.map(f => normalizeSpellFx(f, persistentSp));
     const permTargets = [];
     // 生命费用（如鲜血力量：支付 2 点生命才能发动）
     if (sp.costHp) {
@@ -3452,9 +3502,13 @@ window.Engine = (function () {
         case 'heal': if (ctx.noHeal && ctx.noHeal.has(owner.id)) { log(g, `${owner.name} 处于禁疗状态，「${sp.name}」回复无效`); break; } { const b = owner.hp; healBase(owner, f.n); log(g, `法术「${sp.name}」使 ${owner.name} 基地生命 ${b}→${owner.hp}（回复 ${owner.hp - b} 点）`); } break;
         case 'gold': { const gb = owner.gold; owner.gold += f.n; log(g, `法术「${sp.name}」使 ${owner.name} 金币 ${gb}→${owner.gold}（+${f.n}）`); break; }
         case 'draw': {
+          // #27 按卡牌写明类别抽卡（如苍叶月刃舞者 kind:'法术' 只能抽法术，绝不能出随从）
+          const poolMap = { '随从': 'minion', '法术': 'spell', '装备': 'equip' };
+          const pool = poolMap[f.kind] || 'any';
+          const kindLabel = f.kind ? `${f.kind}卡` : '牌';
           const names = [];
-          for (let i = 0; i < f.n; i++) { const c = rollCard(g, owner, 'any'); if (c) { names.push(c.name); grantCard(g, owner, c, '法术抽取'); } }
-          log(g, `法术「${sp.name}」为 ${owner.name} 抽取 ${names.length} 张牌${names.length ? `：${names.join('、')}` : ''}`);
+          for (let i = 0; i < f.n; i++) { const c = rollCard(g, owner, pool); if (c) { names.push(`${c.name}（${TYPE_CN[c.type] || c.type}）`); grantCard(g, owner, c, `法术抽取${f.kind || ''}`); } }
+          log(g, `法术「${sp.name}」为 ${owner.name} 抽取 ${names.length} 张${kindLabel}${names.length ? `：${names.join('、')}` : ''}`);
           break;
         }
         case 'freeze': enemies.forEach(tid => { const om = ctx.units[tid]; if (om) { const a0 = om._atkNow; om._atkNow = 0; log(g, `法术「${sp.name}」冻结「${om.name}」：本场攻击 ${a0}→0`); } }); break;
@@ -3474,10 +3528,11 @@ window.Engine = (function () {
     }
     // 法术的多选一（如燃烧一切）
     if (sp.choices && sp.choices.length) {
+      const chList = persistentSp ? sp.choices : sp.choices.map(c => Object.assign({}, c, { fx: (c.fx || []).map(cf => normalizeSpellFx(cf, false)) }));
       const unit = ctx.units[owner.id];
       const chooser = unit
-        ? Object.assign({}, unit, { name: sp.name, cardId: sp.cardId, uid: sp.uid, choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat })
-        : { name: sp.name, cardId: sp.cardId, uid: sp.uid, atk: 0, _atkNow: 0, choices: sp.choices, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat };
+        ? Object.assign({}, unit, { name: sp.name, cardId: sp.cardId, uid: sp.uid, choices: chList, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat })
+        : { name: sp.name, cardId: sp.cardId, uid: sp.uid, atk: 0, _atkNow: 0, choices: chList, choiceCount: sp.choiceCount, choiceRepeat: sp.choiceRepeat };
       ctx._spellMode = true;
       runChoices(g, chooser, owner, ctx, pickChoice(g, ctx, owner, 'spell', sp.uid), 'spell');
       ctx._spellMode = false;
@@ -3549,7 +3604,7 @@ window.Engine = (function () {
         log(g, `战场 ${f.id}：无对手，本小回合不结算`);
         const earlyLogs = g._fieldLogSink.slice();
         delete g._fieldLogSink;
-        return { field: f.id, winner: null, dmg: 0, hits: [], events: [], logs: earlyLogs, units: {} };
+        return { field: f.id, winner: null, dmg: 0, hits: [], events: [], logs: earlyLogs, units: {}, players: ctx.fieldPlayers.slice(), noOpp: true };
       }
       log(g, `———— 战场 ${f.id} 结算开始（参与者：${ctx.fieldPlayers.map(pid => g.players[pid].name).join('、')}）————`);
       g._dmgEvents = [];   // 开启本场伤害明细收集（法术 / 战吼 / 亡语 / 对打 / 基地）
@@ -3619,6 +3674,12 @@ window.Engine = (function () {
             }
           }
         }
+      }
+      // #29 动画播放基准面板：记录伤害/法术结算前的初始生命与攻击，前端按已播伤害事件逐拍扣减展示
+      const initUnits = {};
+      for (const pid of ctx.fieldPlayers) {
+        const mu = ctx.units[pid];
+        if (mu) initUnits[pid] = { name: mu.name, hp: Math.max(0, mu.hp), maxHp: mu.maxHp, atk: mu._atkNow != null ? mu._atkNow : mu.atk };
       }
       // #14/#19 入场属性明细：把面板来源（基础值 + 装备 + 属性层 + 本场临时光环/削减）写清楚，避免「莫名其妙强化/变攻」
       for (const pid of ctx.fieldPlayers) {
@@ -3773,11 +3834,11 @@ window.Engine = (function () {
         const walkover = fielded.length === 1; // 对手没派兵：不战而胜，避免靠空场拖时间
         if (killed || walkover) winner = survivors[0];
       }
-      const res = { field: f.id, winner, dmg: 0, units: {} };
+      const res = { field: f.id, winner, dmg: 0, units: {}, initUnits, players: ctx.fieldPlayers.slice() };
       for (const pid of ctx.fieldPlayers) {
         const m = ctx.units[pid];
-        // 战报里阵亡随从显示 0 血（不能把战斗扣成负数的生命原样抛给界面）
-        res.units[pid] = m ? { name: m.name, hp: Math.max(0, m.hp), atk: m._atkNow, dead: m.hp <= 0 } : null;
+        // 战报里阵亡随从显示 0 血（不能把战斗扣成负数的生命原样抛给界面）；携带装备摘要公开可见，方便揭晓后查看装备效果（#20）
+        res.units[pid] = m ? { name: m.name, hp: Math.max(0, m.hp), maxHp: m.maxHp, atk: m._atkNow, dead: m.hp <= 0, equips: (m.equips || []).map(e => ({ uid: e.uid, cardId: e.cardId, name: e.name, text: equipFullText(e) })) } : null;
       }
       // 记录本战场上一轮结果（供「上次在此战败 → 增益」类条件判断）
       g._fieldLast = g._fieldLast || {};
@@ -3887,6 +3948,24 @@ window.Engine = (function () {
       }
       // 战斗结束触发（获胜 / 战败 / 平局 / 战后效果）
       runFieldEndTriggers(g, ctx, winner);
+      // #25 「战斗结束后成长」（萨尔系列等）：每场战斗结束无论胜负都成长一次（applyWin 不重复加）
+      for (const pid of ctx.fieldPlayers) {
+        const m = ctx.units[pid];
+        if (!m || !m.grow || !m.growOnEnd) continue;
+        addStatMod(m, { tag: 'perm', atk: m.grow.a, hp: m.grow.h, source: 'growEnd', label: '战后成长' });
+        log(g, `战后成长：「${m.name}」本场战斗结束（${winner === pid ? '获胜' : winner == null ? '平局' : '未获胜'}也成长），永久 +${m.grow.a}/+${m.grow.h}（当前 ${m.atk}/${m.maxHp}）`);
+      }
+      // 战报单位刷新为战后（含成长等永久增益后）的面板，冷却与回满生命前记录
+      for (const pid of ctx.fieldPlayers) {
+        const m = ctx.units[pid];
+        if (m && res.units[pid]) {
+          res.units[pid].hp = Math.max(0, m.hp);
+          res.units[pid].maxHp = m.maxHp;
+          res.units[pid].atk = m._atkNow != null ? m._atkNow : m.atk;
+          res.units[pid].dead = m.hp <= 0;
+          res.units[pid].equips = (m.equips || []).map(e => ({ uid: e.uid, cardId: e.cardId, name: e.name, text: equipFullText(e) }));
+        }
+      }
       // 黑暗帷幕：本场结算完成后，被标记的敌方随从弃置（从手牌移除、装备退回），其持有者重新抽一张随从卡
       {
         const discardedPids = [];
@@ -4134,7 +4213,12 @@ window.Engine = (function () {
       duelSessions.delete(d);
       finishSubRoundCleanup(g, d);
       d.history.push(buildHistoryEntry(g, d));
-      checkWinner(g);
+      // #28 不在这里直接切 phase='over'（否则玩家看不到本小回合结算流程），先记 pendingWinner，nextSub 时再判胜
+      const aliveLeft = g.players.filter(p => p.alive);
+      if (aliveLeft.length <= 1) {
+        g.pendingWinner = aliveLeft[0] ? aliveLeft[0].id : -1;
+        log(g, `<b style="color:#f1c40f">${aliveLeft[0] ? aliveLeft[0].name + ' 已决出最终胜负' : '双方基地同归于尽'}，请先查看本场结算流程，确认结果后进入胜利页</b>`);
+      } else delete g.pendingWinner;
       return { ok: true, done: true };
     }
     d.pendingChoice = pauseReq;
@@ -4220,7 +4304,7 @@ window.Engine = (function () {
 
   function applyWin(g, m, owner) {
     m.wins++;
-    if (m.grow) {
+    if (m.grow && !m.growOnEnd) {
       addStatMod(m, { tag: 'perm', atk: m.grow.a, hp: m.grow.h, source: 'grow', label: '成长词条' });
       log(g, `成长：「${m.name}」+${m.grow.a}/+${m.grow.h}（获胜永久成长，累计第 ${m.wins} 胜，当前 ${m.atk}/${m.maxHp}）`);
     }
@@ -4233,7 +4317,7 @@ window.Engine = (function () {
         recomputeStats(m); m.hp = m.maxHp;
         m.kw = (target.kw || []).slice(); m.fx = (target.fx || []).map(f => ({ ...f }));
         copyPassiveStatics(m, target);
-        m.grow = target.grow || null; m.evo = target.evo || null; m.text = target.text || ''; m.baseText = target.text || '';
+        m.grow = target.grow || null; m.growOnEnd = !!target.growOnEnd || isGrowOnEndText(target.text); m.evo = target.evo || null; m.text = target.text || ''; m.baseText = target.text || '';
         m.synth = target.synth ? { ...target.synth } : null;
         m.tech = target.tech || 0; m.ctrl = target.ctrl || 0; m.revive = !!target.revive;
         m.equips = keepEquips; m.level = keepLevel; m.wins = 0;
@@ -4247,6 +4331,7 @@ window.Engine = (function () {
     if (alive.length <= 1) {
       g.phase = 'over';
       g.winner = alive[0] ? alive[0].id : null;
+      delete g.pendingWinner;
       log(g, alive[0] ? `<b style="color:#2ecc71">${alive[0].name} 获胜！</b>` : '全员同归于尽，平局。');
       return true;
     }
@@ -4257,6 +4342,10 @@ window.Engine = (function () {
     const d = g.duel;
     if (g.phase !== 'duel') return;
     if (d.resolving || d.pendingChoice) return;   // 抉择未完成不允许跳过结算
+    // #28 胜负已分出时先展示完整结算流程，等确认结果进入下一小回合时才弹出胜利页
+    if (checkWinner(g)) return;
+    delete g.pendingWinner;
+    if (g._undo) g._undo = {};   // 跨小回合快照作废
     duelSessions.delete(d);
     d.revealed = false; d.results = null; d.resolving = false;
     delete d.pendingChoice; delete d.pausedField;
@@ -4280,7 +4369,8 @@ window.Engine = (function () {
   }
 
   // 结算流程时间线（前端逐条播放 / 服务器自动进入下一小回合的延时都以此为准）：
-  // 每场 1 步「亮出该战场」+ 每条伤害事件 1 步（无事件也占 1 步用于显示结果）；FLOW_STEP_MS 与 web/js/cardview.js 的 FLOW_MS 保持一致
+  // 每场 1 步「亮出该战场」+ 每条伤害事件各 1 拍动画（最后一拍播完该场结果，避免最后一击被 done 跳过）；
+  // FLOW_STEP_MS 与 web/js/cardview.js 的 FLOW_MS 保持一致
   const FLOW_STEP_MS = 380;
   function flowPlanFor(g) {
     const d = g && g.duel;
@@ -4289,7 +4379,7 @@ window.Engine = (function () {
     for (const id of order) {
       const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;
       const evCount = res && Array.isArray(res.events) ? res.events.length : 0;
-      const span = 1 + Math.max(1, evCount);
+      const span = 2 + evCount;
       const item = { fieldId: id, start: cursor, span, evCount };
       list.push(item); map[id] = item; cursor += span;
     }
@@ -4327,5 +4417,6 @@ window.Engine = (function () {
     statBreakdownText, modSourceLabel: sourceLabelOf,
     investMinion, feedMinion, investInfoOf, eatFilterOf, eatMatches,
     applyOverrides, applyEffects, checkWinner, log, syncUidSeq,
+    equipFullText, reviveHpFor, reviveBasePoints, isGrowOnEndText,
   };
 })();

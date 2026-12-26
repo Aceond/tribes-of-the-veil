@@ -1368,7 +1368,22 @@ body.play .panel.center{background:color-mix(in srgb, var(--f-panel) 88%, transp
 
 /* 通用小细节：标题/弹窗动效与减少动态偏好 */
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{transition:none !important; animation:none !important}
+  /* #29 系统「减少动态」不再一刀切关掉战斗结算动画（决斗核心反馈），仅关闭普通过渡，战斗特效走白名单恢复 */
+  *,*::before,*::after{transition:none !important; animation:none}
+  .u-lunge.fx-a{animation:uLungeA .36s cubic-bezier(.2,.9,.3,1) both !important}
+  .u-lunge.fx-b{animation:uLungeB .36s cubic-bezier(.2,.9,.3,1) both !important}
+  .u-hit.fx-a{animation:uHitA .38s ease-out both !important}
+  .u-hit.fx-b{animation:uHitB .38s ease-out both !important}
+  .dmg-float.fx-a{animation:dmgFloatA .38s ease-out both !important}
+  .dmg-float.fx-b{animation:dmgFloatB .38s ease-out both !important}
+  .fx-slash.fx-a{animation:slashPopA .36s ease-out both !important}
+  .fx-slash.fx-b{animation:slashPopB .36s ease-out both !important}
+  .base-hit.fx-a .d2-units{animation:baseShakeA .38s ease-out both !important}
+  .base-hit.fx-b .d2-units{animation:baseShakeB .38s ease-out both !important}
+  .base-float.fx-a{animation:baseFloatA .38s ease-out both !important}
+  .base-float.fx-b{animation:baseFloatB .38s ease-out both !important}
+  .spell-burst.fx-a{animation:spellBurstA .38s ease-out both !important}
+  .spell-burst.fx-b{animation:spellBurstB .38s ease-out both !important}
 }
 body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ease, border-color .2s ease, box-shadow .2s ease}
 
@@ -1653,14 +1668,16 @@ body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ea
 .d2-unit.spell-atk{box-shadow:0 0 18px rgba(185,110,255,.65)}
 .d2-unit.spell-hit{border-color:#b56eff;box-shadow:0 0 20px rgba(185,110,255,.75)}
 
-@keyframes uLungeA{0%{transform:translateX(0) scale(1)}35%{transform:translateX(12px) scale(1.05)}70%{transform:translateX(-3px) scale(1.01)}100%{transform:translateX(0) scale(1)}}
-@keyframes uLungeB{0%{transform:translateX(0) scale(1)}35%{transform:translateX(12px) scale(1.05)}70%{transform:translateX(-3px) scale(1.01)}100%{transform:translateX(0) scale(1)}}
-@keyframes uHitA{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-1.5deg)}40%{transform:translateX(6px) rotate(1.5deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
-@keyframes uHitB{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-1.5deg)}40%{transform:translateX(6px) rotate(1.5deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
-@keyframes dmgFloatA{0%{opacity:0;transform:translate(-50%,6px) scale(.7)}25%{opacity:1;transform:translate(-50%,-6px) scale(1.12)}100%{opacity:0;transform:translate(-50%,-36px) scale(1)}}
-@keyframes dmgFloatB{0%{opacity:0;transform:translate(-50%,6px) scale(.7)}25%{opacity:1;transform:translate(-50%,-6px) scale(1.12)}100%{opacity:0;transform:translate(-50%,-36px) scale(1)}}
-@keyframes slashPopA{0%{opacity:0;transform:scale(.4) rotate(-30deg)}35%{opacity:1;transform:scale(1.3) rotate(8deg)}100%{opacity:0;transform:scale(1) rotate(15deg)}}
-@keyframes slashPopB{0%{opacity:0;transform:scale(.4) rotate(-30deg)}35%{opacity:1;transform:scale(1.3) rotate(8deg)}100%{opacity:0;transform:scale(1) rotate(15deg)}}
+.u-lunge.fx-a,.u-lunge.fx-b{z-index:28;border-color:#ffd24a !important;box-shadow:0 0 24px rgba(255,210,74,.8),0 0 0 2px rgba(255,210,74,.65) !important}
+.u-hit.fx-a,.u-hit.fx-b{border-color:#ff5b5b !important;box-shadow:0 0 26px rgba(255,70,70,.85) !important}
+@keyframes uLungeA{0%{transform:translate(0,0) scale(1)}30%{transform:translate(24px,-8px) scale(1.15)}65%{transform:translate(-5px,2px) scale(1.02)}100%{transform:translate(0,0) scale(1)}}
+@keyframes uLungeB{0%{transform:translate(0,0) scale(1)}30%{transform:translate(24px,-8px) scale(1.15)}65%{transform:translate(-5px,2px) scale(1.02)}100%{transform:translate(0,0) scale(1)}}
+@keyframes uHitA{0%{transform:translateX(0);filter:brightness(1.8)}20%{transform:translateX(-12px) rotate(-3deg);filter:brightness(1.6)}40%{transform:translateX(10px) rotate(3deg)}60%{transform:translateX(-7px)}80%{transform:translateX(4px)}100%{transform:translateX(0);filter:brightness(1)}}
+@keyframes uHitB{0%{transform:translateX(0);filter:brightness(1.8)}20%{transform:translateX(-12px) rotate(-3deg);filter:brightness(1.6)}40%{transform:translateX(10px) rotate(3deg)}60%{transform:translateX(-7px)}80%{transform:translateX(4px)}100%{transform:translateX(0);filter:brightness(1)}}
+@keyframes dmgFloatA{0%{opacity:1;transform:translate(-50%,4px) scale(1)}25%{opacity:1;transform:translate(-50%,-8px) scale(1.25)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}
+@keyframes dmgFloatB{0%{opacity:1;transform:translate(-50%,4px) scale(1)}25%{opacity:1;transform:translate(-50%,-8px) scale(1.25)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}
+@keyframes slashPopA{0%{opacity:1;transform:scale(1.2) rotate(-20deg)}35%{opacity:1;transform:scale(1.6) rotate(12deg)}85%{opacity:1}100%{opacity:0;transform:scale(1) rotate(18deg)}}
+@keyframes slashPopB{0%{opacity:1;transform:scale(1.2) rotate(-20deg)}35%{opacity:1;transform:scale(1.6) rotate(12deg)}85%{opacity:1}100%{opacity:0;transform:scale(1) rotate(18deg)}}
 @keyframes baseShakeA{0%,100%{transform:translateX(0)}25%{transform:translateX(5px)}50%{transform:translateX(-5px)}75%{transform:translateX(3px)}}
 @keyframes baseShakeB{0%,100%{transform:translateX(0)}25%{transform:translateX(5px)}50%{transform:translateX(-5px)}75%{transform:translateX(3px)}}
 @keyframes baseFloatA{0%{opacity:0;transform:translateY(8px) scale(.8)}25%{opacity:1;transform:translateY(-2px) scale(1.15)}100%{opacity:0;transform:translateY(-34px) scale(1)}}
@@ -1777,3 +1794,20 @@ body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ea
   .pendnew .card{width:200px}
   .pend-desc{flex:1; min-width:180px}
 }
+
+/* ───────── #20/#21/#23/#28/#29 交互补强 ───────── */
+.card .eq .eqchip{cursor:pointer;display:inline-block;transition:background-color .15s ease,transform .15s ease}
+.card .eq .eqchip:hover{background:rgba(255,210,74,.22);transform:translateY(-1px);text-decoration:underline}
+.cdetail-eq{margin-top:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:rgba(255,255,255,.03)}
+.eqdetail-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.eqdetail-item{padding:9px 11px;border:1px solid rgba(255,210,74,.28);border-radius:7px;background:rgba(255,210,74,.05)}
+.eqdetail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.eqdetail-text{font-size:13px;line-height:1.65;color:#e8ecf4;white-space:pre-wrap}
+.d2-eqbadges{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.d2-eqchip{border:1px solid rgba(255,210,74,.45);background:rgba(255,210,74,.14);color:#ffe08a;border-radius:4px;font-size:10px;line-height:1.3;padding:1px 5px;cursor:pointer}
+.d2-eqchip:hover{background:rgba(255,210,74,.3)}
+.d2-sp-cancel{border:1px solid rgba(255,120,120,.65);background:rgba(200,40,40,.28);color:#ffd7d7;border-radius:4px;width:20px;height:20px;line-height:18px;font-size:14px;font-weight:800;cursor:pointer;padding:0;margin-left:2px}
+.d2-sp-cancel:hover{background:rgba(220,50,50,.6);color:#fff}
+.undo-btn:disabled{opacity:.5;cursor:not-allowed}
+.pending-win-banner{margin:6px 0 10px;padding:10px 14px;border-radius:8px;border:1px solid rgba(255,210,74,.6);background:linear-gradient(90deg,rgba(255,210,74,.18),rgba(255,160,40,.08));color:#ffe8a3;font-weight:700;font-size:14px;line-height:1.5}
+.toast-tip{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;background:rgba(20,24,34,.95);color:#ffe08a;border:1px solid rgba(255,210,74,.55);border-radius:8px;padding:9px 16px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.45)}

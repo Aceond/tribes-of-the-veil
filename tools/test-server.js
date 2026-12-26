@@ -250,7 +250,22 @@ async function waitReady() {
       }
       const rs = await act(host.token, 'resolve', {});
       if (!rs.ok) { ok(false, '结算失败：' + rs.msg); break; }
-      const mid = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);
+      let mid = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);
+      // 若本场触发战斗抉择：由主持台兜底选第 1 项继续结算，直到抉择清空
+      let bcGuard = 0;
+      while (mid.game.duel && mid.game.duel.pendingChoice && bcGuard++ < 30) {
+        const pc = mid.game.duel.pendingChoice;
+        const list = pc.choices || [];
+        const enabledIdx = list.map((c, i) => (c && c.enabled !== false ? i : -1)).filter(i => i >= 0);
+        const restIdx = list.map((_, i) => i).filter(i => !enabledIdx.includes(i));
+        const pool = enabledIdx.concat(restIdx);
+        const count = pc.count || 1;
+        const choices = [];
+        for (let i = 0; pool.length && i < count; i++) choices.push(pc.repeat ? pool[i % pool.length] : pool[i]);
+        const bc = await act(host.token, 'battleChoice', { pid: pc.pid, choices });
+        if (!bc.ok) { ok(false, '战斗抉择提交失败：' + bc.msg); break; }
+        mid = await req('GET', '/api/rooms/' + RID + '/state', null, host.token);
+      }
       if (mid.game.phase !== 'duel') break;
       const ns = await act(host.token, 'nextSub', {});
       if (!ns.ok) { ok(false, '推进失败：' + ns.msg); break; }

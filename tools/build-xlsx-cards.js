@@ -439,6 +439,8 @@ function compileRow(line, idx, isToken, tokenIdx) {
     fixNeg(card.fx);
     (card.choices || []).forEach(c => fixNeg(c.fx));
   }
+  // 注：#22/#25/#26 的卡面文案与 dur 统一在 diluteCommons() 之后的 applyIssue20to29CardFixes() 里处理，
+  // 避免普通卡升稀有并 +1/+1 后文案里的复活点数/数值不同步。
   if (isToken) { card.token = true; }
   if (idx >= baseLines.length && !isToken) card.generated = true;
   if (type === 'spell') {
@@ -489,6 +491,60 @@ function diluteCommons() {
   return promoted.length;
 }
 const promotedN = diluteCommons();
+
+// ───────── issues #22/#25/#26 卡面规则后处理（在普通卡升稀有之后统一执行，保证数值/文案一致） ─────────
+function applyIssue20to29CardFixes() {
+  const rarRankLocal = { common: 0, rare: 1, epic: 2, legend: 3, mythic: 4 };
+  const revPtsOf = c => {
+    const raw = Math.max(1, Math.min(5, 1 + (rarRankLocal[c.rarity] || 0) + (((c.atk || 0) + (c.hp || 0)) >= 8 ? 1 : 0)));
+    return Math.max(1, Math.min(c.hp || raw, raw));
+  };
+  for (const card of cards) {
+    // #26 未写明永久/持久/持续的法术：属性/防御效果 dur 强制 battle，并写明临时
+    if (card.type === 'spell' && !/永久|持久|持续/.test(card.text || '')) {
+      const statOps = ['atk', 'hp', 'weak', 'grantDefense', 'enemyStat'];
+      let touchedSp = false;
+      const fixDur = arr => (arr || []).forEach(f => {
+        if (statOps.includes(f.op) && f.dur === 'perm') { f.dur = 'battle'; touchedSp = true; }
+      });
+      fixDur(card.fx); (card.modes || []).forEach(m => fixDur(m.fx)); (card.choices || []).forEach(c => fixDur(c.fx));
+      card.text = card.text.replace(/（临时效果：属性\/防御加成仅本场战斗有效）/g, '');
+      if (touchedSp && !/临时/.test(card.text)) card.text = `${card.text}（临时效果：属性/防御加成仅本场战斗有效）`;
+    }
+    // #22 复活：概率复活不重复给必复活 flag；文案按最终稀有度/攻血写清血量
+    if (card.type === 'minion') {
+      card.text = (card.text || '').replace(/（复活说明：[^（）]*）/g, '').replace(/（概率复活）$/, '').trim();
+      if (card.reviveP && /概率复活/.test(card.text || '') && card.revive) card.revive = false;
+      if (card.revive || card.reviveP) {
+        const isUndead = card.race === 'undead';
+        const desc = isUndead ? `满血复活，生命恢复至 ${card.hp} 点` : `以 ${revPtsOf(card)} 点生命复活，按稀有度与强度分 1~5 点、血量随稀有度与强度递增`;
+        const timing = card.revive ? '首次阵亡时' : '触发概率复活时';
+        card.text = `${card.text || '复活'}（复活说明：${timing}${desc}，整局一次）`;
+      }
+    }
+    if (card.type === 'equip' && /复活/.test(card.text || '') && !/装备复活规则/.test(card.text)) {
+      card.text = `${card.text}（装备复活规则：亡灵随从满血复活，非亡灵随从按稀有度与强度以 1~5 点生命复活）`;
+    }
+    // #25 成长
+    if (['x010', 'x023', 'x032'].includes(card.id)) {
+      card.grow = null; delete card.growOnEnd;
+      card.kw = (card.kw || []).filter(k => k !== 'grow');
+      if (card.choices) card.choices.forEach(ch => {
+        if ((ch.fx || []).some(f => f.op === 'addGrow')) ch.label = '成长（立即永久 +1/+1，此后每胜再 +1/+1）';
+      });
+      if (!/立即永久\+1\/\+1/.test(card.text)) card.text = card.text.replace(/3\.成长[。.]?/, '3.成长（立即永久+1/+1，此后每胜再永久+1/+1）。');
+    } else if (card.grow) {
+      if (/战斗结束后[。.，,\s]*成长/.test(card.text || '')) {
+        card.growOnEnd = true;
+        card.text = card.text.replace(/战斗结束后[。.，,\s]*成长\s*/, '战斗结束后成长（无论胜负永久+1/+1）');
+        card.text = card.text.replace(/（无论胜负永久\+1\/\+1）(?=\S)/, '（无论胜负永久+1/+1），');
+      } else if (!/每胜|每获胜/.test(card.text || '')) {
+        card.text = `${card.text}（成长：每获胜一次，永久 +${card.grow.a}/+${card.grow.h}）`;
+      }
+    }
+  }
+}
+applyIssue20to29CardFixes();
 
 fs.mkdirSync(WEB, { recursive: true });
 fs.writeFileSync(path.join(WEB, 'cards.json'), JSON.stringify(cards));
