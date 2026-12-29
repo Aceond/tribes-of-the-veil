@@ -4768,11 +4768,11 @@ window.Engine = (function () {
   // 结算流程时间线（前端逐条播放 / 服务器自动进入下一小回合的延时都以此为准）：
   // 每场 1 步「亮出该战场」+ 每条时间线事件按权重占拍（施法 3 拍、触发/效果 2 拍、伤害 1 拍）+ 1 步收尾显示胜负结果；
   // FLOW_STEP_MS 与 web/js/cardview.js 的 FLOW_MS 保持一致
-  const FLOW_STEP_MS = 340;
+  const FLOW_STEP_MS = 520;
   function flowEvWeight(e) {
     if (!e) return 1;
-    if (e.kind === 'cast') return 3;   // 法术卡 + 完整效果文字，需要停留阅读
-    if (e.kind === 'trig') return 2;   // 战吼 / 亡语 / 装备 / 光环触发 + 效果文字
+    if (e.kind === 'cast') return 4;   // 法术卡 + 完整效果文字：停留最久，方便读完
+    if (e.kind === 'trig') return 3;   // 战吼 / 亡语 / 装备 / 光环触发 + 效果文字
     if (e.kind === 'fx') return 2;     // 效果结果（增益 / 削弱 / 资源 / 召唤等）
     return 1;                           // 伤害 / 基地伤害
   }

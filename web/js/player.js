@@ -452,7 +452,7 @@
           revealStep++;
           if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, (window.CardView.FLOW_MS || 380));
+        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 520)));
       }
     }
     // 抉择暂停时：已完成的战场照常展示结果，播放指针停在暂停战场处
@@ -527,6 +527,7 @@
       ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
     </div>
     <div class="d2-pills">${G.players.map(pl => `<span class="d2-pill ${pl.alive ? '' : 'dead'}"><b>${esc(pl.name)}</b><span>🪙${pl.gold} · 🏰${pl.hp}${pl.alive ? '' : ' · 已出局'}</span></span>`).join('')}</div>
+    ${window.CardView.playSpeedBtnHTML ? window.CardView.playSpeedBtnHTML() : ''}
   </header>
   <div class="d2-body watch-body">
     <section class="d2-right">
@@ -562,7 +563,7 @@
           revealStep++;
           if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, (window.CardView.FLOW_MS || 380));
+        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 520)));
       }
     }
     // 抉择暂停时：已完成的战场照常展示结果，播放指针停在暂停战场处
@@ -594,7 +595,7 @@
       <div class="d2-title"><b>决斗</b><span class="d2-round">大回合 ${d.round} · 小回合 ${d.sub}/${G.cfg.subRounds}</span>
         ${sudden ? `<span class="d2-sudden">⚡ 决胜期：全体攻击力 +${sudden}；平局双方基地各 -1</span>` : ''}
       </div>
-      <div class="d2-tools">${window.CardView.duelHistoryBtnHTML(G, 'pDuelHistDuel')}${window.CardView.battleLogBtnHTML(G, 'pBattleLogDuel')}</div>
+      <div class="d2-tools">${window.CardView.playSpeedBtnHTML ? window.CardView.playSpeedBtnHTML() : ''}${window.CardView.duelHistoryBtnHTML(G, 'pDuelHistDuel')}${window.CardView.battleLogBtnHTML(G, 'pBattleLogDuel')}</div>
       <div class="d2-status ${(!d.revealed && myUnfilled.length) || revealing || bcp ? 'warn' : ''}">${statusTxt}</div>
     </header>`;
 
@@ -917,7 +918,16 @@
     if (S.inLobby || !G) return renderLobby(m);
     if (G.phase === 'adventure') return renderAdventure(m);
     if (G.phase === 'prep') return renderPrep(m);
-    if (G.phase === 'duel') return renderDuel(m);
+    if (G.phase === 'duel') {
+      renderDuel(m);
+      const spb = m.querySelector('[data-playspeed]');
+      if (spb) spb.onclick = () => {
+        if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+        window.CardView.cyclePlaySpeed();
+        render();
+      };
+      return;
+    }
     if (G.phase === 'over') return renderOver(m);
     m.innerHTML = '<div class="panel center"><p class="dim">等待中…</p></div>';
   }

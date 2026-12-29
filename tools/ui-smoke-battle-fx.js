@@ -88,13 +88,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return { spName: sp.name, spText: sp.text, m0Name: m0.name, m1Name: m1.name, m0Text: m0.text, m1Text: m1.text };
   });
 
+  // 回放速度按钮：默认 ×1，点击可循环切换（1→1.5→2→0.75→0.5→1），并记住选择
+  const spdInit = await page.$eval('[data-playspeed]', el => el.textContent.trim());
+  ok(/×1\b/.test(spdInit), '决斗界面应显示回放速度按钮（默认 ×1），实际 ' + spdInit);
+  const spdSeq = [];
+  for (let i = 0; i < 5; i++) { await page.click('[data-playspeed]'); spdSeq.push(await page.$eval('[data-playspeed]', el => el.textContent.trim())); }
+  ok(spdSeq.some(s => /×1\.5/.test(s)) && spdSeq.some(s => /×2\b/.test(s)) && /×1\b/.test(spdSeq[4]), '点击回放速度按钮应循环切换档位并回到 ×1，实际 ' + JSON.stringify(spdSeq));
+
   await page.click('#btnResolve');
   const { drainChoices } = require('./ui-smoke-util');
   const drainP = drainChoices(page, 30000).catch(() => { });
 
   const seen = { cast: null, trig: null, strip: false, float: false, tag: false, lines: [], kinds: {} };
   let done = false;
-  for (let i = 0; i < 320; i++) {
+  for (let i = 0; i < 1200; i++) {
     const s = await page.evaluate(() => {
       const g = window.UI.getGame();
       const res = g && g.duel && g.duel.results ? (g.duel.results.find(r => r.field === 'A') || null) : null;

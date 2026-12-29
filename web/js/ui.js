@@ -710,7 +710,7 @@
           revealStep++;
           if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) renderMain();
-        }, (window.CardView.FLOW_MS || 380));
+        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 520)));
       }
     }
     if (d.pendingChoice && flow.map[d.pendingChoice.fieldId]) {
@@ -744,6 +744,7 @@
         ${G.players.map(pl => `<button class="d2-pill ${sel.player === pl.id ? 'on' : ''} ${pl.alive ? '' : 'dead'}" data-selpid="${pl.id}">
           <b>${esc(pl.name)}</b><span>🪙${pl.gold} · 🏰${pl.hp}${pl.tech ? ' · ⚙' + pl.tech : ''}${d.revealed && pl.duelConfirm ? ' · ✔已确认' : ''}</span></button>`).join('')}
       </div>
+      ${window.CardView.playSpeedBtnHTML ? window.CardView.playSpeedBtnHTML() : ''}
     </header>`;
 
     if (!p.alive && !d.revealed) {
@@ -1050,6 +1051,13 @@
     });
     const csb = $('#btnConfirmSettle');
     if (csb) csb.onclick = () => { if (!csb.disabled) act('confirmSettle', { pid: p.id, ready: !p.duelConfirm }); };
+    const spd = m.querySelector('[data-playspeed]');
+    if (spd) spd.onclick = () => {
+      // 切换回放速度：清掉旧的计时器，renderMain 会按新速度重新起播（当前进度保留）
+      if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+      window.CardView.cyclePlaySpeed();
+      renderMain();
+    };
   }
   // ───────── 结束 ─────────
   function renderOver(m) {

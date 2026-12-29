@@ -63,7 +63,24 @@ window.CardView = (function () {
 
   // ───────── 决斗「结算流程」时间线（与 engine 的 flowPlanFor 规则一致；FLOW_MS 与 engine FLOW_STEP_MS 保持相同） ─────────
   // 每场：1 拍亮出战场 + 每条时间线事件按权重占拍（施法 3、触发/效果 2、伤害 1）+ 1 拍收尾
-  const FLOW_MS = 340;
+  const FLOW_MS = 520;
+  // 回放速度（默认 1× = 每拍 520ms；施法 4 拍 / 触发 3 拍 / 效果 2 拍 / 伤害 1 拍）。可循环切换并记住
+  const PLAY_SPEEDS = [1, 1.5, 2, 0.75, 0.5];
+  const SPEED_KEY = 'wowtribes.playSpeed';
+  function getPlaySpeed() {
+    try { const v = parseFloat(localStorage.getItem(SPEED_KEY)); return PLAY_SPEEDS.includes(v) ? v : 1; } catch (e) { return 1; }
+  }
+  function cyclePlaySpeed() {
+    const cur = getPlaySpeed();
+    const next = PLAY_SPEEDS[(PLAY_SPEEDS.indexOf(cur) + 1) % PLAY_SPEEDS.length];
+    try { localStorage.setItem(SPEED_KEY, String(next)); } catch (e) { }
+    return next;
+  }
+  function flowTickMs() { return Math.round(FLOW_MS / getPlaySpeed()); }
+  function playSpeedBtnHTML() {
+    const sp = getPlaySpeed();
+    return `<button type="button" class="btn sm bfx-speed" data-playspeed="1" title="结算回放速度（点击切换：1× → 1.5× → 2× → 0.75× → 0.5×）">⏩ 回放 ×${sp}</button>`;
+  }
   function timelineOf(res) {
     if (!res) return [];
     if (Array.isArray(res.timeline)) return res.timeline;
@@ -886,7 +903,7 @@ window.CardView = (function () {
   }
 
   return {
-    esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, unitsAtStep, fieldViewPlayers, FLOW_MS, setHTML, morphify, setListHTML,
+    esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, unitsAtStep, fieldViewPlayers, FLOW_MS, getPlaySpeed, cyclePlaySpeed, flowTickMs, playSpeedBtnHTML, setHTML, morphify, setListHTML,
     publicResHTML, duelResStripHTML, activeAurasHTML, pendingPanelHTML, minionExtraBtnsHTML, openFeedModal,
     battleLogBtnHTML, openBattleLogModal, openCardDetail, openEquipDetail, eqBadgesHTML,
     duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,

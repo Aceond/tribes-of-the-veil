@@ -216,7 +216,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (canClickResolve) await page.click('#btnResolve');
     else await page.evaluate(() => { window.Engine.revealAndResolve(window.UI.getGame(), { autoChoice: true }); window.UI.render(); });
     // 等动画播放（轮询中处理可能的抉择面板）
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 140; i++) {
       const done = await page.evaluate(() => {
         const b = document.querySelector('#btnNextSub');
         return b && !b.disabled;
