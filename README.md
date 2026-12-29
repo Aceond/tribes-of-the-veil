@@ -87,6 +87,7 @@ node tools/test-server.js     # 联机服务器回归（房间接口）
 node tools/test-rooms.js      # 多房间隔离 / 创建加入离开 / 服务端玩家 / 存档恢复
 node tools/test-event-import.js  # 事件导入器（DSL 编译 / 校验 / 运行时 / 存档）
 node tools/test-card-import.js    # 卡牌导入器（DSL 编译 / 校验 / 重复项 / 自定义卡实战）
+node tools/test-battle-timeline.js  # 战斗时间线覆盖审计（全量法术施放 / 随从战吼亡语战后 / 装备触发都带卡牌效果文字）
 node tools/balance-sim.js     # 对局长度模拟
 node tools/export-cards.js    # 导出全部卡牌到 docs/cards/（CSV / Markdown / JSON）
 ```
@@ -100,7 +101,14 @@ node tools/ui-smoke-net.js    # 联机房间制：主持台 + 2 名玩家 3 人�
 node tools/ui-smoke-rooms.js  # 房间界面：创建/加入/服务端玩家/离开/继续房间
 node tools/ui-smoke-import.js # 事件导入器（打开/编译/报错/导入/开局进牌堆）
 node tools/ui-smoke-card-import.js # 卡牌导入器（打开/预览/报错/导入/删除/图鉴）
+node tools/ui-smoke-battle-fx.js   # 战斗结算动画：施法/战吼横幅 + 卡牌效果文字 + 结果条 + 逐条明细
 ```
+
+## 战斗结算动画
+
+决斗揭晓后按时间线逐拍播放（`res.timeline`）：法术施放 → 随从战吼 / 亡语 / 装备 / 光环触发 → 各类效果结果 → 随从对打 → 基地伤害。
+每一拍都会在战场中央弹出横幅或结果条，展示**卡牌完整效果文字**与结果，同时在对应随从/目标上播放高亮、飘字动画；
+右侧明细逐条保留「谁施放/触发 → 效果文字 → 造成了什么结果」。时间线权重：施法 3 拍、触发/效果 2 拍、伤害 1 拍（每拍 340ms）。
 
 ## 卡牌
 

@@ -172,15 +172,16 @@ console.log('· 关键法术效果回归');
   const f1 = mk(byId('x391'), true, { m0atk: 0, m1atk: 8, m1hp: 20 });
   ok(/攻击力 -3/.test(f1.text), '毒蛇陷阱：8 攻随从应 -2 后再 -1（共 -3）');
 
-  // 未来科技：+2 金币、基地 +4 生命、随从 +1/+1 与 +1 防
+  // 未来科技：+2 金币、基地 +4 生命；随从 +1/+1 与 +1 防（卡面写明临时，仅本场生效，战后属性回落）
   const g1 = mk(byId('x387'), true, { m0atk: 0, m1atk: 0, p0hp: 30 });
-  ok(g1.P0.gold === 12 && g1.P0.hp === 34 && g1.P0.minions[0].atk === 1 && g1.P0.minions[0].maxHp === 9, '未来科技：金币 12 / 基地 34 / 随从 1/9 防 1，实际 ' + JSON.stringify({ g: g1.P0.gold, hp: g1.P0.hp, atk: g1.P0.minions[0].atk, mhp: g1.P0.minions[0].maxHp }));
-  // 铁皮强化：+1/+1 与 +1 防
+  ok(g1.P0.gold === 12 && g1.P0.hp === 34 && /攻击 0→1/.test(g1.text), '未来科技：金币 12 / 基地 34 / 本场随从 +1/+1，实际 ' + JSON.stringify({ g: g1.P0.gold, hp: g1.P0.hp, atk: g1.P0.minions[0].atk, mhp: g1.P0.minions[0].maxHp }) + ' 日志=' + g1.text.slice(-200));
+  ok(g1.P0.minions[0].atk === 0 && g1.P0.minions[0].maxHp === 8, '未来科技：临时属性加成战后应回落（0/8），实际 ' + g1.P0.minions[0].atk + '/' + g1.P0.minions[0].maxHp);
+  // 铁皮强化：本场 +1/+1 与 +1 防（临时）
   const g2 = mk(byId('x410'), true, { m0atk: 0, m1atk: 0 });
-  ok(g2.P0.minions[0].atk === 1 && g2.P0.minions[0].maxHp === 9, '铁皮强化：随从应 +1 攻 +1 血，实际 ' + g2.P0.minions[0].atk + '/' + g2.P0.minions[0].maxHp);
-  // 泥沼护体：随从 +2 血、基地 +4
+  ok(/攻击 0→1/.test(g2.text) && g2.P0.minions[0].atk === 0 && g2.P0.minions[0].maxHp === 8, '铁皮强化：本场应 +1/+1 且战后回落，实际 ' + g2.P0.minions[0].atk + '/' + g2.P0.minions[0].maxHp);
+  // 泥沼护体：本场随从 +2 血、基地 +4（临时）
   const g3 = mk(byId('x457'), true, { m0atk: 0, m1atk: 0, p0hp: 30 });
-  ok(g3.P0.hp === 34 && g3.P0.minions[0].maxHp === 10, '泥沼护体：基地 34 且随从 +2 血，实际 ' + g3.P0.hp + '/' + g3.P0.minions[0].maxHp);
+  ok(g3.P0.hp === 34 && /生命 8→10/.test(g3.text) && g3.P0.minions[0].maxHp === 8, '泥沼护体：基地 34 且本场随从 +2 血（战后回落 8），实际 ' + g3.P0.hp + '/' + g3.P0.minions[0].maxHp);
   // 法力喷涌：敌方同场派了法术 → +3 金币
   const g4 = mk(byId('x381'), true, { m0atk: 0, m1atk: 0 });
   ok(g4.P0.gold === 13, '法力喷涌：敌方同场释放法术应 +3 金币（10→13），实际 ' + g4.P0.gold);

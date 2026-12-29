@@ -124,7 +124,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     });
     const seenLines = new Set();
     let sawProgress = false, sawLineIn = false, maxLines = 0;
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 220; i++) {
       const s = await snap();
       if (s.revealed) {
         seenLines.add(s.lines);

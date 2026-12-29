@@ -62,37 +62,52 @@ window.CardView = (function () {
   }
 
   // ───────── 决斗「结算流程」时间线（与 engine 的 flowPlanFor 规则一致；FLOW_MS 与 engine FLOW_STEP_MS 保持相同） ─────────
-  const FLOW_MS = 380;
+  // 每场：1 拍亮出战场 + 每条时间线事件按权重占拍（施法 3、触发/效果 2、伤害 1）+ 1 拍收尾
+  const FLOW_MS = 340;
+  function timelineOf(res) {
+    if (!res) return [];
+    if (Array.isArray(res.timeline)) return res.timeline;
+    return Array.isArray(res.events) ? res.events : [];
+  }
   function flowPlan(d) {
     const order = (d && Array.isArray(d.fields) ? d.fields.map(f => f.id) : []);
+    const wFn = (E && E.flowEvWeight) || (() => 1);
     let cursor = 1; const list = []; const map = {};
     for (const id of order) {
       const res = d && Array.isArray(d.results) ? (d.results.find(r => r.field === id) || null) : null;
-      const evCount = res && Array.isArray(res.events) ? res.events.length : 0;
-      const span = 2 + evCount;
-      const item = { fieldId: id, start: cursor, span, evCount, res };
+      const tl = timelineOf(res);
+      const weights = tl.map(wFn);
+      const span = 2 + weights.reduce((a, b) => a + b, 0);
+      const item = { fieldId: id, start: cursor, span, evCount: tl.length, weights, res };
       list.push(item); map[id] = item; cursor += span;
     }
     return { list, map, total: cursor - 1 };
   }
   // 第 step 步时，某战场的播放状态：
-  //   shown       战场是否已亮出（第 start+1 步）
+  //   shown       战场是否已亮出（第 start 步）
   //   justField   是否刚亮出（入场动画）
-  //   lines       已播出的伤害事件条数（逐条推进）
+  //   lines       已开始播放的事件条数（含非伤害的效果事件）
+  //   newLine     当前正在播放的事件索引（-1 表示无）
   //   done        该场是否已播完（显示胜负徽标与完整结果）
-  //   newLine     本次新出现的事件索引（加逐条高亮动画）
   function flowFieldState(plan, fieldId, step) {
     const p = plan && plan.map ? plan.map[fieldId] : null;
     if (!p) return { shown: false, lines: 0, done: false, justField: false, newLine: -1, plan: null };
-    const rel = step - p.start;   // 0 = 亮出该场；1.. = 依次出事件（每拍一条）
+    const rel = step - p.start;
     const shown = rel >= 0;
-    const lines = Math.max(0, Math.min(p.evCount, rel));
+    let lines = 0, newLine = -1;
+    if (rel >= 1) {
+      const r = rel - 1; let acc = 0;
+      for (let i = 0; i < p.weights.length; i++) {
+        const w = p.weights[i] || 1;
+        if (r >= acc) { lines = i + 1; if (r < acc + w) newLine = i; }
+        acc += w;
+      }
+    }
     const done = !!p.res && rel >= p.span - 1;
-    const newLine = (rel >= 1 && rel <= p.evCount) ? rel - 1 : -1;
     return { shown, lines, done, justField: rel === 0, newLine, plan: p };
   }
 
-  // #29 按已播放的伤害事件逐拍扣减生命（初始用 initUnits，播完切最终 res.units），避免第 1 拍就看到结果尸体
+  // 按已播放的事件逐拍更新面板：伤害事件扣血 / 效果事件的属性变化（atk/hp 增量或复活）即时反映
   function unitsAtStep(res, fst) {
     if (!res || !res.units) return {};
     if (fst.done || !res.initUnits) return res.units;
@@ -102,11 +117,22 @@ window.CardView = (function () {
       if (!res.units[pid] && !res.initUnits[pid]) { out[pid] = null; continue; }
       out[pid] = Object.assign({}, res.units[pid] || {}, res.initUnits[pid] || {}, { dead: false });
     }
-    const evs = (res.events || []).slice(0, Math.max(0, fst.lines || 0));
+    const evs = timelineOf(res).slice(0, Math.max(0, fst.lines || 0));
     for (const ev of evs) {
-      if (!ev || ev.kind !== 'unit' || ev.tp == null || !out[ev.tp]) continue;
-      out[ev.tp].hp = Math.max(0, (out[ev.tp].hp || 0) - (ev.n || 0));
-      if (out[ev.tp].hp <= 0) out[ev.tp].dead = true;
+      if (!ev) continue;
+      if (ev.kind === 'unit' && ev.tp != null && out[ev.tp]) {
+        out[ev.tp].hp = Math.max(0, (out[ev.tp].hp || 0) - (ev.n || 0));
+        if (out[ev.tp].hp <= 0) out[ev.tp].dead = true;
+      } else if (ev.kind === 'fx' && Array.isArray(ev.deltas)) {
+        for (const d of ev.deltas) {
+          const u = out[d.pid]; if (!u) continue;
+          if (d.atk) u.atk = Math.max(0, (u.atk || 0) + d.atk);
+          if (d.atkSet != null) u.atk = d.atkSet;
+          if (d.hp) u.hp = Math.max(0, (u.hp || 0) + d.hp);
+          if (d.hpSet != null) u.hp = d.hpSet;
+          if (d.revive) u.dead = false;
+        }
+      }
     }
     return out;
   }
@@ -722,10 +748,62 @@ window.CardView = (function () {
     });
   }
 
-  // ───────── #9 战斗动画：根据当前播放事件生成突进 / 受击抖动 / 飘字 / 法术爆发 HTML ─────────
+  // ───────── 战斗动画：根据当前播放事件生成 突进 / 受击 / 飘字 / 施法 / 触发 / 效果飘字 ─────────
   // 使用 fx-a / fx-b 双类名按步交替，确保连续两拍同类动画也能重新触发（增量重绘下属性不变不会重启动画）
+  const TRIG_CN = () => (E && E.TRIG_CN) || {};
+  function fxIcon(ev) {
+    if (!ev) return '✦';
+    if (ev.kind === 'cast') return '✦';
+    if (ev.kind === 'trig') return '💬';
+    if (ev.kind === 'fx') {
+      const t = ev.tag || 'other';
+      if (t === 'heal') return '💚';
+      if (t === 'buff') return '⬆';
+      if (t === 'debuff') return '⬇';
+      if (t === 'resource') return '🪙';
+      if (t === 'summon') return '🐾';
+      if (t === 'dodge') return '💨';
+      if (t === 'dmg') return '💥';
+      return '✦';
+    }
+    if (ev.kind === 'base') return '🏰';
+    return '⚔';
+  }
+  function eventIcon(ev) { return ev ? fxIcon(ev) : '•'; }
+  // 效果飘字短文案：从结果日志里提取最关键的一条（金币 / 基地 / 攻击 / 生命 / 冻结 / 召唤…），提取不到时用分类标签
+  function shortFxLabel(ev) {
+    const txt = ((Array.isArray(ev.res) ? ev.res.join('；') : '') + ' ' + (ev.text || ''));
+    let m;
+    if ((m = txt.match(/金币[^；。]*?[+＋]\s*(\d+)/)) || (m = txt.match(/金币\s*(\d+)/))) return `🪙 +${m[1]}`;
+    if ((m = txt.match(/基地(?:生命)?\s*(?:回复|\+)\s*(\d+)/)) || (m = txt.match(/回复\s*(\d+)\s*点/))) return `🏰 +${m[1]}`;
+    if ((m = txt.match(/基地[^，。；]*?-\s*(\d+)/))) return `🏰 -${m[1]}`;
+    if (/冻结/.test(txt)) return '❄ 冻结';
+    if (/无效化|无效了/.test(txt)) return '✖ 无效化';
+    if (/攻击/.test(txt) && (m = txt.match(/[（(]\s*[-−]\s*(\d+)\s*[）)]/))) return `⚔ -${m[1]}`;
+    if (/攻击/.test(txt) && (m = txt.match(/[（(]\s*\+\s*(\d+)\s*[）)]/))) return `⚔ +${m[1]}`;
+    if ((m = txt.match(/攻击(?:力)?\s*(?:-|降低)\s*(\d+)/))) return `⚔ -${m[1]}`;
+    if ((m = txt.match(/攻击(?:力)?\s*[+＋]\s*(\d+)/))) return `⚔ +${m[1]}`;
+    if (/生命/.test(txt) && (m = txt.match(/[（(]\s*[-−]\s*(\d+)\s*[）)]/))) return `❤ -${m[1]}`;
+    if (/生命/.test(txt) && (m = txt.match(/[（(]\s*\+\s*(\d+)\s*[）)]/))) return `❤ +${m[1]}`;
+    if ((m = txt.match(/生命\s*(?:-|降低)\s*(\d+)/))) return `❤ -${m[1]}`;
+    if ((m = txt.match(/生命\s*[+＋]\s*(\d+)/))) return `❤ +${m[1]}`;
+    if ((m = txt.match(/科技\s*[+＋]?\s*(\d+)/))) return `⚙ +${m[1]}`;
+    if ((m = txt.match(/抽取\s*(\d+)\s*张/))) return `🃏 抽 ${m[1]} 张`;
+    if ((m = txt.match(/召唤「?([^」\s，。]+)/))) return `🐾 ${m[1]}`;
+    if (/秒杀|击杀|摧毁/.test(txt)) return '💀 击杀';
+    if (/形态变更|进化/.test(txt)) return '✨ 进化';
+    if (/复活/.test(txt)) return '✨ 复活';
+    if (/闪避/.test(txt)) return '💨 闪避';
+    if (/先手/.test(txt)) return '⚡ 先手';
+    if (/双重/.test(txt)) return '⚔⚔ 双重';
+    if (/免疫/.test(txt)) return '🛡 免疫';
+    if (/防御/.test(txt)) return '🛡 防御';
+    if (/[+＋]\d+\s*\/\s*[+＋]\d+/.test(txt) || /永久\s*[+＋]/.test(txt)) return '⬆ 增益';
+    const TAG = { buff: '⬆ 增益', debuff: '⬇ 削弱', heal: '💚 回复', resource: '🪙 资源', summon: '🐾 召唤', dodge: '💨 闪避', other: '✦ 效果' };
+    return TAG[ev.tag] || '✦ 效果';
+  }
   function unitFx(ev, pid, step) {
-    if (!ev || pid == null || (ev.fp !== pid && ev.tp !== pid)) return { cls: '', html: '' };
+    if (!ev || pid == null) return { cls: '', html: '' };
     const par = step % 2 ? 'fx-a' : 'fx-b';
     if (ev.kind === 'unit' && ev.fp === pid && ev.tp !== pid) {
       const spell = /法术|吐息|火球|冰|雷|奥术/.test(ev.fn || '');
@@ -733,17 +811,72 @@ window.CardView = (function () {
     }
     if (ev.kind === 'unit' && ev.tp === pid) {
       const spell = /法术|吐息|火球|冰|雷|奥术/.test(ev.fn || '');
-      return { cls: `u-hit ${par}${spell ? ' spell-hit' : ''}`, html: `<span class="dmg-float ${par}">${spell ? '✦ ' : ''}-${ev.n}</span>` };
+      const crit = Array.isArray(ev.notes) && ev.notes.some(s => /暴击/.test(s));
+      return { cls: `u-hit ${par}${spell ? ' spell-hit' : ''}${crit ? ' crit-hit' : ''}`, html: `<span class="dmg-float ${par}">${crit ? '💥 ' : (spell ? '✦ ' : '')}-${ev.n}</span>` };
     }
     if (ev.kind === 'base' && ev.fp === pid && ev.tp !== pid) {
       return { cls: `u-lunge ${par}`, html: `<i class="fx-slash ${par}">🏰</i>` };
     }
+    // 法术施放 / 随从效果触发：来源随从高亮 + 标签
+    if ((ev.kind === 'cast' || ev.kind === 'trig') && ev.fp === pid) {
+      const lab = ev.kind === 'cast' ? '✦ 施法' : (TRIG_CN()[ev.trig] || '触发');
+      return { cls: `${ev.kind === 'cast' ? 'u-cast' : 'u-trig'} ${par}`, html: `<span class="fx-tag ${par}">${esc(lab)}</span>` };
+    }
+    // 效果结果：目标随从飘字；无目标的效果给来源随从一圈光环
+    if (ev.kind === 'fx') {
+      const tps = Array.isArray(ev.tps) ? ev.tps : (ev.tp != null ? [ev.tp] : []);
+      const isTarget = tps.includes(pid);
+      const tag = ev.tag || 'other';
+      if (isTarget && tag !== 'dmg') {
+        return { cls: `${ev.fp === pid ? 'u-src ' : ''}u-fx u-fx-${tag} ${par}`, html: `<span class="fx-float fx-${tag} ${par}">${esc(shortFxLabel(ev))}</span>` };
+      }
+      if (ev.fp === pid) return { cls: `u-src ${par}`, html: '' };
+    }
     return { cls: '', html: '' };
   }
   function fieldFx(ev, step) {
-    if (!ev || ev.kind !== 'base') return { cls: '', html: '' };
+    if (!ev) return { cls: '', html: '' };
+    if (ev.kind === 'base') {
+      const par = step % 2 ? 'fx-a' : 'fx-b';
+      return { cls: `base-hit ${par}`, html: `<div class="base-float ${par}">🏰 -${ev.n}</div>` };
+    }
+    // 效果命中敌方基地（siege 等）也给基地一个飘字
+    if (ev.kind === 'fx' && ev.tag === 'dmg' && Array.isArray(ev.res) && ev.res.some(s => /基地/.test(s))) {
+      const par = step % 2 ? 'fx-a' : 'fx-b';
+      const m = (ev.res.join(' ').match(/基地[^，。；]*?-\s*(\d+)/) || ev.res.join(' ').match(/造成\s*(\d+)\s*点伤害/));
+      return { cls: `base-hit ${par}`, html: `<div class="base-float ${par}">🏰 -${m ? m[1] : ''}</div>` };
+    }
+    return { cls: '', html: '' };
+  }
+  // 战场中央的动作横幅：施法 / 战吼亡语装备触发 展示卡牌图 + 完整效果文字；效果结果用底部细条展示结果
+  function fieldBannerHTML(ev, G, step) {
+    if (!ev || !G) return '';
     const par = step % 2 ? 'fx-a' : 'fx-b';
-    return { cls: `base-hit ${par}`, html: `<div class="base-float ${par}">🏰 -${ev.n}</div>` };
+    const pl = ev.fp != null && G.players ? G.players[ev.fp] : null;
+    const who = pl ? pl.name : '';
+    const card = ev.cardId && window.CARD_BY_ID ? window.CARD_BY_ID[ev.cardId] : null;
+    const art = card ? `<img class="bfx-art" src="${Art.url(card)}" alt="" loading="lazy">` : '';
+    if (ev.kind === 'cast') {
+      return `<div class="bfx-banner bfx-cast ${par}">${art}<div class="bfx-bh">
+        <div class="bfx-top"><span class="bfx-who">${esc(who)} 施放法术</span>${ev.speed != null ? `<em class="bfx-spd">速 ${ev.speed}</em>` : ''}${ev.delayed ? '<em class="bfx-spd">延时触发</em>' : ''}${ev.blocked ? '<em class="bfx-block">被无效化</em>' : ''}</div>
+        <div class="bfx-name">「${esc(ev.fn)}」</div>
+        ${ev.text ? `<div class="bfx-text">${esc(ev.text)}</div>` : ''}
+      </div></div>`;
+    }
+    if (ev.kind === 'trig') {
+      const lab = ev.trig === 'equip' ? '装备' : (TRIG_CN()[ev.trig] || '效果');
+      return `<div class="bfx-banner bfx-trig bfx-${esc(ev.trig || 'effect')} ${par}">${art}<div class="bfx-bh">
+        <div class="bfx-top"><span class="bfx-who">${esc(who)}</span><em class="bfx-tag">${esc(lab)}</em></div>
+        <div class="bfx-name">「${esc(ev.fn)}」</div>
+        ${ev.text ? `<div class="bfx-text">${esc(ev.text)}</div>` : ''}
+      </div></div>`;
+    }
+    if (ev.kind === 'fx') {
+      const line = E.eventLine ? E.eventLine(G, ev) : '';
+      if (!line) return '';
+      return `<div class="bfx-strip fx-${esc(ev.tag || 'other')} ${par}"><i class="bfx-ico">${fxIcon(ev)}</i><span>${esc(line)}</span></div>`;
+    }
+    return '';
   }
 
   // 战场单位装备徽标：揭晓后可点击查看装备列表与效果（其他玩家手牌被脱敏时走 res.units 里的装备摘要）
@@ -757,6 +890,6 @@ window.CardView = (function () {
     publicResHTML, duelResStripHTML, activeAurasHTML, pendingPanelHTML, minionExtraBtnsHTML, openFeedModal,
     battleLogBtnHTML, openBattleLogModal, openCardDetail, openEquipDetail, eqBadgesHTML,
     duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,
-    battleChoiceHTML, setBattleChoiceHandler, unitFx, fieldFx,
+    battleChoiceHTML, setBattleChoiceHandler, unitFx, fieldFx, fieldBannerHTML, eventIcon, fxIcon, shortFxLabel, timelineOf,
   };
 })();

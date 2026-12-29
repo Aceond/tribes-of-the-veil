@@ -766,7 +766,7 @@
       const mineHere = alivePlayers.includes(p.id);
       const noOpp = alivePlayers.length < 2;
       const who = alivePlayers.length ? alivePlayers.map(pid => G.players[pid].name).join(f.melee ? ' / ' : ' vs ') : '无存活玩家';
-      const evAll = (res && res.events) ? res.events : [];
+      const evAll = window.CardView.timelineOf(res);
       const curEv = (shown && !fDone && fst.newLine >= 0) ? (evAll[fst.newLine] || null) : null;
       const ustep = (res && d.revealed) ? window.CardView.unitsAtStep(res, fst) : {};
       const tileItems = alivePlayers.map(pid => {
@@ -845,11 +845,13 @@
         badge = `<span class="badge draw">无对手 · 不结算</span>`;
         rep = `<div class="wait">本场不足 2 名存活玩家</div>`;
       } else if (d.revealed && res) {
-        const linesAll = E.fieldDamageLines(G, res);
+        const linesAll = E.fieldEventLines(G, res);
         const evHTML = idx => {
           const ev = evAll[idx] || null;
-          const ico = ev ? (ev.kind === 'base' ? '🏰' : /法术/.test(ev.fn || '') ? '✦' : '⚔') : '•';
-          const cls = ['rl']; if (ev && ev.kind === 'base') cls.push('rl-base');
+          const ico = window.CardView.eventIcon(ev);
+          const cls = ['rl', 'rl-' + (ev ? ev.kind : 'x')];
+          if (ev && ev.kind === 'base') cls.push('rl-base');
+          if (ev && ev.kind === 'fx') { cls.push('rl-fx'); if (ev.tag) cls.push('rl-tag-' + ev.tag); }
           if (idx === fst.newLine) cls.push('line-in');
           return `<div class="${cls.join(' ')}"><span class="rl-i">${ico}</span><span class="rl-t">${esc(linesAll[idx] || '')}</span></div>`;
         };
@@ -866,13 +868,14 @@
       }
 
       const ffx = (shown && !fDone) ? window.CardView.fieldFx(curEv, revealStep) : { cls: '', html: '' };
-      const spellCur = shown && !fDone && curEv && /法术/.test(curEv.fn || '');
+      const spellCur = shown && !fDone && curEv && (curEv.kind === 'cast' || (curEv.kind === 'fx' && curEv.trig === 'spell'));
       return `<div class="d2-field ${f.melee ? 'melee' : ''} ${d.revealed ? 'ended' : ''} ${just ? 'just-revealed' : ''} ${ffx.cls} ${spellCur ? 'spell-aura' : ''} ${bcp && bcp.fieldId === f.id ? 'just-revealed' : ''}">
         <div class="d2-letter" title="战场 ${f.id}">${f.id}</div>
         <div class="d2-box">
           <div class="d2-boxh"><span class="fname">战场 ${f.id}${f.melee ? ' · 混战' : ''}</span><span class="fwho">${esc(who)}</span>${badge}${d.revealed ? window.CardView.battleLogBtnHTML(G, null, f.id) : ''}</div>
           <div class="d2-units">${unitsHTML}</div>
           ${spChips.length ? `<div class="d2-spl">${spChips.join('')}</div>` : ''}
+          ${(shown && !fDone && curEv) ? window.CardView.fieldBannerHTML(curEv, G, revealStep) : ''}
           ${ffx.html}${spellCur ? `<div class="spell-burst ${revealStep % 2 ? 'fx-a' : 'fx-b'}">✦</div>` : ''}
         </div>
         <div class="d2-report">${rep}</div>
