@@ -42,7 +42,7 @@ window.CardView = (function () {
     const eqTextOf = e => (E.equipFullText ? E.equipFullText(e) : (e.text || ''));
     const eq = inst && inst.equips && inst.equips.length
       ? `<div class="eq">${inst.equips.map(e => `<span class="eqchip" data-eqview="${esc(e.cardId || '')}" data-eqinst="${esc(e.uid || '')}" data-eqtext="${esc(eqTextOf(e))}" title="点击查看装备「${esc(e.name)}」效果">${esc(e.name)}</span>`).join('')}</div>` : '';
-    return `<div class="card r-${c.rarity} t-${c.type || 'minion'} f-${c.race || 'neutral'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''} ${justGot ? 'just-got' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}" data-faction="${c.race || 'neutral'}">
+    return `<div class="card r-${c.rarity} t-${c.type || 'minion'} f-${c.race || 'neutral'} ${opts.cls || ''} ${cds ? 'cooling' : ''} ${opts.sel ? 'selected' : ''} ${justGot ? 'just-got' : ''}" data-uid="${inst ? inst.uid : ''}" data-id="${c.id}" data-card-tip="${esc(c.id)}" data-faction="${c.race || 'neutral'}">
   <div class="art"><img loading="lazy" src="${Art.url(c)}" onerror="this.onerror=null;this.src=Art.placeholder(window.CARD_BY_ID['${c.id}'])"></div>
   <button type="button" class="cinfo" data-cinfo="${esc(c.id)}" data-cinst="${inst ? esc(inst.uid) : ''}" title="查看卡牌详情与属性来源">ℹ</button>
   ${justGot ? '<span class="newtag">新抽到</span>' : ''}
@@ -875,7 +875,7 @@ window.CardView = (function () {
     const card = ev.cardId && window.CARD_BY_ID ? window.CARD_BY_ID[ev.cardId] : null;
     const art = card ? `<img class="bfx-art" src="${Art.url(card)}" alt="" loading="lazy">` : '';
     if (ev.kind === 'cast') {
-      return `<div class="bfx-banner bfx-cast ${par}">${art}<div class="bfx-bh">
+      return `<div class="bfx-banner bfx-cast ${par}" ${ev.cardId ? `data-card-tip="${esc(ev.cardId)}"` : ''}>${art}<div class="bfx-bh">
         <div class="bfx-top"><span class="bfx-who">${esc(who)} 施放法术</span>${ev.speed != null ? `<em class="bfx-spd">速 ${ev.speed}</em>` : ''}${ev.delayed ? '<em class="bfx-spd">延时触发</em>' : ''}${ev.blocked ? '<em class="bfx-block">被无效化</em>' : ''}</div>
         <div class="bfx-name">「${esc(ev.fn)}」</div>
         ${ev.text ? `<div class="bfx-text">${esc(ev.text)}</div>` : ''}
@@ -883,7 +883,7 @@ window.CardView = (function () {
     }
     if (ev.kind === 'trig') {
       const lab = ev.trig === 'equip' ? '装备' : (TRIG_CN()[ev.trig] || '效果');
-      return `<div class="bfx-banner bfx-trig bfx-${esc(ev.trig || 'effect')} ${par}">${art}<div class="bfx-bh">
+      return `<div class="bfx-banner bfx-trig bfx-${esc(ev.trig || 'effect')} ${par}" ${ev.cardId ? `data-card-tip="${esc(ev.cardId)}"` : ''}>${art}<div class="bfx-bh">
         <div class="bfx-top"><span class="bfx-who">${esc(who)}</span><em class="bfx-tag">${esc(lab)}</em></div>
         <div class="bfx-name">「${esc(ev.fn)}」</div>
         ${ev.text ? `<div class="bfx-text">${esc(ev.text)}</div>` : ''}
@@ -900,8 +900,91 @@ window.CardView = (function () {
   // 战场单位装备徽标：揭晓后可点击查看装备列表与效果（其他玩家手牌被脱敏时走 res.units 里的装备摘要）
   function eqBadgesHTML(r) {
     if (!r || !Array.isArray(r.equips) || !r.equips.length) return '';
-    return `<div class="d2-eqbadges">${r.equips.map(e => `<button type="button" class="d2-eqchip" data-eqview="${esc(e.cardId || '')}" data-eqtext="${esc(e.text || '')}" title="点击查看装备效果">⛨ ${esc(e.name)}</button>`).join('')}</div>`;
+    return `<div class="d2-eqbadges">${r.equips.map(e => `<button type="button" class="d2-eqchip" data-eqview="${esc(e.cardId || '')}" data-card-tip="${esc(e.cardId || '')}" data-eqtext="${esc(e.text || '')}" title="点击查看装备效果">⛨ ${esc(e.name)}</button>`).join('')}</div>`;
   }
+
+  // ───────── 卡牌悬浮提示：鼠标放在战场随从 / 法术条 / 装备 / 横幅卡图上显示卡牌内容（动画播放时与播完后都可用） ─────────
+  let tipEl = null;
+  function ensureTipEl() {
+    if (tipEl && document.body && document.body.contains(tipEl)) return tipEl;
+    tipEl = document.getElementById('cardTip');
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.id = 'cardTip';
+      tipEl.className = 'card-tip';
+      tipEl.hidden = true;
+      document.body.appendChild(tipEl);
+    }
+    return tipEl;
+  }
+  function cardTipHTML(cardId) {
+    const c = window.CARD_BY_ID && window.CARD_BY_ID[cardId];
+    if (!c) return '';
+    const race = (window.RACES || []).find(r => r.id === c.race);
+    const kw = (c.kw || []).map(k => `<span class="ct-kw">${esc((E.KW_CN || {})[k] || k)}</span>`).join('');
+    const stats = c.type === 'spell'
+      ? `<span class="ct-spd">✦ 法术 · 速 ${c.speed != null ? c.speed : 50}</span>`
+      : (c.type === 'minion' ? `<span class="ct-atk">⚔ ${c.atk}</span><span class="ct-hp">❤ ${c.hp}</span>` : '');
+    const typeCn = (E.TYPE_CN || {})[c.type] || (c.type === 'equip' ? '装备' : c.type || '');
+    return `<div class="ct-head"><b>${esc(c.name)}</b><span class="ct-meta">${esc(race ? race.name : '')} · ${esc((E.RARITY_CN || {})[c.rarity] || c.rarity || '')}${typeCn ? ' · ' + esc(typeCn) : ''}</span></div>
+      ${stats ? `<div class="ct-stats">${stats}</div>` : ''}
+      <div class="ct-body">${esc(c.text || '（无特殊效果）')}</div>${kw ? `<div class="ct-kws">${kw}</div>` : ''}`;
+  }
+  function placeTip(x, y) {
+    if (!tipEl || tipEl.hidden) return;
+    const pad = 14;
+    const w = tipEl.offsetWidth || 270, h = tipEl.offsetHeight || 130;
+    let left = x + pad, top = y + pad;
+    if (left + w > window.innerWidth - 8) left = Math.max(8, x - w - pad);
+    if (top + h > window.innerHeight - 8) top = Math.max(8, y - h - pad);
+    tipEl.style.left = left + 'px'; tipEl.style.top = top + 'px';
+  }
+  function showTip(cardId, x, y, srcEl) {
+    if (!cardId) return;
+    const html = cardTipHTML(cardId);
+    if (!html) return;
+    const el = ensureTipEl();
+    if (el.dataset.cid !== cardId) { el.innerHTML = html; el.dataset.cid = cardId; }
+    el.hidden = false;
+    tipSrc = srcEl || null;
+    placeTip(x, y);
+    if (tipRaf) cancelAnimationFrame(tipRaf);
+    const loop = () => {
+      if (!tipEl || tipEl.hidden) return;
+      // 悬停的节点在动画重绘中被替换/移除时自动收起，避免提示卡残留
+      if (!tipSrc || !document.body.contains(tipSrc)) { hideTip(); return; }
+      tipRaf = requestAnimationFrame(loop);
+    };
+    tipRaf = requestAnimationFrame(loop);
+  }
+  let tipSrc = null, tipRaf = 0;
+  function hideTip() { if (tipEl) { tipEl.hidden = true; tipEl.dataset.cid = ''; } if (tipRaf) { cancelAnimationFrame(tipRaf); tipRaf = 0; } tipSrc = null; }
+  function installCardTip() {
+    if (window.__cardTipInstalled || typeof document === 'undefined') return;
+    window.__cardTipInstalled = true;
+    const hit = e => (e.target && e.target.closest ? e.target.closest('[data-card-tip]') : null);
+    document.addEventListener('mouseover', e => {
+      const t = hit(e);
+      if (!t) return;
+      showTip(t.getAttribute('data-card-tip'), e.clientX, e.clientY, t);
+    });
+    document.addEventListener('mousemove', e => {
+      if (!tipEl || tipEl.hidden) return;
+      const t = hit(e);
+      if (!t) { hideTip(); return; }
+      const cid = t.getAttribute('data-card-tip');
+      if (tipEl.dataset.cid !== cid) showTip(cid, e.clientX, e.clientY, t); else { tipSrc = t; placeTip(e.clientX, e.clientY); }
+    });
+    document.addEventListener('mouseout', e => {
+      const t = hit(e);
+      if (!t) return;
+      const to = e.relatedTarget;
+      if (to && t.contains && t.contains(to)) return;
+      hideTip();
+    });
+    document.addEventListener('scroll', hideTip, true);
+  }
+  installCardTip();
 
   return {
     esc, cardHTML, indexCards, openChoiceDialog, flowPlan, flowFieldState, unitsAtStep, fieldViewPlayers, FLOW_MS, getPlaySpeed, cyclePlaySpeed, flowTickMs, playSpeedBtnHTML, setHTML, morphify, setListHTML,
@@ -909,5 +992,6 @@ window.CardView = (function () {
     battleLogBtnHTML, openBattleLogModal, openCardDetail, openEquipDetail, eqBadgesHTML,
     duelHistoryHTML, duelHistoryBtnHTML, openDuelHistory,
     battleChoiceHTML, setBattleChoiceHandler, unitFx, fieldFx, fieldBannerHTML, eventIcon, fxIcon, shortFxLabel, timelineOf,
+    installCardTip, cardTipHTML, hideTip,
   };
 })();

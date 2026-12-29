@@ -110,6 +110,15 @@
 
   // 逐场揭晓节奏（和主持台一致）
   let revealStep = 0, revealTimer = null, revealKey = '';
+  // 回放完成回执：看完本小回合结算动画后告知服务器，服务器集齐所有在线端回执才推进
+  let ackKey = '';
+  function ackReplayDone(d) {
+    if (!d || !window.Net || !Net.roomPost) return;
+    const key = d.round + '-' + d.sub + '|' + (d.results || []).map(r => r.field + ':' + ((r.timeline || r.events || []).length)).join(',');
+    if (ackKey === key) return;
+    ackKey = key;
+    try { const p = Net.roomPost('/replayDone', { round: d.round, sub: d.sub }); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+  }
 
   let ROOM_ID = String(window.PLAYER_ROOM_ID || '').toUpperCase() || '';
   let ROOM_CODE = ROOM_ID;
@@ -460,6 +469,7 @@
       revealStep = flow.map[d.pendingChoice.fieldId].start;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     }
+    if (d.revealed && !d.pendingChoice && revealStep >= flow.total) ackReplayDone(d);   // 播完回执：服务器等所有在线端看完才推进
     const revealOrder = d.fields.map(f => f.id);
     const bcpW = d.pendingChoice || null;
     const sudden = d.round >= G.cfg.suddenFrom ? (d.round - G.cfg.suddenFrom + 1) * (G.cfg.suddenStep || 1) : 0;
@@ -480,7 +490,7 @@
         if (d.revealed && shown && r) {
           const ufx = window.CardView.unitFx(curEv, pid, revealStep);
           const mhp = r.maxHp || r.hp || 1;
-          return `<div class="d2-unit ${r.dead ? 'dead' : ''} ${ufx.cls}"><div class="uinfo"><b>${esc(r.name)}</b>
+          return `<div class="d2-unit ${r.dead ? 'dead' : ''} ${ufx.cls}" data-card-tip="${esc(r.cardId || '')}"><div class="uinfo"><b>${esc(r.name)}</b>
             <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${r.atk}</i><i class="u-hp ${r.hp < mhp && !r.dead ? 'hurt' : ''}">${r.hp}</i><span class="u-tag">${r.dead ? '阵亡' : '存活'}</span></div>${window.CardView.eqBadgesHTML(r)}</div>${ufx.html}</div>`;
         }
         if (d.revealed && shown) return `<div class="d2-unit unknown"><span class="q">∅</span><span><i class="d2-owner">${esc(pl.name)}</i>未派遣</span></div>`;
@@ -571,6 +581,7 @@
       revealStep = flow.map[d.pendingChoice.fieldId].start;
       if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
     }
+    if (d.revealed && !d.pendingChoice && revealStep >= flow.total) ackReplayDone(d);   // 播完回执：服务器等所有在线端看完才推进
     const revealOrder = d.fields.map(f => f.id);
     const bcp = d.pendingChoice || null;
     const confCount = G.players.filter(pl => pl.alive && pl.duelConfirm).length;
@@ -628,14 +639,15 @@
             const card = mn ? window.CARD_BY_ID[mn.cardId] : null;
             const ur = ustep[pid] || r;
             const ufx = window.CardView.unitFx(curEv, pid, revealStep);
-            tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${ur.dead ? 'dead' : ''} ${ufx.cls}">
+            const tipCid = (mn && mn.cardId) || r.cardId || '';
+            tile = `<div class="d2-unit ${mine ? 'mine' : ''} ${ur.dead ? 'dead' : ''} ${ufx.cls}" data-card-tip="${esc(tipCid)}">
               ${card ? `<img src="${Art.url(card)}" alt="" loading="lazy">` : ''}
               <div class="uinfo"><b>${esc(ur.name || r.name)}</b>
                 <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${ur.atk}</i><i class="u-hp ${ur.hp < (ur.maxHp || r.maxHp || ur.hp) && !ur.dead ? 'hurt' : ''}">${ur.hp}</i><span class="u-tag">${ur.dead ? '阵亡' : '存活'}</span></div>${(card && choiceLabels(card, pk.choice)) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(card, pk.choice))}</span>` : ''}${window.CardView.eqBadgesHTML(ur)}</div>${ufx.html}
             </div>`;
           } else if (mn) {
             const pendTag = bcp && bcp.fieldId === f.id ? '等待抉择' : '待结算';
-            tile = `<div class="d2-unit ${mine ? 'mine' : ''} pending-u">
+            tile = `<div class="d2-unit ${mine ? 'mine' : ''} pending-u" data-card-tip="${esc(mn.cardId)}">
               <img src="${Art.url(window.CARD_BY_ID[mn.cardId])}" alt="" loading="lazy">
               <div class="uinfo"><b>${esc(mn.name)}</b>
                 <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i><span class="u-tag">${pendTag}</span></div></div>
@@ -645,7 +657,7 @@
           }
         } else if (mine) {
           tile = mn
-            ? `<div class="d2-unit mine">
+            ? `<div class="d2-unit mine" data-card-tip="${esc(mn.cardId)}">
                 <img src="${Art.url(window.CARD_BY_ID[mn.cardId])}" alt="" loading="lazy">
                 <div class="uinfo"><b>${esc(mn.name)}</b>
                   <div class="urow"><i class="d2-owner">${esc(pl.name)}</i><i class="u-atk">${mn.atk}</i><i class="u-hp">${mn.hp}</i></div>${choiceLabels(window.CARD_BY_ID[mn.cardId], pk.choice) ? `<span class="d2-ctag">抉择：${esc(choiceLabels(window.CARD_BY_ID[mn.cardId], pk.choice))}</span>` : ''}</div>
@@ -679,7 +691,7 @@
         if (!d.revealed && !mine) continue;
         if (d.revealed && !shown) continue;
         const chTxt = choiceLabels(window.CARD_BY_ID[sp.cardId], pk.spellChoice);
-        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i>${chTxt ? `<i class="d2-ctag">抉择：${esc(chTxt)}</i>` : ''}${mine && !d.revealed ? `<button type="button" class="d2-sp-cancel" data-cspell="${esc(f.id)}" title="取消派遣这张法术（保留已派随从）">×</button>` : ''}</span>`);
+        spChips.push(`<span class="d2-sp ${mine ? 'mine' : ''}" data-card-tip="${esc(sp.cardId || '')}"><i class="spx">✦</i>${esc(sp.name)}<em>速 ${sp.speed}</em><i class="d2-owner">${esc(pl.name)}${mine ? '（你）' : ''}</i>${chTxt ? `<i class="d2-ctag">抉择：${esc(chTxt)}</i>` : ''}${mine && !d.revealed ? `<button type="button" class="d2-sp-cancel" data-cspell="${esc(f.id)}" title="取消派遣这张法术（保留已派随从）">×</button>` : ''}</span>`);
       }
 
       let badge = `<span class="badge wait">${d.revealed ? (bcp && bcp.fieldId === f.id ? '等待抉择' : (shown && !fDone ? `结算中 ${fst.lines}/${Math.max(1, evAll.length)}` : '结算中…')) : (mineHere ? '等待揭晓' : '未揭晓')}</span>`;

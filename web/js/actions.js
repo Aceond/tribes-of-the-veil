@@ -342,7 +342,7 @@
   // 全员准备即自动推进（无需主持台手动点下一步）：
   //  - 备战：所有存活玩家已准备、无待处理、且都带满 10 格随从 → 自动进入决斗
   //  - 决斗：所有存活玩家本小回合已准备、且每个战场都派满随从 → 自动揭晓结算
-  function autoAdvance(E, G) {
+  function autoAdvance(E, G, opts) {
     if (!G || !Array.isArray(G.players)) return null;
     const alive = G.players.filter(p => p.alive);
     if (!alive.length) return null;
@@ -365,6 +365,8 @@
     if (G.phase === 'duel' && G.duel && G.duel.revealed) {
       if (G.duel.resolving || G.duel.pendingChoice) return null;
       if (!alive.every(p => p.duelConfirm)) return null;
+      // 联机（服务端传 deferNextSub）：先不推进，由服务端确认所有在线客户端都看完回放后再 nextSub
+      if (opts && opts.deferNextSub) return 'nextSubDeferred';
       E.nextSub(G);
       return 'nextSub';
     }
@@ -399,7 +401,7 @@
           if (G.phase === 'duel' && pp.duelReady) pp.duelReady = false;
         }
       }
-      const auto = autoAdvance(E, G);
+      const auto = autoAdvance(E, G, opts);
       if (auto) res.auto = auto;
       return res;
     } catch (e) {

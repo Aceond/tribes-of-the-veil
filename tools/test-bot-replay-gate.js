@@ -1,5 +1,5 @@
-// tools/test-bot-replay-gate.js —— 全电脑房回放不被服务端提前推进截断
-// 场景：主持台（或观战）有 SSE 在线观看时，电脑席位在结算完成后必须等客户端回放播完（E.duelFlowMs 量级）才确认推进下一小回合；
+// tools/test-bot-replay-gate.js —— 回放强制播完门控（全电脑房 / 联机多端）
+// 规则：结算完成后，当前所有在线客户端（主持台 / 玩家 / 观战）都回报「回放已播完」(/replayDone) 后，电脑才确认、才推进下一小回合；
 //       无人在线观看（纯后台电脑房）时不等待，保持极速推进。
 const { spawn } = require('child_process');
 const http = require('http');
@@ -35,35 +35,33 @@ function req(method, p, body, token) {
 }
 const act = (rid, token, type, args) => req('POST', '/api/rooms/' + rid + '/act', { type, args: args || {} }, token);
 const state = (rid, token) => req('GET', '/api/rooms/' + rid + '/state', null, token);
+const replayDone = (rid, token, d) => req('POST', '/api/rooms/' + rid + '/replayDone', { round: d.round, sub: d.sub }, token);
 async function waitFor(fn, ms, label) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     const v = await fn();
     if (v) return v;
-    await sleep(60);
+    await sleep(50);
   }
   throw new Error('等待超时：' + label);
 }
-// 模拟浏览器端观看（主持台页面走的就是这条 SSE 连接）
+// 模拟浏览器端观看（主持台 / 玩家 / 观战页面走的就是这条 SSE 连接）
 function openWatcher(rid, token) {
   const holder = { req: null, res: null };
   const r = http.request({ host: '127.0.0.1', port: PORT, path: '/api/rooms/' + rid + '/stream?token=' + encodeURIComponent(token), method: 'GET' });
   holder.req = r;
-  r.on('response', res => { holder.res = res; res.on('data', () => { }); res.on('error', () => { }); res.on('close', () => { }); });
+  r.on('response', res => { holder.res = res; res.on('data', () => { }); res.on('error', () => { }); });
   r.on('error', () => { });
   r.end();
   holder.destroy = () => { try { r.destroy(); } catch (e) { } try { holder.res && holder.res.destroy(); } catch (e) { } };
   return holder;
 }
-// 客户端 flowPlanFor 的步数：每个战场 2 + 时间线事件数（权重均为 1）
-function stepsOf(game) {
-  const d = game && game.duel;
-  if (!d || !Array.isArray(d.results)) return 0;
-  return d.results.reduce((s, r) => {
-    const n = (r.timeline && r.timeline.length) || (r.events && r.events.length) || 0;
-    return s + 2 + n;
-  }, 0);
+function duelSig(g) {
+  const d = g && g.duel;
+  if (!d) return '';
+  return d.round + '-' + d.sub;
 }
+const revealedComplete = g => { const d = g && g.duel; return !!(g && g.phase === 'duel' && d && d.revealed && !d.resolving && !d.pendingChoice); };
 
 (async () => {
   const srv = spawn(process.execPath, [path.join(ROOT, 'server', 'server.js'), String(PORT)], {
@@ -74,17 +72,17 @@ function stepsOf(game) {
   let srvLog = '';
   srv.stdout.on('data', d => srvLog += d);
   srv.stderr.on('data', d => srvLog += d);
-  let watcher = null;
+  let wHost = null, wSpec = null;
   try {
     await waitFor(async () => { try { return (await req('GET', '/api/meta')).ok; } catch (e) { return false; } }, 8000, '服务器启动');
     const H = await req('POST', '/api/rooms', { hostName: '主持', joinAsPlayer: false, hostSeeAll: true });
     ok(H.ok && H.hostToken, '创建纯主持房间应成功');
-    const rid = H.roomId, tk = H.hostToken;
+    const rid = H.roomId, tk = H.hostToken, code = H.code;
     ok((await act(rid, tk, 'addSeat', { controller: 'server' })).ok && (await act(rid, tk, 'addSeat', { controller: 'server' })).ok, '应能添加两名服务端电脑玩家');
     await act(rid, tk, 'setCfg', { eventCount: 1, startHp: 20, fReward: false });
     ok((await act(rid, tk, 'startGame', {})).ok, '主持台应能开局');
 
-    // 跑团：电脑自动选，主持台逐事件揭晓推进
+    // 跑团
     for (let step = 0; step < 40; step++) {
       const s = await state(rid, tk);
       const g = s.game;
@@ -99,10 +97,9 @@ function stepsOf(game) {
         }, 6000, '电脑跑团选择');
         await act(rid, tk, 'revealEvent', {});
       }
-      await sleep(50);
+      await sleep(40);
     }
-
-    // 备战 → 决斗：电脑自己补齐并准备（若已进入决斗则跳过）
+    // 备战 → 决斗
     await waitFor(async () => {
       const s = await state(rid, tk);
       const g = s.game;
@@ -112,56 +109,62 @@ function stepsOf(game) {
       return false;
     }, 20000, '电脑备战完成并进入决斗');
 
-    // 打开观看端 SSE（主持台页面 / 观战页面在线的等价条件）
-    watcher = openWatcher(rid, tk);
+    // 打开两个观看端：主持台 + 观战
+    const spec = await req('POST', '/api/rooms/' + rid + '/watch', { code, name: '观战甲' });
+    ok(spec.ok && spec.token, '观战令牌应成功获取');
+    wHost = openWatcher(rid, tk);
+    wSpec = openWatcher(rid, spec.token);
     await sleep(150);
 
-    // 等到本小回合结算完成（revealed 且无抉择/无 resolving）
-    const rev = await waitFor(async () => {
+    // 1) 首次结算完成：两个观看端都未回报 → 电脑不得确认推进
+    const rev1 = await waitFor(async () => {
       const s = await state(rid, tk);
-      const g = s.game, d = g && g.duel;
-      if (g && g.phase === 'duel' && d && d.revealed && !d.resolving && !d.pendingChoice) return { t: Date.now(), sub: d.sub, round: d.round, steps: stepsOf(g), phase: g.phase };
+      if (revealedComplete(s.game)) { const d = s.game.duel; return { round: d.round, sub: d.sub }; }
       return null;
     }, 20000, '首次结算完成');
-    const expectMs = Math.max(0, (rev.steps - 1) * 1500);
-    const nextSub = await waitFor(async () => {
-      const s = await state(rid, tk);
-      const g = s.game, d = g && g.duel;
-      if (!g || g.phase !== 'duel' || !d) return { t: Date.now(), ended: true };
-      if (d.round !== rev.round || d.sub !== rev.sub || !d.revealed) return { t: Date.now() };
-      return null;
-    }, 60000, '观看时推进下一小回合');
-    const dtWatch = nextSub.t - rev.t;
-    ok(dtWatch >= expectMs * 0.85, `有观看端时，电脑应等回放播完再推进：步数 ${rev.steps}，期望约 ${expectMs}ms，实际 ${dtWatch}ms`);
+    await sleep(1600);
+    const held1 = await state(rid, tk);
+    ok(duelSig(held1.game) === rev1.round + '-' + rev1.sub && held1.game.duel.revealed, '无人回报回放完成时，电脑应停在当前小回合不推进');
 
-    // 关闭观看端：无人在线时电脑立即推进（不应再等待回放）
-    try { watcher.destroy(); } catch (e) { }
-    watcher = null;
-    await sleep(200);
-    const rev2 = await waitFor(async () => {
+    // 2) 只有主持台回报（观战未回报）→ 仍需等待
+    await replayDone(rid, tk, rev1);
+    await sleep(1200);
+    const held2 = await state(rid, tk);
+    ok(duelSig(held2.game) === rev1.round + '-' + rev1.sub && held2.game.duel.revealed, '只有主持台回报「看完」时仍应等待观战端，不推进');
+
+    // 3) 观战也回报「看完」→ 立刻推进（远小于 1× 回放时长，证明是回执驱动）
+    const tAck = Date.now();
+    await replayDone(rid, spec.token, rev1);
+    const adv1 = await waitFor(async () => {
       const s = await state(rid, tk);
-      const g = s.game, d = g && g.duel;
-      if (g && g.phase === 'duel' && d && d.revealed && !d.resolving && !d.pendingChoice) return { t: Date.now(), sub: d.sub, round: d.round, steps: stepsOf(g) };
-      return null;
-    }, 60000, '第二次结算完成（无观看）');
-    const expect2 = Math.max(0, (rev2.steps - 1) * 1500);
-    const nextSub2 = await waitFor(async () => {
+      return s.game && s.game.phase === 'duel' && duelSig(s.game) !== rev1.round + '-' + rev1.sub ? { t: Date.now(), sig: duelSig(s.game) } : null;
+    }, 3000, '两端都回报后推进下一小回合');
+    ok(adv1.t - tAck < 1500, `所有在线端回报「看完」后应立即推进（实际 ${adv1.t - tAck}ms）`);
+
+    // 4) 关闭观看端：无人在线 → 不再等待回放，电脑直接推进（下一小回合切换只需几毫秒~百毫秒级，而不是 1× 回放时长）
+    wHost.destroy(); wHost = null;
+    wSpec.destroy(); wSpec = null;
+    await sleep(150);
+    const s0 = await state(rid, tk);
+    const sig0 = duelSig(s0.game);
+    const t0 = Date.now();
+    const adv2 = await waitFor(async () => {
       const s = await state(rid, tk);
-      const g = s.game, d = g && g.duel;
-      if (!g || g.phase !== 'duel' || !d) return { t: Date.now(), ended: true };
-      if (d.round !== rev2.round || d.sub !== rev2.sub || !d.revealed) return { t: Date.now() };
-      return null;
-    }, 20000, '无观看时推进下一小回合');
-    const dtNoWatch = nextSub2.t - rev2.t;
-    ok(dtNoWatch < Math.max(6000, expect2 * 0.6), `无观看端时电脑应继续极速推进（不等回放）：期望回放约 ${expect2}ms，实际推进 ${dtNoWatch}ms`);
-    console.log(`  观看端等待：步数=${rev.steps} 期望≈${expectMs}ms 实际=${dtWatch}ms`);
-    console.log(`  无观看推进：步数=${rev2.steps} 期望回放≈${expect2}ms 实际=${dtNoWatch}ms`);
+      const g = s.game;
+      if (!g || g.phase !== 'duel' || !g.duel) return { t: Date.now(), ended: true };
+      return duelSig(g) !== sig0 ? { t: Date.now() } : null;
+    }, 6000, '无观看端时推进下一小回合');
+    const dtNoWatch = adv2.t - t0;
+    ok(dtNoWatch < 4000, `无观看端时应保持极速推进（不等回放），实际 ${dtNoWatch}ms`);
+    console.log(`  有观看端：停留 1600ms 未推进 → 主持回报后仍等待 → 观战回报后 ${adv1.t - tAck}ms 推进`);
+    console.log(`  无观看端：结算切换仅 ${dtNoWatch}ms（不等回放）`);
   } catch (e) {
     fails++;
     console.log('测试异常：', e.message);
     console.log('服务器输出：\n' + srvLog.slice(-1200));
   } finally {
-    try { if (watcher) watcher.destroy(); } catch (e) { }
+    try { if (wHost) wHost.destroy(); } catch (e) { }
+    try { if (wSpec) wSpec.destroy(); } catch (e) { }
     try { srv.kill(); } catch (e) { }
     try { fs.rmSync(ROOM_DIR, { recursive: true, force: true }); } catch (e) { }
   }

@@ -126,7 +126,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       };
     });
     for (const b of s.banners) {
-      if (/bfx-cast/.test(b.cls) && !seen.cast) { seen.cast = b; await page.screenshot({ path: path.join(OUT, 'battle-fx-cast.png') }); }
+      if (/bfx-cast/.test(b.cls) && !seen.cast) {
+        seen.cast = b;
+        await page.screenshot({ path: path.join(OUT, 'battle-fx-cast.png') });
+        // 动画播放中：鼠标放到横幅卡图上应弹出卡牌内容提示
+        if (!seen.tipMid) {
+          const box = await page.evaluate(() => {
+            const el = document.querySelector('#hMain .bfx-banner[data-card-tip]');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          });
+          if (box) {
+            await page.mouse.move(box.x, box.y);
+            await sleep(120);
+            seen.tipMid = await page.evaluate(() => { const t = document.getElementById('cardTip'); return t && !t.hidden ? t.textContent : ''; });
+            await page.screenshot({ path: path.join(OUT, 'battle-fx-tooltip-mid.png') });
+          }
+        }
+      }
       if (/bfx-trig/.test(b.cls) && !seen.trig) { seen.trig = b; await page.screenshot({ path: path.join(OUT, 'battle-fx-trig.png') }); }
     }
     if (s.strip.length && !seen.strip) { seen.strip = true; await page.screenshot({ path: path.join(OUT, 'battle-fx-strip.png') }); }
@@ -160,6 +178,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(seen.lines.some(l => /战吼/.test(l) && (l.includes(setup.m0Name) || l.includes(setup.m1Name)) && /攻击力|金币/.test(l)), '右侧明细应包含战吼触发行与卡牌效果文字：' + JSON.stringify(seen.lines.slice(0, 8)));
   ok(seen.lines.some(l => /获得 2 金币|基地/.test(l)), '右侧明细应包含效果结果行：' + JSON.stringify(seen.lines.slice(0, 10)));
   ok(done, '回放结束后所有战场应播完（不再有「结算中」徽标与等待行）');
+  ok(!!seen.tipMid && /⚔|❤|速|法术/.test(seen.tipMid), '动画播放中把鼠标放到横幅卡图上应显示卡牌内容提示，实际：' + JSON.stringify(seen.tipMid));
+
+  // 动画播放结束后：鼠标放到战场随从 / 法术条上，仍应显示卡牌内容
+  const hoverTip = async sel => {
+    const box = await page.evaluate(s => {
+      const el = document.querySelector(s);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, sel);
+    if (!box) return '';
+    await page.mouse.move(box.x, box.y);
+    await sleep(150);
+    return page.evaluate(() => { const t = document.getElementById('cardTip'); return t && !t.hidden ? t.textContent : ''; });
+  };
+  const unitTipDone = await hoverTip('#hMain .d2-field .d2-unit[data-card-tip]');
+  ok(unitTipDone.length > 4 && /⚔|❤|法术|速/.test(unitTipDone), '播放结束后悬停战场随从应显示卡牌内容提示，实际：' + JSON.stringify(unitTipDone));
+  await page.screenshot({ path: path.join(OUT, 'battle-fx-tooltip-done.png') });
+  const spTipDone = await hoverTip('#hMain .d2-field .d2-sp[data-card-tip]');
+  ok(spTipDone.length > 4 && /法术|速/.test(spTipDone), '播放结束后悬停法术条应显示法术卡内容，实际：' + JSON.stringify(spTipDone));
 
   await page.screenshot({ path: path.join(OUT, 'battle-fx-done.png') });
   await browser.close();

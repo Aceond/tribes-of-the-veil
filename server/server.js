@@ -290,6 +290,7 @@ function deleteRoom(rid, notice) {
   for (const c of Array.from(room._clients.values())) { try { c.close && c.close(); } catch (e) { } }
   room._clients.clear();
   if (room._agentWaitTimer) { clearTimeout(room._agentWaitTimer); room._agentWaitTimer = null; }
+  if (room._gateTimer) { clearTimeout(room._gateTimer); room._gateTimer = null; }
   rooms.delete(rid);
   const timer = saveTimers.get(rid);
   if (timer) { clearTimeout(timer); saveTimers.delete(rid); }
@@ -370,14 +371,10 @@ function noticeRoom(room, type, msg, pid) {
 function broadcast(room) {
   if (!rooms.has(room.id)) return;
   room.rev++;
-  // 回放防截断：记录本小回合「结算完成（揭示结果）」首次广播的时间，供电脑席位等待客户端播完回放再确认推进
+  // 回放门控：本小回合「结算完成（揭示结果）」首次广播时开一扇门，所有在线客户端回报「已看完」后才允许推进
   {
     const g0 = room.game;
-    if (g0 && g0.duel && g0.duel.revealed && !g0.duel.resolving && !g0.duel.pendingChoice) {
-      const d0 = g0.duel;
-      const key = d0.round + '-' + d0.sub + '|' + (d0.results || []).map(r => r.field + ':' + ((r.timeline || r.events || []).length)).join(',');
-      if (room._replayKey !== key) { room._replayKey = key; room._replayAt = Date.now(); }
-    }
+    if (g0 && g0.duel && g0.duel.revealed && !g0.duel.resolving && !g0.duel.pendingChoice) openReplayGate(room, g0);
   }
   for (const c of Array.from(room._clients.values())) {
     const v = viewFor(room, c);
@@ -614,6 +611,12 @@ function dispatch(room, actor, type, args) {
 
   if (Actions.isHostOnly(type)) {
     if (!isHost) return { ok: false, msg: '只有主持台能执行此操作', code: 'FORBIDDEN' };
+    // 回放强制播完：还有在线客户端没看完结算动画时，主持「推进」先挂起，等所有客户端看完由 gateCheck 自动执行
+    if (type === 'nextSub' && replayGatePending(room)) {
+      room._pendingNextSub = true;
+      scheduleGateCheck(room);
+      return { ok: true, queued: true, msg: '结算动画播完后自动推进下一小回合' };
+    }
     const r = Actions.run(E, room.game, type, null, args, { host: true });
     if (!r.ok) return r;
     autoResolveBotChoices(room);
@@ -643,9 +646,17 @@ function dispatch(room, actor, type, args) {
   if (seat && seat.controller === 'server' && !(actor.source === 'agent' && actor.pid === pid) && !isHost) {
     return { ok: false, msg: '该席位由服务端玩家控制', code: 'FORBIDDEN' };
   }
-  const r = Actions.run(E, room.game, type, pid, args, { host: isHost });
+  const r = Actions.run(E, room.game, type, pid, args, { host: isHost, deferNextSub: true });
   if (!r.ok) return r;
   autoResolveBotChoices(room);
+  // 全员确认后的自动推进：回放门控未清（还有客户端在看）就先挂起，看完由 gateCheck 推进；已清则立即推进
+  if (r.auto === 'nextSubDeferred') {
+    if (replayGatePending(room)) { room._pendingNextSub = true; scheduleGateCheck(room); }
+    else {
+      const adv = Actions.run(E, room.game, 'nextSub', null, {}, { host: true });
+      if (adv && adv.ok) autoResolveBotChoices(room);
+    }
+  }
   if (room.game.phase === 'over' && !room.game.winnerNotified) {
     room.game.winnerNotified = true;
   }
@@ -654,30 +665,84 @@ function dispatch(room, actor, type, args) {
 }
 
 // ───────── 服务端玩家（同进程自动玩家，只拿脱敏视图） ─────────
-// 回放防截断：有浏览器端在线观看（主持台 / 玩家 / 观战的 SSE 连接）时，电脑席位在结算完成后要等客户端回放播完再确认推进；
-// 否则全电脑房会在二十秒内连着推进十多个小回合，把客户端动画不停重置截断（看起来就像「回放飞快闪过」）。
-// 无人在线（纯后台跑电脑房）时不等待，保持原速。若已有真人席位点了「确认本场结果」，说明真人已看完，也不再让电脑等。
-function replayWatchers(room) {
-  let n = 0;
-  for (const c of room._clients.values()) if (c.kind === 'sse') n++;
-  return n;
+// ───────── 回放门控：强制所有在线客户端看完结算动画再推进 ─────────
+// 每次「结算完成（揭示结果）」首次广播时开 gate（key + 时间 + 已看完标记）；主持台/玩家/观战端回放播完后 POST /replayDone；
+// 当前所有在线 SSE 客户端都标记已看完（或超过兜底时限）后，电脑席位才确认、全员确认后才 nextSub。
+function replayKeyOf(g) {
+  const d = g && g.duel;
+  if (!d) return '';
+  return d.round + '-' + d.sub + '|' + (d.results || []).map(r => r.field + ':' + ((r.timeline || r.events || []).length)).join(',');
 }
-function replayWaitMs(room) {
-  if (!replayWatchers(room)) return 0;
-  const g = room.game;
-  if (!g || !g.duel) return 0;
-  // 真人玩家已确认（自己看完才点的确认）→ 不再等
-  for (const s of room.seats || []) {
-    if (s.controller === 'server' || s.leftAt) continue;
-    const p = g.players && g.players[s.pid];
-    if (p && p.alive && p.duelConfirm) return 0;
+function replayTagOf(obj) {
+  if (!obj) return null;
+  if (obj.role === 'host') return 'h';
+  if (obj.role === 'player') return 'p' + obj.pid;
+  if (obj.role === 'spectator') return 's' + (obj.sid || obj.spectatorId || '');
+  return null;
+}
+function replayWatcherTags(room) {
+  const tags = new Set();
+  for (const c of room._clients.values()) {
+    if (c.kind !== 'sse') continue;
+    const t = replayTagOf(c);
+    if (t) tags.add(t);
   }
+  return tags;
+}
+function openReplayGate(room, g) {
+  const key = replayKeyOf(g);
+  if (room._replayGate && room._replayGate.key === key) return;
   let steps = 0;
   try { steps = E.duelFlowSteps ? E.duelFlowSteps(g) : 0; } catch (e) { steps = 0; }
-  if (!steps) return 0;
   const stepMs = E.FLOW_STEP_MS || 1500;
-  const total = Math.max(0, (steps - 1) * stepMs) + 800;   // 客户端从第 1 拍走到最后一拍需要 (steps-1) 个间隔，再留收尾缓冲
-  return Math.max(0, total - (Date.now() - (room._replayAt || 0)));
+  const base = Math.max(0, (steps - 1) * stepMs);   // 1× 速度完整回放时长（0.5× 最慢为 2 倍）
+  room._replayGate = { key, at: Date.now(), acked: new Set(), steps, baseMs: base, fallbackMs: Math.round(base * 2) + 8000 };
+  room._pendingNextSub = false;
+  if (room._gateTimer) { clearTimeout(room._gateTimer); room._gateTimer = null; }
+}
+function replayGatePending(room) {
+  const g = room && room.game, d = g && g.duel, gate = room._replayGate;
+  if (!gate || !d || !d.revealed || d.resolving || d.pendingChoice) return false;
+  if (gate.key !== replayKeyOf(g)) return false;
+  const need = replayWatcherTags(room);
+  if (!need.size) return false;
+  for (const t of need) if (!gate.acked.has(t)) return Date.now() - gate.at < gate.fallbackMs;   // 超时兜底放行（旧页面/卡死客户端）
+  return false;
+}
+function replayGateRemaining(room) {
+  const gate = room && room._replayGate;
+  if (!gate) return 0;
+  return Math.max(0, gate.fallbackMs - (Date.now() - gate.at));
+}
+function scheduleGateCheck(room) {
+  if (!room || room._gateTimer) return;
+  const wait = Math.max(150, Math.min(replayGateRemaining(room) + 60, 4000));
+  room._gateTimer = setTimeout(() => {
+    room._gateTimer = null;
+    if (!rooms.has(room.id)) return;
+    gateCheck(room);
+  }, wait);
+  if (room._gateTimer.unref) room._gateTimer.unref();
+}
+// 门控检查：还有客户端没看完就继续等；看完后执行挂起的推进（主持兜底 nextSub / 全员已确认 nextSub）并驱动电脑席位
+function gateCheck(room) {
+  if (!room || !rooms.has(room.id)) return;
+  const g = room.game, d = g && g.duel;
+  if (!g || g.phase !== 'duel' || !d || !d.revealed || d.resolving || d.pendingChoice) { room._pendingNextSub = false; return; }
+  if (replayGatePending(room)) { scheduleGateCheck(room); return; }
+  if (room._pendingNextSub) {
+    room._pendingNextSub = false;
+    const r = Actions.run(E, g, 'nextSub', null, {}, { host: true });
+    if (r && r.ok) { autoResolveBotChoices(room); broadcast(room); saveRoomNow(room); }
+    return;
+  }
+  // 全员已确认 → nextSub；否则交给电脑席位继续（它会在门控放行后确认）
+  const alive = (g.players || []).filter(p => p.alive);
+  if (alive.length && alive.every(p => p.duelConfirm)) {
+    const r = Actions.run(E, g, 'nextSub', null, {}, { host: true });
+    if (r && r.ok) { autoResolveBotChoices(room); broadcast(room); saveRoomNow(room); return; }
+  }
+  scheduleAgents(room);
 }
 function scheduleAgents(room) {
   if (!room || room._agentScheduled) return;
@@ -798,19 +863,8 @@ function runAgents(room) {
         if (pool.length) for (let i = 0; i < (pc.count || 1); i++) sel.push(pc.repeat ? pool[i % pool.length] : pool[i]);
         type = 'battleChoice'; args = { choices: sel };
       } else if (d && d.revealed && !d.resolving && !d.pendingChoice && pp && pp.alive && !pp.duelConfirm) {
-        // #6 结算完成后电脑直接确认结果，等真人玩家确认即可进入下一小回合；
-        // 有客户端在线观看时先等回放播完（duelFlowMs 量级），避免服务端提前 nextSub 把动画截断
-        const wait = replayWaitMs(room);
-        if (wait > 0) {
-          if (!room._agentWaitTimer) {
-            room._agentWaitTimer = setTimeout(() => {
-              room._agentWaitTimer = null;
-              if (rooms.has(room.id)) scheduleAgents(room);
-            }, wait + 40);
-            if (room._agentWaitTimer.unref) room._agentWaitTimer.unref();
-          }
-          continue;
-        }
+        // #6 结算完成后电脑直接确认结果；但只要有在线观看端还没看完回放动画，就先等门控放行（收到所有 replayDone 回执）
+        if (replayGatePending(room)) { scheduleGateCheck(room); continue; }
         type = 'confirmSettle'; args = { ready: true };
       } else if (d && !d.revealed && pp && pp.pendingCard) {
         // 效果赠卡在随从格已满时挂起：电脑直接卖掉新卡，避免卡住自动流程
@@ -1025,8 +1079,26 @@ async function handleAPI(req, res, url) {
       clearInterval(hb);
       room._clients.delete(connId);
       if (rooms.has(room.id)) broadcast(room);
+      // 观看端中途离开：剩余在线客户端都看完时不必再等它
+      if (rooms.has(room.id) && room._replayGate) gateCheck(room);
     });
     return;
+  }
+
+  // 回放播完回执：主持台 / 玩家 / 观战端把本小回合结算动画完整播完后回报；
+  // 服务端集齐当前所有在线客户端（SSE）的回执（或到兜底时限）才允许推进下一小回合 / 让电脑确认
+  if (sub === 'replayDone' && req.method === 'POST') {
+    const g = room.game, d = g && g.duel;
+    const tag = replayTagOf(who);
+    if (tag && d && d.revealed && !d.resolving && !d.pendingChoice) {
+      openReplayGate(room, g);
+      const gate = room._replayGate;
+      const sameTurn = body.round == null || (body.round === d.round && body.sub === d.sub);
+      if (gate && sameTurn && gate.key === replayKeyOf(g) && !gate.acked.has(tag)) gate.acked.add(tag);
+      gateCheck(room);
+      saveRoomNow(room);
+    }
+    return sendJSON(res, 200, { ok: true });
   }
 
   if (sub === 'act' && req.method === 'POST') {

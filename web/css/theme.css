@@ -1916,3 +1916,30 @@ body,.panel,.btn,.card,.opt,.gatecard,.pcard{transition:background-color .25s ea
 @keyframes fxTagB{0%{opacity:0; transform:translate(-50%,4px) scale(.8)} 25%{opacity:1; transform:translate(-50%,-3px) scale(1.08)} 100%{opacity:0; transform:translate(-50%,-16px) scale(1)}}
 @keyframes fxFloatA{0%{opacity:0; transform:translate(-50%,6px) scale(.75)} 20%{opacity:1; transform:translate(-50%,-4px) scale(1.18)} 70%{opacity:1} 100%{opacity:0; transform:translate(-50%,-34px) scale(1)}}
 @keyframes fxFloatB{0%{opacity:0; transform:translate(-50%,6px) scale(.75)} 20%{opacity:1; transform:translate(-50%,-4px) scale(1.18)} 70%{opacity:1} 100%{opacity:0; transform:translate(-50%,-34px) scale(1)}}
+
+/* ───────── 卡牌悬浮提示：战场随从 / 法术条 / 装备 / 横幅卡图 鼠标悬停显示卡牌内容（播放中与播放后均可用） ───────── */
+.card-tip{
+  position:fixed; z-index:99999; pointer-events:none;
+  width:280px; max-width:min(280px, 92vw);
+  padding:10px 12px 11px; border-radius:10px;
+  background:linear-gradient(165deg, rgba(16,19,32,.98), rgba(8,10,18,.97));
+  border:1px solid color-mix(in srgb, var(--f-primary, #c9a4ff) 55%, rgba(255,255,255,.25));
+  box-shadow:0 10px 28px rgba(0,0,0,.6), 0 0 18px color-mix(in srgb, var(--f-primary, #c9a4ff) 30%, transparent);
+  color:#e9edf8; font-size:12px; line-height:1.55;
+  animation:cardTipIn .16s ease-out both;
+}
+.card-tip[hidden]{display:none !important}
+.card-tip .ct-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; margin-bottom:4px}
+.card-tip .ct-head b{font-size:14px; color:#fff; font-family:var(--f-head-font, inherit); letter-spacing:.02em}
+.card-tip .ct-meta{font-size:10.5px; color:#aab3c9}
+.card-tip .ct-stats{display:flex; gap:8px; margin:2px 0 5px}
+.card-tip .ct-atk,.card-tip .ct-hp,.card-tip .ct-spd{
+  display:inline-block; padding:0 7px; border-radius:999px; font-size:11px; font-weight:800;
+}
+.card-tip .ct-atk{background:rgba(240,180,41,.2); color:#ffe08a; border:1px solid rgba(240,180,41,.5)}
+.card-tip .ct-hp{background:rgba(226,71,59,.22); color:#ffb0a6; border:1px solid rgba(226,71,59,.5)}
+.card-tip .ct-spd{background:rgba(170,120,255,.22); color:#e0ccff; border:1px solid rgba(170,120,255,.5)}
+.card-tip .ct-body{color:#eef1fa; white-space:pre-wrap; word-break:break-word}
+.card-tip .ct-kws{display:flex; flex-wrap:wrap; gap:4px; margin-top:6px}
+.card-tip .ct-kw{font-size:10px; padding:0 6px; border-radius:999px; background:rgba(255,255,255,.08); color:#cdd6ea; border:1px solid rgba(255,255,255,.16)}
+@keyframes cardTipIn{from{opacity:0; transform:translateY(3px)} to{opacity:1; transform:none}}
