@@ -148,7 +148,8 @@ console.log('· 时间线与回放流程语义');
   const item = plan.map['A'];
   const expectW = r.timeline.map(E.flowEvWeight).reduce((a, b) => a + b, 0);
   ok(item && item.span === 2 + expectW, `flowPlanFor 权重之和应与事件匹配（期望 ${2 + expectW}，实际 ${item && item.span}）`);
-  ok(E.flowEvWeight({ kind: 'cast' }) > E.flowEvWeight({ kind: 'fx' }) && E.flowEvWeight({ kind: 'fx' }) > E.flowEvWeight({ kind: 'unit' }), '施法 / 效果 / 伤害的停留权重应递减');
+  ok(E.FLOW_STEP_MS === 1500, `每个事件统一停留 1.5s（FLOW_STEP_MS 应为 1500，实际 ${E.FLOW_STEP_MS}）`);
+  ok(['cast', 'trig', 'fx', 'unit', 'base'].every(k => E.flowEvWeight({ kind: k }) === 1), '所有事件类型拍数应一致（每事件 1 拍 × 1.5s）');
 }
 
 // ── 5. 非伤害效果（金币 / 回复 / 减攻 / 冻结 / 抽卡）必须带 tag 与结果文字，供前端飘字分类 ──

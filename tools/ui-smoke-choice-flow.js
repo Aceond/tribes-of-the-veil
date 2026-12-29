@@ -19,6 +19,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FILE_NOT_FOUND/.test(m.text())) errors.push('console: ' + m.text()); });
   try {
     await page.goto('file:///' + path.join(ROOT, 'web/index.html').replace(/\\/g, '/'));
+    await page.evaluate(() => { try { localStorage.setItem('wowtribes.playSpeed', '2'); } catch (e) {} });
     await page.waitForSelector('#btnStart');
     for (let i = 0; i < 3; i++) await page.click(`.racebtn[data-pid="${i}"][data-race="${['orc', 'human', 'undead'][i]}"]`);
     await page.click('#btnStart');

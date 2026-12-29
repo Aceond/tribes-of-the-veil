@@ -452,7 +452,7 @@
           revealStep++;
           if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 520)));
+        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 1500)));
       }
     }
     // 抉择暂停时：已完成的战场照常展示结果，播放指针停在暂停战场处
@@ -563,7 +563,7 @@
           revealStep++;
           if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) render();
-        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 520)));
+        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 1500)));
       }
     }
     // 抉择暂停时：已完成的战场照常展示结果，播放指针停在暂停战场处

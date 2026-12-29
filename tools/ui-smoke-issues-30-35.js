@@ -20,6 +20,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     page.on('console', m => { if (m.type() === 'error' && !/favicon|404|ERR_FILE_NOT_FOUND/.test(m.text())) errors.push(`console: ${m.text()}`); });
     page.on('dialog', d => d.accept());
     await page.goto('file:///' + path.join(ROOT, 'web/index.html').replace(/\\/g, '/'));
+    await page.evaluate(() => { try { localStorage.setItem('wowtribes.playSpeed', '2'); } catch (e) {} });
     await page.waitForSelector('#btnStart', { timeout: 8000 });
     await page.click('[data-count="3"]');
     await page.click('.racebtn[data-pid="0"][data-race="human"]');
