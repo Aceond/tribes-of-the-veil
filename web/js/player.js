@@ -585,7 +585,8 @@
     const revealing = d.revealed && !bcp && revealStep < flow.total;
     const aliveCount = G.players.filter(pl => pl.alive).length;
     const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
-    const settleDone = d.revealed && !bcp && !d.resolving;
+    // 回放播完前不让确认：否则全员确认会自动推进，把正在播的回放截断
+    const settleDone = d.revealed && !bcp && !d.resolving && !revealing;
     const statusTxt = d.revealed
       ? (bcp ? `⚡ 结算到「${bcp.cardName}」触发抉择，等待 ${esc(G.players[bcp.pid] ? G.players[bcp.pid].name : '')} 选择…`
         : (revealing ? `⏳ 正在播放结算流程（${Math.min(revealStep, flow.total)}/${flow.total}）…` : `✔ 本小回合已结算，请确认结果（已确认 ${confCount}/${aliveCount}）`))
@@ -772,7 +773,7 @@
           <button class="btn sm primary" data-dd="spell" ${d.revealed || pc ? 'disabled' : ''}>法术</button>
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
           ${!d.revealed ? undoBtnHTML(G, ME, 'btnDUndo') : ''}
-          ${d.revealed ? `<button class="btn ${p.duelConfirm ? 'gold' : 'primary'} sm" id="btnConfirmSettle" ${!settleDone ? 'disabled title="请先完成当前战斗抉择后再确认"' : ''}>${p.duelConfirm ? `✔ 已确认（${confCount}/${aliveCount}）` : `${G.pendingWinner != null ? '确认结果并进入胜利页' : '确认本场结果'}（${confCount}/${aliveCount}）`}</button>` : `<button class="btn ${p.duelReady ? 'gold' : 'primary'} sm" id="btnDuelReady" ${(!p.duelReady && (myUnfilled.length || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后再准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>`}
+          ${d.revealed ? `<button class="btn ${p.duelConfirm ? 'gold' : 'primary'} sm" id="btnConfirmSettle" ${!settleDone ? `disabled title="${bcp ? '请先完成当前战斗抉择后再确认' : (revealing ? '回放播放完后才能确认' : '暂不能确认')}"` : ''}>${p.duelConfirm ? `✔ 已确认（${confCount}/${aliveCount}）` : `${G.pendingWinner != null ? '确认结果并进入胜利页' : '确认本场结果'}（${confCount}/${aliveCount}）`}</button>` : `<button class="btn ${p.duelReady ? 'gold' : 'primary'} sm" id="btnDuelReady" ${(!p.duelReady && (myUnfilled.length || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后再准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>`}
         </div>
       </footer>
     </section>

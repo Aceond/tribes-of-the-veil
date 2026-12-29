@@ -732,7 +732,8 @@
     const confCount = G.players.filter(pl => pl.alive && pl.duelConfirm).length;
     const revealDone = !d.revealed || (!bcp && revealStep >= flow.total);
     const revealing = d.revealed && !bcp && !revealDone;
-    const settleDone = d.revealed && !bcp && !d.resolving;
+    // 回放播完前不让确认：否则全员确认会自动推进，把正在播的回放截断
+    const settleDone = d.revealed && !bcp && !d.resolving && revealDone;
     const aliveCount = G.players.filter(pl => pl.alive).length;
     const readyCount = G.players.filter(pl => pl.alive && pl.duelReady).length;
 
@@ -935,7 +936,7 @@
           ${sel.equip && !d.revealed ? '<button class="btn sm" data-unequip="1">取消选装备</button>' : ''}
           ${!d.revealed && !hh ? undoBtnHTML(G, p.id, 'btnHUndo') : ''}
           ${d.revealed
-            ? `${(!hh && p.alive) ? `<button class="btn ${p.duelConfirm ? 'gold' : 'primary'} sm" id="btnConfirmSettle" ${!settleDone ? 'disabled title="请先处理当前抉择"' : ''}>${p.duelConfirm ? `✔ 已确认（${confCount}/${aliveCount}）` : `确认本场结果（${confCount}/${aliveCount}）`}</button>` : ''}
+            ? `${(!hh && p.alive) ? `<button class="btn ${p.duelConfirm ? 'gold' : 'primary'} sm" id="btnConfirmSettle" ${!settleDone ? `disabled title="${bcp ? '请先处理当前抉择' : (revealing ? '回放播放完后才能确认' : '暂不能确认')}"` : ''}>${p.duelConfirm ? `✔ 已确认（${confCount}/${aliveCount}）` : `确认本场结果（${confCount}/${aliveCount}）`}</button>` : ''}
                <button class="btn ghost sm d2-go" id="btnNextSub" ${(!revealDone || bcp) ? 'disabled title="正在结算或等待抉择，不能跳过"' : ''}>${revealing ? '结算中…' : (bcp ? '等待抉择…' : (G.pendingWinner != null ? '确认结果并进入胜利页 →' : `主持推进（兜底）${d.sub >= G.cfg.subRounds ? '下个大回合 →' : '下个小回合 →'}`))}</button>`
             : `${(!hh) ? `<button class="btn ${p.duelReady ? 'gold' : 'primary'} d2-go" id="btnDuelReady" ${(!p.duelReady && (!readyToResolve || !!pc)) ? 'disabled title="先派满所有战场随从（并处理待抽随从）后准备"' : ''}>${p.duelReady ? '✔ 已准备（点此取消）' : '准备'}</button>` : ''}
                <button class="btn d2-go" id="btnResolve" ${readyToResolve ? '' : 'disabled title="还有战场没有派随从，不能空放"'}>主持揭晓</button>`}
