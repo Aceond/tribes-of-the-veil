@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } };
     browser = await chromium.launch({ executablePath: EDGE, headless: true });
     const mk = async (w, h, tag) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-      await ctx.addInitScript(() => { window.WOW_PLAY_SPEED = 3; });   // 冒烟用 3× 回放，避免默认 1.5s/事件 拖慢测试
+      await ctx.addInitScript(() => { window.WOW_PLAY_SPEED = 3; });   // 冒烟用 3× 回放，避免默认 1s/事件 拖慢测试
       const page = await ctx.newPage();
       page.on('pageerror', e => errors.push(`[${tag}] pageerror: ${e.message}`));
       page.on('console', m => { if (m.type() === 'error' && !/favicon|404|ERR_FILE_NOT_FOUND/.test(m.text())) errors.push(`[${tag}] console: ${m.text()}`); });

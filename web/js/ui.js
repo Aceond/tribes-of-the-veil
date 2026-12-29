@@ -719,7 +719,7 @@
           revealStep++;
           if (revealStep >= flow.total) { clearInterval(revealTimer); revealTimer = null; }
           if (G && G.duel && G.duel.revealed) renderMain();
-        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 1500)));
+        }, (window.CardView.flowTickMs ? window.CardView.flowTickMs() : (window.CardView.FLOW_MS || 1000)));
       }
     }
     if (d.pendingChoice && flow.map[d.pendingChoice.fieldId]) {

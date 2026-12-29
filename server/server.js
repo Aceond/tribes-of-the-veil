@@ -694,7 +694,7 @@ function openReplayGate(room, g) {
   if (room._replayGate && room._replayGate.key === key) return;
   let steps = 0;
   try { steps = E.duelFlowSteps ? E.duelFlowSteps(g) : 0; } catch (e) { steps = 0; }
-  const stepMs = E.FLOW_STEP_MS || 1500;
+  const stepMs = E.FLOW_STEP_MS || 1000;
   const base = Math.max(0, (steps - 1) * stepMs);   // 1× 速度完整回放时长（0.5× 最慢为 2 倍）
   room._replayGate = { key, at: Date.now(), acked: new Set(), steps, baseMs: base, fallbackMs: Math.round(base * 2) + 8000 };
   room._pendingNextSub = false;

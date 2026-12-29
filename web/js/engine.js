@@ -4768,8 +4768,8 @@ window.Engine = (function () {
   // 结算流程时间线（前端逐条播放 / 服务器自动进入下一小回合的延时都以此为准）：
   // 每场 1 步「亮出该战场」+ 每条时间线事件按权重占拍（施法 3 拍、触发/效果 2 拍、伤害 1 拍）+ 1 步收尾显示胜负结果；
   // FLOW_STEP_MS 与 web/js/cardview.js 的 FLOW_MS 保持一致
-  // 每个事件统一停留 1.5 秒（ac 指定「1.5s 一次」），不再按事件类型区分拍数
-  const FLOW_STEP_MS = 1500;
+  // 每个事件统一停留 1 秒（ac 指定「1s 一次」），不再按事件类型区分拍数
+  const FLOW_STEP_MS = 1000;
   function flowEvWeight() { return 1; }
   function flowPlanFor(g) {
     const d = g && g.duel;

@@ -95,7 +95,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 5; i++) { await page.click('[data-playspeed]'); spdSeq.push(await page.$eval('[data-playspeed]', el => el.textContent.trim())); }
   ok(spdSeq.some(s => /×1\.5/.test(s)) && spdSeq.some(s => /×2\b/.test(s)) && /×1\b/.test(spdSeq[4]), '点击回放速度按钮应循环切换档位并回到 ×1，实际 ' + JSON.stringify(spdSeq));
 
-  // 冒烟本身用 2× 速度跑完回放（默认 1× 每事件 1.5s 已由上面的按钮断言覆盖）
+  // 冒烟本身用 2× 速度跑完回放（默认 1× 每事件 1s 已由上面的按钮断言覆盖）
   await page.evaluate(() => { try { localStorage.setItem('wowtribes.playSpeed', '2'); } catch (e) { } });
   await page.click('#btnResolve');
   const { drainChoices } = require('./ui-smoke-util');

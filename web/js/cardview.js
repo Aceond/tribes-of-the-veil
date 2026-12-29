@@ -63,8 +63,8 @@ window.CardView = (function () {
 
   // ───────── 决斗「结算流程」时间线（与 engine 的 flowPlanFor 规则一致；FLOW_MS 与 engine FLOW_STEP_MS 保持相同） ─────────
   // 每场：1 拍亮出战场 + 每条时间线事件按权重占拍（施法 3、触发/效果 2、伤害 1）+ 1 拍收尾
-  const FLOW_MS = 1500;
-  // 回放速度（默认 1× = 每个事件停留 1.5s）。可循环切换并记住
+  const FLOW_MS = 1000;
+  // 回放速度（默认 1× = 每个事件停留 1s）。可循环切换并记住
   const PLAY_SPEEDS = [1, 1.5, 2, 0.75, 0.5];
   const SPEED_KEY = 'wowtribes.playSpeed';
   function getPlaySpeed() {
